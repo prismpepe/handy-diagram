@@ -85,3 +85,13 @@ def test_マインドマップ_深さごとの色分け():
     code, _ = G2.mindmap([(0, "根"), (1, "子")], "", {"color_by": "depth"})
     assert "colorBy: depth" in code and code.startswith("---")
     assert "colorBy" not in G2.mindmap([(0, "根"), (1, "子")], "", {})[0]
+
+
+def test_シーケンス図_形は行ごとの列で指定_送信先が空の行は参加者だけ置く():
+    rows = [["利用者", "人", "画面", "注文", ""], ["画面", "", "在庫", "確認", ""], ["在庫", "データベース", "", "", ""], ["在庫", "", "画面", "OK", "応答"]]
+    code, warns = G2.sequence(rows, 0, 2, 3, 4, shape=1)
+    assert warns == []
+    assert "actor p1 as 利用者" in code and 'participant p3@{ "type": "database" } as 在庫' in code
+    assert code.count("->>") + code.count("-->>") == 3
+    code, warns = G2.sequence([["A", "ほげ", "B", "x", ""]], 0, 2, 3, 4, shape=1)
+    assert any("形" in w for w in warns) and "participant p1 as A" in code

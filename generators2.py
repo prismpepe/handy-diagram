@@ -135,19 +135,49 @@ def seq_arrow(text):
     return SEQ_ARROWS.get(_norm(t))
 
 
-def sequence(rows, src, dst, msg, kind=None, autonumber=False, actor=False):
-    """各行が 1 本のメッセージ。参加者は、出てきた順に並べる。kind は矢印の種類（同期・応答・非同期・失敗 など）。"""
-    warns, ids, parts, lines = [], {}, [], []
+SEQ_SHAPES = {"四角": "participant", "箱": "participant", "participant": "participant", "人": "actor", "人の形": "actor", "アクター": "actor", "actor": "actor",
+              "境界": "boundary", "boundary": "boundary", "制御": "control", "コントロール": "control", "control": "control",
+              "エンティティ": "entity", "実体": "entity", "entity": "entity", "データベース": "database", "db": "database", "database": "database",
+              "コレクション": "collections", "collections": "collections", "キュー": "queue", "queue": "queue"}
+
+
+def seq_shape(text):
+    t = unicodedata.normalize("NFKC", str(text)).strip()
+    return SEQ_SHAPES.get(_norm(t)) if t else "participant"
+
+
+def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None):
+    """各行が 1 本のメッセージ。参加者は、出てきた順に並べる。kind は矢印の種類（同期・応答・非同期・失敗 など）。
+
+    shape は、その行の送信元の形（四角・人・境界・制御・エンティティ・データベース・コレクション・キュー）。同じ参加者は、最初に書いた形を使う。
+    送信先が空の行は、メッセージを引かずに、参加者だけを置く。"""
+    warns, ids, parts, lines, shapes = [], {}, [], [], {}
+    for no, row in enumerate(rows, 1):                      # 先に、形を集める（最初に書いたものを使う）
+        a, spec = _cell(row, src), _cell(row, shape)
+        if a and spec:
+            sh = seq_shape(spec)
+            if sh is None:
+                warns.append("%d 行目（%s）: 形「%s」を読めないので、四角にしました" % (no, a, spec))
+            elif a not in shapes:
+                shapes[a] = sh
 
     def pid(name):
         if name not in ids:
             ids[name] = "p%d" % (len(ids) + 1)
-            parts.append("  %s %s as %s" % ("actor" if actor else "participant", ids[name], plain(name).replace('"', "'")))
+            label = plain(name).replace('"', "'")
+            sh = shapes.get(name, "participant")
+            if sh in ("participant", "actor"):
+                parts.append("  %s %s as %s" % (sh, ids[name], label))
+            else:
+                parts.append('  participant %s@{ "type": "%s" } as %s' % (ids[name], sh, label))
         return ids[name]
     for no, row in enumerate(rows, 1):
         a, b, m = _cell(row, src), _cell(row, dst), _cell(row, msg)
-        if not a or not b:
-            warns.append("%d 行目: 送信元か送信先が空なので、読み飛ばしました" % no)
+        if a and not b:
+            pid(a)                                          # 送信先が空の行は、参加者だけを置く
+            continue
+        if not a:
+            warns.append("%d 行目: 送信元が空なので、読み飛ばしました" % no)
             continue
         arrow = seq_arrow(_cell(row, kind))
         if arrow is None:

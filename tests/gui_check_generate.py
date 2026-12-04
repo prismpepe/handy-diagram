@@ -62,12 +62,9 @@ def drive():
     check("起動すると、ガントチャートのサンプルが、図になる", wait("document.querySelectorAll('#preview svg').length === 1 && document.getElementById('code').value.startsWith('gantt')"), True)
     st = state()
     check("ガント: 4 つのタスクが、図に出る（セクションと日付の読み取りも）", ['要件定義' in js("document.getElementById('preview').textContent"), st['warns']], [True, []])
-    check("ガント: 見出し行を、自動で判定している", js("document.getElementById('hasHeader').checked"), True)
-    check("ガント: 列の選びが、自動で当たっている", js("[...document.querySelectorAll('#cols select')].map(s => s.dataset.role + '=' + s.value).join(',')"), 'task=0,start=1,end=2,section=3,status=4')
+    check("ガント: サンプルに見出し行が無い（1 行目から、データ）", [js("document.getElementById('hasHeader').checked"), js("document.getElementById('txt').value.split(String.fromCharCode(10))[0].split(String.fromCharCode(9))[0]")], [False, '要件定義'])
+    check("ガント: 列の選択リストは無く、列の並び（見出しの行に役割の名前）で読む", [js("document.querySelectorAll('#cols select').length"), js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 5).map(t => t.textContent).join('|')")], [0, 'タスク|開始日|終了日・期間|セクション（省略可）|状態（省略可）'])
 
-    check("ガント: 開始日・終了日の選択肢から、日付として読めない列（タスク・担当・状態）が選べなくなっている",
-          js("[...document.querySelectorAll('#cols select')].filter(s => s.dataset.role === 'start' || s.dataset.role === 'end').map(s => [...s.options].filter(o => o.disabled).map(o => o.textContent.split('（')[0]).join('/')).join(' | ')"),
-          'タスク/担当/状態 | タスク/担当/状態')
 
     for k, head in (('pie', 'pie'), ('flowchart', 'flowchart'), ('timeline', 'timeline'), ('outline', 'treeView-beta')):
         tab(k)
@@ -134,7 +131,7 @@ def drive():
     tab('gantt')
     jp = 'タスク\t開始\t終了\n設計\t令和8年12月1日\t2週間\n実装\t２０２６年１２月１５日（火）\t3ヶ月\n運用\t2027/03/20\t1年\n'
     js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(jp))
-    wait("document.getElementById('code').value.includes('3M')", 20)
+    wait("document.getElementById('code').value.includes('3M') && !document.querySelector('#warns .w')", 20); time.sleep(1)
     wait("document.querySelectorAll('#preview svg').length === 1", 20)
     st = state()
     check("ガント: 日本語の日付・期間（週・月・年）が、実際の Mermaid で描ける", [st['warns'], st['err'], st['svg']], [[], False, 1])
@@ -219,7 +216,7 @@ def drive():
     time.sleep(0.3)
     check("ダブルクリックで、元の幅（400px）に戻る", js("Math.round(document.getElementById('left').getBoundingClientRect().width)"), 400)
     tab('pie'); time.sleep(1)
-    check("グリッド: 円グラフは、選んだ列の役割が見出しに出る", js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 2).map(t => t.textContent).join('|')").count('：') >= 1, True)
+    check("グリッド: 円グラフは、見出しの行に、列の役割（項目名・数値）が出る", js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 2).map(t => t.textContent).join('|')"), '項目名|数値')
 
     tab('gantt')
     bad = 'タスク\t開始\t終了\nOK\t2026-12-01\t3d\n日付なし\tあした\t3d\n'
