@@ -125,10 +125,11 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
       <label class="row" id="rDecide"><span class="k">条件判定</span><span><input type="checkbox" id="decide" checked> 分かれる箱をひし形にする</span></label>
       <label class="row" id="rIcons"><span class="k">アイコン</span><span><input type="checkbox" id="icons"> フォルダーとファイルの絵を付ける</span></label>
     </div>
-    <details id="shapeHelp" style="display:none"><summary>選べる箱の種類（「元の箱の種類」「先の箱の種類」の列に書く）</summary>
-      <table id="shapeTable"></table>
-      <p class="hint">同じ名前の箱は 1 つにまとめるので、種類は、最初に書いた行のものを使います。指定しない箱は、分かれる箱がひし形、「開始」「終了」が端子、ほかは四角になります。</p>
-    </details>
+    <div id="boxShapes" style="display:none">
+      <div class="k" style="margin:6px 0 2px">箱ごとの種類</div>
+      <p class="hint" style="margin:0 0 4px">表に出てくる箱の一覧です。形を変えたい箱だけ選んでください。「自動」のままなら、分かれる箱はひし形、「開始」「終了」は端子、ほかは四角になります。</p>
+      <div id="boxList"></div>
+    </div>
     <div><button id="btnSample">サンプルを入れる</button></div>
     <div id="warns"></div>
   </section>
@@ -178,9 +179,10 @@ const KINDS = {
   pie: { label: '円グラフ', hint: '項目と数値から、円グラフを作ります（0 以下と数値でない行は、読み飛ばします）。',
     table: true, roles: [['name', '項目名', 0], ['value', '数値', 0]], title: true,
     sample: '項目\t件数\n問い合わせ\t120\n不具合報告\t45\n要望\t30\nその他\t5' },
-  flowchart: { label: '流れ図（矢印の一覧）', hint: '1 行が 1 本の矢印（元 → 先）。同じ名前の箱は、1 つにまとめます。「元の箱の種類」「先の箱の種類」の列には、その行の「元」「先」の箱を、何の形で描くかを書きます（四角・ひし形・円柱・書類 など。空なら自動）。',
-    table: true, roles: [['src', '元', 0], ['dst', '先', 0], ['edge', '矢印の文字', 1], ['src_shape', '元の箱の種類', 1], ['dst_shape', '先の箱の種類', 1]], dir: true, shapes: true,
-    sample: '元\t先\t条件\t元の箱の種類\t先の箱の種類\n開始\t受付\t\t端子\t四角\n受付\t内容確認\t\t四角\tひし形\n内容確認\t承認\t問題なし\tひし形\t四角\n内容確認\t差戻し\t不備あり\tひし形\t書類\n差戻し\t受付\t\t書類\t四角\n承認\t台帳\t\t四角\tデータベース\n台帳\t終了\t\tデータベース\t端子' },
+  flowchart: { label: '流れ図（矢印の一覧）', hint: '表の 1 行が、矢印 1 本です。どの列が「出発点の箱」「行き先の箱」「矢印に添える文字（「はい」「いいえ」など）」かを選びます。出発点と行き先を入れ替えると、矢印の向きが逆になります。同じ名前の箱は、1 つにまとめます。箱の形は、下の「箱ごとの種類」で選びます（選ばなければ自動）。',
+    table: true, roles: [['src', '矢印の出発点が書いてある列', 0], ['dst', '矢印の行き先が書いてある列', 0], ['edge', '矢印に添える文字が書いてある列', 1]], dir: true, shapes: true,
+    sampleShapes: { '差戻し': 'doc', '台帳': 'cylinder' },
+    sample: '元\t先\t条件\n開始\t受付\t\n受付\t内容確認\t\n内容確認\t承認\t問題なし\n内容確認\t差戻し\t不備あり\n差戻し\t受付\t\n承認\t台帳\t\n台帳\t終了\t' },
   timeline: { label: 'タイムライン', hint: '日付（時期）と出来事から、年表を作ります。同じ日付の行は、まとめて出します。',
     table: true, roles: [['when', '日付・時期', 0], ['what', '内容', 0], ['section', '区分', 1]], title: true,
     sample: '時期\t出来事\t区分\n2026-04\t企画開始\t前期\n2026-06\t試作\t前期\n2026-10\t公開\t後期\n2026-10\t利用者向け説明会\t後期' },
@@ -347,7 +349,7 @@ function selectKind(k) {
   if (d.dir) {
     $('dir').innerHTML = k === 'flowchart' ? '<option value="LR">左から右へ</option><option value="TD">上から下へ</option>' : '<option value="TD">上から下へ</option><option value="LR">左から右へ</option>';
   }
-  if (d.table) { $('txt').value = texts[k] !== undefined ? texts[k] : d.sample; headerTouched = false; refreshTable(); }
+  if (d.table) { $('txt').value = texts[k] !== undefined ? texts[k] : d.sample; if (d.sampleShapes && texts[k] === undefined && !Object.keys(boxSel).length) boxSel = { ...d.sampleShapes }; boxSig = ''; headerTouched = false; refreshTable(); }
   else if (d.outline) { $('txtOutline').value = texts[k] !== undefined ? texts[k] : d.sample; regenerate(); }
   else regenerate();
   try { api && api.set_prefs({ kind: k }); } catch (e) { }
@@ -410,7 +412,7 @@ function updateOptionState() {
   $('rDir').title = dirUsed ? '' : 'この図の形では、向きは使いません（向きを選べるのは、流れ図）';
   $('rDecide').style.display = kind === 'flowchart' ? '' : 'none';
   $('rTerm').style.display = kind === 'flowchart' ? '' : 'none';
-  $('shapeHelp').style.display = kind === 'flowchart' ? '' : 'none';
+  $('boxShapes').style.display = kind === 'flowchart' ? '' : 'none';
   $('gstyle').classList.toggle('on', kind === 'gantt');
   $('pstyle').classList.toggle('on', kind === 'pie');
   const iconUsed = s === 'tree';
@@ -423,6 +425,7 @@ function options() {
     gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked, terminals: $('term').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
     has_header: $('hasHeader').checked, columns: {} };
+  if (kind === 'flowchart') o.node_shapes = boxSel;
   document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
   return o;
 }
@@ -431,11 +434,36 @@ async function regenerate() {
   const text = d.table ? $('txt').value : d.outline ? $('txtOutline').value : '';
   const r = await api.generate(kind, text, options());
   if (seq !== genSeq) return;
+  if (kind === 'flowchart') refreshBoxes();
   const w = $('warns'); w.innerHTML = '';
   for (const t of r.warnings || []) { const e = document.createElement('div'); e.className = 'w'; e.textContent = t; w.appendChild(e); }
   if (r.error) { $('code').value = ''; showPreviewMessage(r.error, false); return; }
   $('code').value = r.code;
   renderCode();
+}
+
+// ---- 流れ図: 箱ごとの種類（名前 → 種類）。選んだものだけ覚え、選ばない箱は「自動」
+let boxSel = {}, boxSig = '', boxSeq = 0;
+async function refreshBoxes() {
+  const seq = ++boxSeq, o = options();
+  const r = await api.flowchart_boxes($('txt').value, o.has_header, o.columns, o.decisions, o.terminals);
+  if (seq !== boxSeq) return;
+  const names = Object.fromEntries(r.choices);
+  const sig = JSON.stringify([r.boxes, boxSel]);
+  if (sig === boxSig) return;
+  boxSig = sig;
+  const list = $('boxList'); list.innerHTML = '';
+  if (!r.boxes.length) { list.innerHTML = '<p class="hint">元と先の列を選ぶと、ここに箱が並びます。</p>'; return; }
+  for (const [name, auto] of r.boxes) {
+    const row = document.createElement('label'); row.className = 'row';
+    const k = document.createElement('span'); k.className = 'k'; k.textContent = name; k.style.overflow = 'hidden'; k.style.textOverflow = 'ellipsis'; row.appendChild(k);
+    const sel = document.createElement('select');
+    sel.add(new Option('自動（' + (names[auto] || '四角') + '）', ''));
+    for (const [id, disp] of r.choices) sel.add(new Option(disp, id));
+    sel.value = boxSel[name] || '';
+    sel.onchange = () => { if (sel.value) boxSel[name] = sel.value; else delete boxSel[name]; regenerate(); };
+    row.appendChild(sel); list.appendChild(row);
+  }
 }
 
 // ---- Mermaid で描く
@@ -570,7 +598,7 @@ $('btnSavePng').onclick = async () => {
 };
 $('btnSample').onclick = () => {
   const d = KINDS[kind];
-  if (d.table) { $('txt').value = d.sample; headerTouched = false; refreshTable(); }
+  if (d.table) { $('txt').value = d.sample; if (d.sampleShapes) { boxSel = { ...d.sampleShapes }; boxSig = ''; } headerTouched = false; refreshTable(); }
   else if (d.outline) { $('txtOutline').value = d.sample; regenerate(); }
 };
 $('btnPick').onclick = async () => { const p = await api.pick_folder(); if (p) { $('folder').value = p; regenerate(); } };
@@ -626,19 +654,10 @@ new ResizeObserver(() => {
   }, 150);
 }).observe($('preview'));
 
-async function fillShapeHelp() {
-  const rows = await api.flowchart_shapes();
-  const t = $('shapeTable'); t.innerHTML = '';
-  for (const [name, aliases] of rows) {
-    const tr = t.insertRow(); tr.insertCell().textContent = name; const c = tr.insertCell(); c.textContent = aliases; c.style.color = 'var(--muted)';
-  }
-}
-
 $('mmVer').addEventListener('change', () => { mmMode = $('mmVer').value; try { api.set_prefs({ mmVer: mmMode }); } catch (e) { } renderCode(); });
 
 // ---- 起動
 async function boot() {
-  fillShapeHelp();
   buildTabs();
   const info = await api.get_info();
   $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;

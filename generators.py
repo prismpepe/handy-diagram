@@ -340,7 +340,7 @@ def _node_text(nid, shape, text):
     return '    %s%s"%s"%s' % (nid, how[0], t, how[1])
 
 
-def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True, src_shape=None, dst_shape=None, terminals=True):
+def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True, src_shape=None, dst_shape=None, terminals=True, node_shapes=None):
     """各行が 1 本の矢印（元 → 先、ラベルは任意）。同じ名前の箱は 1 つにまとめる。
 
     箱の種類は、src_shape・dst_shape の列（四角・ひし形・円柱・書類 など）で指定する。同じ名前の箱は、最初に書いた種類を使う。
@@ -380,6 +380,11 @@ def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True, src_sha
         if a and b:
             note(no, a, _cell(row, src_shape))
             note(no, b, _cell(row, dst_shape))
+
+    for name, spec in (node_shapes or {}).items():   # 画面で箱ごとに選んだ種類は、列の指定より優先する
+        sh = shape_of(spec) if spec else None
+        if sh is not None:
+            explicit[name] = sh
 
     def pick(text):
         if text in explicit:
@@ -635,3 +640,35 @@ def default_columns(kind, names):
     for role in hints:
         result.setdefault(role, None)
     return result
+
+
+def flowchart_boxes(rows, src, dst, edge=None, decisions=True, terminals=True):
+    """流れ図に出る箱の名前と、自動で決まる種類の識別名: [(名前, 識別名)]。画面の「箱ごとの種類」の一覧に使う。"""
+    seen, pairs = [], []
+    for row in rows:
+        a, b = _cell(row, src), _cell(row, dst)
+        if a and b:
+            pairs.append((a, _cell(row, edge)))
+            for t in (a, b):
+                if t not in seen:
+                    seen.append(t)
+    labeled = {}
+    for a, lab in pairs:
+        if lab:
+            labeled[a] = labeled.get(a, 0) + 1
+    decision = ({a for a, n in labeled.items() if n >= 2} | {a for a, _ in pairs if str(a).endswith(("?", "？"))}) if decisions else set()
+    out = []
+    for t in seen:
+        if t in decision:
+            k = "diamond"
+        elif terminals and unicodedata.normalize("NFKC", t).strip().lower() in _TERMINALS:
+            k = "stadium"
+        else:
+            k = "rect"
+        out.append((t, k))
+    return out
+
+
+def flow_shape_choices():
+    """箱の種類の選択肢: [(識別名, 表示名)]。"""
+    return [(i, disp) for i, disp, _a, _h in FLOW_SHAPES]
