@@ -289,3 +289,25 @@ def test_ガントの大きさ_指定すると_コードの先頭に設定が入
 
 def test_ガントの大きさ_範囲外や数でない値は収める():
     assert G.gantt_style(1000, -5, "x") == {"font": 40, "bar": 10, "gap": 4}
+
+
+def test_ガント_状態にマイルストーンと書いた行は_長さの無い節目になる():
+    rows = [["設計", "2026-12-01", "5d", "完了"], ["リリース", "2026-12-20", "", "マイルストーン"], ["承認", "2026-12-10", "x", "milestone"]]
+    code, warns = G.gantt(rows, 0, 1, 2, status=3)
+    assert warns == []
+    assert "リリース :milestone, t2, 2026-12-20, 0d" in code
+    assert "承認 :milestone, t3, 2026-12-10, 0d" in code          # 終了の欄が何であっても、使わない
+    assert "設計 :done, t1, 2026-12-01, 5d" in code
+
+
+def test_ガント_終了の欄にマイルストーンと書いてもよい_状態との併記もできる():
+    code, warns = G.gantt([["A", "2026-12-01", "◆", ""], ["B", "2026-12-02", "", "完了 マイルストーン"], ["C", "2026-12-03", "", "重要、節目"]], 0, 1, 2, status=3)
+    assert warns == []
+    assert "A :milestone, t1, 2026-12-01, 0d" in code
+    assert "B :done, milestone, t2, 2026-12-02, 0d" in code
+    assert "C :crit, milestone, t3, 2026-12-03, 0d" in code
+
+
+def test_ガント_マイルストーンでなければ_終了が空の行は従来どおり警告():
+    code, warns = G.gantt([["A", "2026-12-01", "", ""]], 0, 1, 2, status=3)
+    assert len(warns) == 2 and "終了日（期間）を読めない" in warns[0]

@@ -146,6 +146,19 @@ def norm_duration(s):
 
 STATUS = {"完了": "done", "済": "done", "done": "done", "進行中": "active", "着手": "active", "active": "active",
           "重要": "crit", "遅延": "crit", "crit": "crit"}
+# マイルストーン（日付だけの節目。長さの無い、ひし形）。状態の列、または終了の列に、この語を書く
+MILESTONE = {"マイルストーン", "ﾏｲﾙｽﾄｰﾝ", "milestone", "ms", "節目", "◆", "◇"}
+
+
+def _tags(text):
+    """状態の欄の文字から、Mermaid の印（done・active・crit）と、マイルストーンかを返す。「完了 マイルストーン」のように並べてもよい。"""
+    tags, ms = [], False
+    for w in re.split(r"[、,，/／・\s]+", unicodedata.normalize("NFKC", str(text)).strip().lower()):
+        if w in MILESTONE or w in {m.lower() for m in MILESTONE}:
+            ms = True
+        elif w in STATUS and STATUS[w] not in tags:
+            tags.append(STATUS[w])
+    return tags, ms
 
 
 # ---------------------------------------------------------------- ガントチャート
@@ -194,8 +207,13 @@ def gantt(rows, task, start, end, section=None, status=None, title="", font=None
         if s is None:
             warns.append("%d 行目（%s）: 開始日を読めないので、読み飛ばしました（%s）" % (no, name, _cell(row, start) or "空"))
             continue
+        tags, ms = _tags(_cell(row, status))
+        if unicodedata.normalize("NFKC", e_raw).strip().lower() in {m.lower() for m in MILESTONE}:
+            ms = True
         dur = norm_duration(e_raw)
-        if dur:
+        if ms:
+            e = "0d"                                  # マイルストーンは、長さを持たない（終了の欄は、空でも、何が書いてあっても使わない）
+        elif dur:
             e = dur
         else:
             e = norm_date(e_raw)
@@ -209,8 +227,9 @@ def gantt(rows, task, start, end, section=None, status=None, title="", font=None
             out.append("    section " + plain(sec or "（未分類）"))
             last_section = sec
         n += 1
-        tags = STATUS.get(_cell(row, status).lower(), "")
-        out.append("    %s :%s%s, %s, %s" % (plain(name), (tags + ", ") if tags else "", "t%d" % n, s, e))
+        if ms:
+            tags.append("milestone")
+        out.append("    %s :%s%s, %s, %s" % (plain(name), "".join(t + ", " for t in tags), "t%d" % n, s, e))
     if n == 0:
         warns.append("描けるタスクがありません")
     return "\n".join(out), warns

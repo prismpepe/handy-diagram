@@ -97,6 +97,13 @@ def drive():
     wait("!document.getElementById('code').value.includes('init')", 20)
     check("ガント: 既定に戻すと、設定の行が消える", js("document.getElementById('code').value.includes('init')"), False)
 
+    # マイルストーン（サンプルに入っている）が、実際の Mermaid で節目として描かれる
+    tab('gantt')
+    js("document.getElementById('btnSample').click(); null")
+    wait("document.getElementById('code').value.includes('milestone') && document.querySelectorAll('#preview svg').length === 1", 30)
+    st = state()
+    check("ガント: サンプルのマイルストーンが、節目として描ける", [st['err'], 'milestone' in st['code'], st['warns'], js("document.querySelectorAll('#preview .milestone').length")], [False, True, [], 1])
+
     # 窓を広げると、図も広がる（縮むだけでなく、広がる）
     wait("document.querySelectorAll('#preview svg').length === 1", 20); time.sleep(1)
     w0 = js("document.querySelector('#preview svg').getBoundingClientRect().width")
