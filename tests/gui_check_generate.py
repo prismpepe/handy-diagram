@@ -77,7 +77,7 @@ def drive():
 
     tab('flowchart')
     wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30)
-    plain = '元\t先\t条件\n受付\t確認\t\n確認\t承認\tOK\n確認\t差戻し\tNG\n'
+    plain = '元\t先\t形\t矢印の上の文字\n受付\t確認\t\t\n確認\t承認\t\tOK\n確認\t差戻し\t\tNG\n'
     js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(plain))
     wait("document.getElementById('code').value.includes('\"差戻し\"') && !document.getElementById('code').value.includes('内容確認')", 20)
     check("流れ図: 分かれる箱がひし形になる（チェックで切り替えられる）", [js("document.getElementById('code').value.includes('{\"確認\"}')"), js("document.getElementById('rDecide').style.display")], [True, ''])
@@ -146,10 +146,10 @@ def drive():
     import generators as _G
     tab('flowchart')
     wait("document.getElementById('code').value.startsWith('flowchart')", 20)
-    lines = ['元' + chr(9) + '先' + chr(9) + '元の形' + chr(9) + '先の形']
+    lines = ['元' + chr(9) + '先' + chr(9) + '形（種類）']
     names = [disp for _i, disp, _a, _h in _G.FLOW_SHAPES]
     for k, disp in enumerate(names):
-        lines.append('中心' + chr(9) + ('箱%d "引用" (括弧) %s' % (k, disp)) + chr(9) + '四角' + chr(9) + disp)
+        lines.append(('箱%d "引用" (括弧) %s' % (k, disp)) + chr(9) + '中心' + chr(9) + disp)
     js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(chr(10).join(lines)))
     wait("document.getElementById('code').value.includes('bow-rect')", 30)
     wait("document.querySelectorAll('#preview svg').length === 1", 30); time.sleep(1)
@@ -175,7 +175,7 @@ def drive():
     check("特殊な文字（引用符・括弧・コロン・タグ）を含む階層も、図になる", [ok, st['err'], st['errText'][:100]], [True, False, ''])
 
     tab('flowchart')
-    nasty_tbl = '元\t先\t条件\n"受付"\t(確認)\t[a]: b\n(確認)\t{承認}\t#1\n'
+    nasty_tbl = '元\t先\t形\t矢印の上の文字\n"受付"\t(確認)\t\t[a]: b\n(確認)\t{承認}\t\t#1\n'
     js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(nasty_tbl))
     ok = wait("document.getElementById('code').value.includes('承認') && document.querySelectorAll('#preview svg').length === 1", 30)
     st = state()
