@@ -27,7 +27,11 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #toolbar .tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #toolbar .grow { flex: 1; }
 #main { flex: 1; min-height: 0; display: flex; }
-#left { width: 400px; min-width: 300px; border-right: 1px solid var(--border); padding: 12px 14px; overflow: auto; }
+#left { flex: none; width: 400px; min-width: 280px; border-right: 1px solid var(--border); padding: 12px 14px; overflow: auto; }
+#splitter { flex: none; width: 7px; margin: 0 -3px; cursor: col-resize; position: relative; z-index: 5; touch-action: none; }
+#splitter::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: var(--border); }
+#splitter:hover::after, #splitter.drag::after { width: 3px; left: 2px; background: var(--accent); }
+#gridwrap { resize: vertical; }
 #right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 h2 { margin: 0 0 4px; font-size: 16px; }
 .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
@@ -58,6 +62,17 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
 .codebar small { color: var(--muted); }
 #code { height: 200px; border: 0; border-top: 1px solid var(--border); border-radius: 0; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: vertical; white-space: pre; }
 #status { padding: 3px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 24px; }
+#txt { display: none; }
+#gridwrap { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+table.grid { border-collapse: collapse; width: 100%; table-layout: auto; }
+table.grid th, table.grid td { border: 1px solid var(--border); padding: 0; }
+table.grid th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-size: 11px; font-weight: 600; padding: 2px 6px; white-space: nowrap; z-index: 1; }
+table.grid th.rn { position: static; width: 26px; min-width: 26px; text-align: center; font-weight: 400; }
+table.grid th.role { color: var(--fg, inherit); background: rgba(139, 92, 246, .2); }
+input.gc { width: 100%; min-width: 84px; box-sizing: border-box; border: 0; border-radius: 0; padding: 4px 6px; background: transparent; font-family: inherit; font-size: 13px; line-height: 1.3; outline: none; }
+input.gc:focus { background: rgba(139, 92, 246, .1); box-shadow: inset 0 0 0 2px #8b5cf6; }
+tr.hd input.gc { font-weight: 700; background: var(--panel); }
+.gridbar { display: flex; gap: 6px; margin: 4px 0; }
 #cols { margin-top: 6px; }
 .sub { display: none; }
 .sub.on { display: block; }
@@ -87,7 +102,10 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
     <p class="hint" id="kHint"></p>
 
     <div class="sub" id="subTable">
-      <textarea id="txt" spellcheck="false" placeholder="Excel の表を、ここへ貼り付けます（タブ区切り・カンマ区切り）"></textarea>
+      <p class="hint" style="margin:0 0 4px">Excel・CSV・Markdown の表は、セルを選んで貼り付けると、そのまま表になります（Ctrl+V）。</p>
+      <div id="gridwrap"><div id="grid"></div></div>
+      <div class="gridbar"><button id="gridInsert" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="gridDelete" title="いま選んでいるセルの行を消します">行を削除</button><button id="gridClear">表を空にする</button></div>
+      <textarea id="txt" spellcheck="false" hidden></textarea>
       <label class="row"><input type="checkbox" id="hasHeader"> 1 行目は見出し</label>
       <div id="cols"></div>
     </div>
@@ -133,6 +151,7 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
     <div id="warns"></div>
   </section>
 
+  <div id="splitter" role="separator" aria-orientation="vertical" title="ドラッグして、入力欄とチャートの幅を変えます（ダブルクリックで元の幅）"></div>
   <section id="right">
     <div id="preview"><div id="empty">左で入力すると、ここに図が出ます。</div></div>
     <div class="codebar">
@@ -179,7 +198,7 @@ const KINDS = {
     table: true, roles: [['name', '項目名', 0], ['value', '数値', 0]], title: true,
     sample: '項目\t件数\n問い合わせ\t120\n不具合報告\t45\n要望\t30\nその他\t5' },
   flowchart: { label: '流れ図（矢印の一覧）', hint: '表の 1 行が、箱 1 つです。列は、箱の内容｜形（種類）｜次の箱｜矢印の上の文字 の順に並べます。形・次の箱・矢印の上の文字は、空でかまいません（次の箱が空なら、矢印を引きません）。同じ名前の箱は、1 つにまとめます。',
-    table: true, roles: [], fixed: ['src', 'src_shape', 'dst', 'edge'], fixedText: '列の並び: 1 列目＝箱の内容／2 列目＝箱の形（空なら四角）／3 列目＝次の箱（空なら、矢印を引かない）／4 列目＝矢印の上の文字（任意）', dir: true, shapes: true,
+    table: true, roles: [], fixed: ['src', 'src_shape', 'dst', 'edge'], fixedHeads: ['箱の内容', '形（種類）', '次の箱（省略可）', '矢印の上の文字（省略可）'], fixedText: '列の並び: 1 列目＝箱の内容／2 列目＝箱の形（空なら四角）／3 列目＝次の箱（空なら、矢印を引かない）／4 列目＝矢印の上の文字（任意）', dir: true, shapes: true,
     sample: '箱の内容\t形（種類）\t次の箱\t矢印の上の文字\n開始\t端子\t受付\t\n受付\t\t内容確認\t\n内容確認\tひし形\t承認\t問題なし\n内容確認\t\t差戻し\t不備あり\n差戻し\t書類\t受付\t\n承認\t\t台帳\t\n台帳\tデータベース\t終了\t\n終了\t端子\t\t' },
   timeline: { label: 'タイムライン', hint: '日付（時期）と出来事から、年表を作ります。同じ日付の行は、まとめて出します。',
     table: true, roles: [['when', '日付・時期', 0], ['what', '内容', 0], ['section', '区分', 1]], title: true,
@@ -380,7 +399,7 @@ function buildCols(a) {
     const box = $('cols'); box.innerHTML = '';
     if (KINDS[kind].fixed) {            // 列の役割が決まっている図は、選ばせない（並びで読む）
       const p = document.createElement('p'); p.className = 'hint'; p.textContent = KINDS[kind].fixedText; box.appendChild(p);
-      regenerate(); return;
+      applyHeaderClass(); regenerate(); return;
     }
     for (const [role, label, optional, need] of KINDS[kind].roles) {
       const row = document.createElement('label'); row.className = 'row';
@@ -398,9 +417,10 @@ function buildCols(a) {
       if (auto === -1) auto = null;
       const keep = old[role] !== undefined && (old[role] === '' ? !!optional : (Number(old[role]) < names.length && usable(Number(old[role]))));
       sel.value = keep ? old[role] : (auto === null || auto === undefined ? '' : String(auto));
-      sel.onchange = regenerate;
+      sel.onchange = () => { updateGridHeads(); regenerate(); };
       row.appendChild(sel); box.appendChild(row);
     }
+    applyHeaderClass(); updateGridHeads();
     regenerate();
   });
 }
@@ -588,10 +608,182 @@ $('btnSample').onclick = () => {
 };
 $('btnPick').onclick = async () => { const p = await api.pick_folder(); if (p) { $('folder').value = p; regenerate(); } };
 
+
+// ---- 表の入力欄（グリッド）
+// 中身の正本は、隠してある #txt（タブ区切りの文字）。見た目と編集だけを、グリッドが受け持つ。
+// こうしておくと、コードの他の所（サンプル・図ごとの記憶・試験）は、今までどおり #txt を読み書きするだけでよい
+const txtEl = $('txt');
+const valDesc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+let grid = [], gridFocus = { r: 0, c: 0 };
+const MIN_COLS = 4, SPARE_ROWS = 3, MIN_ROWS = 8;
+
+function textToGrid(t) {
+  const rows = String(t || '').replace(/\r/g, '').split('\n').map(l => l.split('\t'));
+  while (rows.length && rows[rows.length - 1].every(c => c === '')) rows.pop();
+  grid = rows;
+}
+function gridToText() {
+  const rows = grid.map(r => { const a = r.slice(); while (a.length && !a[a.length - 1]) a.pop(); return a.map(c => String(c || '').replace(/[\t\r\n]+/g, ' ')); });
+  while (rows.length && !rows[rows.length - 1].length) rows.pop();
+  return rows.map(r => r.join('\t')).join('\n');
+}
+Object.defineProperty(txtEl, 'value', {
+  get() { return valDesc.get.call(txtEl); },
+  set(v) { valDesc.set.call(txtEl, v); textToGrid(v); renderGrid(); }
+});
+function syncGrid() {
+  valDesc.set.call(txtEl, gridToText());
+  txtEl.dispatchEvent(new Event('input'));
+}
+
+// 貼り付けた文字を、表にする。Excel（タブ区切り）・CSV（カンマ区切り）・Markdown の表に対応。表に見えない 1 行の文字は、null（そのまま入力欄へ）
+function parseDelimited(text, d) {
+  const rows = []; let row = [], cur = '', i = 0, quoted = false;
+  while (i < text.length) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i += 2; continue; } quoted = false; i++; continue; }
+      cur += ch; i++; continue;
+    }
+    if (ch === '"' && cur === '') { quoted = true; i++; continue; }
+    if (ch === d) { row.push(cur); cur = ''; i++; continue; }
+    if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; i++; continue; }
+    cur += ch; i++;
+  }
+  row.push(cur); rows.push(row);
+  return rows;
+}
+function parseClip(raw) {
+  const text = String(raw).replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  if (!text) return null;
+  const lines = text.split('\n');
+  if (lines.length >= 2 && /^\s*\|/.test(lines[0])) {                 // Markdown の表
+    const sep = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+    return lines.filter(l => !sep.test(l)).map(l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')));
+  }
+  if (text.includes('\t')) return parseDelimited(text, '\t');          // Excel
+  if (lines.length >= 2 && lines.every(l => l.includes(','))) return parseDelimited(text, ',');   // CSV
+  if (lines.length >= 2) return lines.map(l => [l]);                    // 1 列の一覧
+  return null;
+}
+
+function gridCols() {
+  const fixedN = (KINDS[kind].fixedHeads || []).length;
+  return Math.max(MIN_COLS, fixedN, ...grid.map(r => r.length));
+}
+function renderGrid() {
+  const host = $('grid'); if (!host) return;
+  const cols = gridCols(), rows = Math.max(MIN_ROWS, grid.length + SPARE_ROWS);
+  const t = document.createElement('table'); t.className = 'grid';
+  const head = t.createTHead().insertRow();
+  const corner = document.createElement('th'); corner.className = 'rn'; head.appendChild(corner);
+  const fixed = KINDS[kind].fixedHeads;
+  for (let c = 0; c < cols; c++) {
+    const th = document.createElement('th'); th.dataset.c = c;
+    th.textContent = fixed && fixed[c] ? fixed[c] : String.fromCharCode(65 + (c % 26));
+    if (fixed && fixed[c]) th.classList.add('role');
+    head.appendChild(th);
+  }
+  const body = t.createTBody();
+  for (let r = 0; r < rows; r++) {
+    const tr = body.insertRow(); tr.dataset.r = r;
+    const rn = document.createElement('th'); rn.className = 'rn'; rn.textContent = r + 1; tr.appendChild(rn);
+    for (let c = 0; c < cols; c++) {
+      const td = tr.insertCell(), inp = document.createElement('input');
+      inp.className = 'gc'; inp.spellcheck = false; inp.dataset.r = r; inp.dataset.c = c;
+      inp.value = (grid[r] && grid[r][c]) || '';
+      td.appendChild(inp);
+    }
+  }
+  host.innerHTML = ''; host.appendChild(t);
+  applyHeaderClass(); updateGridHeads();
+}
+function applyHeaderClass() {
+  const t = document.querySelector('#grid table'); if (!t || !t.tBodies[0]) return;
+  const first = t.tBodies[0].rows[0]; if (first) first.classList.toggle('hd', $('hasHeader').checked);
+}
+// 図ごとに選んだ列（列の役割の選択リスト）を、列の見出しに出す
+function updateGridHeads() {
+  const t = document.querySelector('#grid table'); if (!t) return;
+  const d = KINDS[kind]; if (d.fixedHeads) return;
+  const byCol = {};
+  document.querySelectorAll('#cols select').forEach(s => {
+    if (s.value === '') return;
+    const role = (d.roles || []).find(r => r[0] === s.dataset.role);
+    if (role) (byCol[s.value] = byCol[s.value] || []).push(role[1]);
+  });
+  t.tHead.rows[0].querySelectorAll('th[data-c]').forEach(th => {
+    const c = Number(th.dataset.c), names = byCol[String(c)];
+    th.textContent = String.fromCharCode(65 + (c % 26)) + (names ? '：' + names.join('・') : '');
+    th.classList.toggle('role', !!names);
+  });
+}
+function focusCell(r, c) {
+  const el = document.querySelector('#grid input[data-r="' + r + '"][data-c="' + c + '"]');
+  if (el) { el.focus(); el.select(); }
+}
+function ensureGrid(r, c) {
+  while (grid.length <= r) grid.push([]);
+  for (const row of grid) while (row.length <= c) row.push('');
+}
+const gridEl = $('grid');
+gridEl.addEventListener('input', e => {
+  const el = e.target; if (!el.classList.contains('gc')) return;
+  const r = Number(el.dataset.r), c = Number(el.dataset.c);
+  ensureGrid(r, c); grid[r][c] = el.value;
+  const t = gridEl.querySelector('table'), shownRows = t.tBodies[0].rows.length, shownCols = t.tHead.rows[0].cells.length - 1;
+  syncGrid();
+  if (r + 1 + SPARE_ROWS > shownRows || (c + 1 >= shownCols && el.value)) { renderGrid(); focusCaret(r, c); }
+});
+function focusCaret(r, c) {
+  const el = document.querySelector('#grid input[data-r="' + r + '"][data-c="' + c + '"]');
+  if (el) { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); }
+}
+gridEl.addEventListener('focusin', e => { const el = e.target; if (el.classList.contains('gc')) gridFocus = { r: Number(el.dataset.r), c: Number(el.dataset.c) }; });
+gridEl.addEventListener('paste', e => {
+  const el = e.target; if (!el.classList.contains('gc')) return;
+  const rows = parseClip((e.clipboardData || window.clipboardData).getData('text'));
+  if (!rows) return;                                  // 1 つの文字は、そのセルへ普通に貼る
+  e.preventDefault();
+  const r0 = Number(el.dataset.r), c0 = Number(el.dataset.c);
+  if (r0 === 0 && c0 === 0) grid = [];                // 左上のセルへ貼ると、表ごと入れ替える（古い行が残らない）
+  rows.forEach((row, i) => row.forEach((v, j) => { ensureGrid(r0 + i, c0 + j); grid[r0 + i][c0 + j] = v; }));
+  renderGrid(); syncGrid(); focusCell(r0, c0);
+});
+gridEl.addEventListener('keydown', e => {
+  const el = e.target; if (!el.classList.contains('gc')) return;
+  const r = Number(el.dataset.r), c = Number(el.dataset.c);
+  if (e.isComposing) return;                          // 日本語の変換中の Enter は、確定のため
+  if (e.key === 'Enter') { e.preventDefault(); focusCell(e.shiftKey ? Math.max(0, r - 1) : r + 1, c); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); focusCell(r + 1, c); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); focusCell(Math.max(0, r - 1), c); }
+  else if (e.key === 'ArrowRight' && el.selectionStart === el.value.length && el.selectionEnd === el.value.length) { e.preventDefault(); focusCell(r, c + 1); }
+  else if (e.key === 'ArrowLeft' && el.selectionStart === 0 && el.selectionEnd === 0) { e.preventDefault(); focusCell(r, Math.max(0, c - 1)); }
+});
+$('gridInsert').onclick = () => { grid.splice(gridFocus.r, 0, []); renderGrid(); syncGrid(); focusCell(gridFocus.r, gridFocus.c); };
+$('gridDelete').onclick = () => { if (gridFocus.r < grid.length) grid.splice(gridFocus.r, 1); renderGrid(); syncGrid(); focusCell(gridFocus.r, gridFocus.c); };
+$('gridClear').onclick = () => { grid = []; renderGrid(); syncGrid(); focusCell(0, 0); };
+
+// ---- 入力欄とチャートの境界をドラッグして、幅を変える
+(function () {
+  const sp = $('splitter'), left = $('left'), main = $('main'), DEFAULT_W = 400;
+  const setW = w => { const max = Math.max(320, main.clientWidth - 280); left.style.width = Math.min(Math.max(w, 280), max) + 'px'; };
+  sp.addEventListener('pointerdown', e => { try { sp.setPointerCapture(e.pointerId); } catch (x) { } sp.classList.add('drag'); document.body.style.userSelect = 'none'; });
+  sp.addEventListener('pointermove', e => { if (sp.classList.contains('drag')) setW(e.clientX - main.getBoundingClientRect().left); });
+  const end = e => {
+    if (!sp.classList.contains('drag')) return;
+    sp.classList.remove('drag'); document.body.style.userSelect = '';
+    try { api.set_prefs({ leftW: Math.round(left.getBoundingClientRect().width) }); } catch (x) { }
+  };
+  sp.addEventListener('pointerup', end); sp.addEventListener('pointercancel', end);
+  sp.addEventListener('dblclick', () => { setW(DEFAULT_W); try { api.set_prefs({ leftW: DEFAULT_W }); } catch (x) { } });
+  window.restoreLeftWidth = w => { if (Number.isInteger(w)) setW(w); };
+})();
+
 // ---- 入力の変化
 const onText = debounce(() => { headerTouched = false; refreshTable(); }, 300);
 $('txt').addEventListener('input', onText);
-$('hasHeader').addEventListener('change', () => { headerTouched = true; buildCols(analysis || { columns: {} }); });
+$('hasHeader').addEventListener('change', () => { applyHeaderClass(); headerTouched = true; buildCols(analysis || { columns: {} }); });
 $('txtOutline').addEventListener('input', debounce(regenerate, 300));
 $('shape').addEventListener('input', updateOptionState);
 for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons', 'decide', 'term', 'gFont', 'gBar', 'gGap', 'pHole', 'pText', 'pLegend', 'pShow', 'pHighlight']) $(id).addEventListener('input', debounce(regenerate, 200));
@@ -648,6 +840,7 @@ async function boot() {
   const info = await api.get_info();
   $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;
   const prefs = await api.get_prefs();
+  window.restoreLeftWidth(prefs.leftW);
   if (['auto', '11', '12'].includes(prefs.mmVer)) { mmMode = prefs.mmVer; $('mmVer').value = mmMode; }
   for (const id of Object.keys(G_DEFAULT)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
   for (const id of Object.keys(P_NUM)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];

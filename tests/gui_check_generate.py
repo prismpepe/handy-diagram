@@ -181,6 +181,38 @@ def drive():
     st = state()
     check("特殊な文字を含む矢印の一覧も、図になる", [ok, st['err'], st['errText'][:100]], [True, False, ''])
 
+    # ---- 表の入力欄（グリッド）: Excel・CSV・Markdown の貼り付け、セルの編集
+    def paste(text, r=0, c=0):
+        js("(function(){ const el = document.querySelector('#grid input[data-r=\"%d\"][data-c=\"%d\"]'); el.focus(); const dt = new DataTransfer(); dt.setData('text', %s); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); })(); null" % (r, c, json.dumps(text)))
+        time.sleep(0.8)
+    tab('flowchart'); time.sleep(0.5)
+    paste('箱の内容' + chr(9) + '形' + chr(9) + '次の箱' + chr(10) + 'A' + chr(9) + '端子' + chr(9) + 'B' + chr(10) + 'B' + chr(9) + chr(9) + 'C')
+    wait("document.getElementById('code').value.includes('\"C\"')", 20)
+    check("グリッド: Excel（タブ区切り）の貼り付けが、表になり、図になる", [js("document.getElementById('txt').value"), js("document.querySelector('#grid input[data-r=\"1\"][data-c=\"1\"]').value")], ['箱の内容' + chr(9) + '形' + chr(9) + '次の箱' + chr(10) + 'A' + chr(9) + '端子' + chr(9) + 'B' + chr(10) + 'B' + chr(9) + chr(9) + 'C', '端子'])
+    paste('| 箱 | 形 | 次 |' + chr(10) + '| --- | --- | --- |' + chr(10) + '| X | 書類 | Y |')
+    wait("document.getElementById('txt').value.startsWith('箱' + String.fromCharCode(9))", 20)
+    check("グリッド: Markdown の表の貼り付け（区切りの行は除く）", js("document.getElementById('txt').value"), '箱' + chr(9) + '形' + chr(9) + '次' + chr(10) + 'X' + chr(9) + '書類' + chr(9) + 'Y')
+    paste('a,b,c' + chr(10) + '"d,1",e,f')
+    check("グリッド: CSV の貼り付け（引用符の中のカンマを守る）", js("document.getElementById('txt').value"), 'a' + chr(9) + 'b' + chr(9) + 'c' + chr(10) + 'd,1' + chr(9) + 'e' + chr(9) + 'f')
+    js("(function(){ const el = document.querySelector('#grid input[data-r=\"0\"][data-c=\"0\"]'); el.value = 'Z'; el.dispatchEvent(new Event('input', { bubbles: true })); })(); null")
+    time.sleep(0.5)
+    check("グリッド: セルを直接書き換えると、元の文字も変わる", js("document.getElementById('txt').value.split(String.fromCharCode(10))[0].split(String.fromCharCode(9))[0]"), 'Z')
+    check("グリッド: 流れ図は、列の見出しが固定（箱の内容・形・次の箱・矢印の上の文字）", js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 4).map(t => t.textContent).join('|')"), '箱の内容|形（種類）|次の箱（省略可）|矢印の上の文字（省略可）')
+    # ---- 境界のドラッグで、入力欄の幅が変わる
+    w0 = js("document.getElementById('left').getBoundingClientRect().width")
+    js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', x + 150); ev('pointerup', x + 150); })(); null")
+    time.sleep(0.5)
+    w1 = js("document.getElementById('left').getBoundingClientRect().width")
+    check("境界をドラッグすると、入力欄の幅が広がる", w1 - w0 > 100, True)
+    js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', 5); ev('pointerup', 5); })(); null")
+    time.sleep(0.3)
+    check("狭くしすぎても、最小の幅（280px）で止まる", js("Math.round(document.getElementById('left').getBoundingClientRect().width)"), 280)
+    js("document.getElementById('splitter').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); null")
+    time.sleep(0.3)
+    check("ダブルクリックで、元の幅（400px）に戻る", js("Math.round(document.getElementById('left').getBoundingClientRect().width)"), 400)
+    tab('pie'); time.sleep(1)
+    check("グリッド: 円グラフは、選んだ列の役割が見出しに出る", js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 2).map(t => t.textContent).join('|')").count('：') >= 1, True)
+
     tab('gantt')
     bad = 'タスク\t開始\t終了\nOK\t2026-12-01\t3d\n日付なし\tあした\t3d\n'
     js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(bad))
