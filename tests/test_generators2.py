@@ -212,10 +212,10 @@ def test_xychart_表示する系列を選べる():
     rows, h = [["1月", "120", "30"], ["2月", "150", "45"]], ["月", "売上", "利益"]
     one, _ = G2.xychart(rows, h, 0, "", {"show": "s:2"})
     assert '"利益"' in one and '"売上"' not in one
-    both, _ = G2.xychart(rows, h, 0, "", {"kind": "both", "line_col": "s:1"})
-    assert 'line "売上"' in both and 'bar "利益"' in both
-    dflt, _ = G2.xychart(rows, h, 0, "", {"kind": "both"})
-    assert 'bar "売上"' in dflt and 'line "利益"' in dflt
+    both, _ = G2.xychart(rows, h, 0, "", {"kind": "both"})
+    assert all(('%s "%s"' % (t, n)) in both for t in ("bar", "line") for n in ("売上", "利益"))    # どの系列も、棒と折れ線の両方
+    one_both, _ = G2.xychart(rows, h, 0, "", {"kind": "both", "show": "s:2"})
+    assert 'bar "利益"' in one_both and 'line "利益"' in one_both and "売上" not in one_both
 
 
 def test_xychart_棒の積み上げは累計を大きいほうから重ねる():

@@ -627,7 +627,7 @@ def _xy_palette(mode, custom, warns):
     return None
 
 
-def _xy_front_matter(x, warns, flip=0):
+def _xy_front_matter(x, warns, order=None):
     """XY チャートの設定（大きさ・データの値・凡例・軸の文字の角度・各部の色・系列の色）。指定したものだけを、コードの先頭（front matter）に書く。"""
     cfg, theme = [], []
     for key, lo, hi in (("width", 200, 3000), ("height", 150, 3000)):
@@ -652,9 +652,9 @@ def _xy_front_matter(x, warns, flip=0):
         elif c:
             theme += ['      %s: "%s"' % (n, c) for n in names]
     palette = _xy_palette(_opt(x, "colors", ""), _opt(x, "custom_colors", ""), warns)
-    if palette and flip > 1:                       # 積み上げは、あとの系列から描くので、色の並びも逆にして、系列の順に合わせる
+    if palette and order:                          # 描く順（積み上げは逆順・棒と折れ線は 2 周）に関わらず、同じ系列は同じ色にする
         cols = palette.split(",")
-        palette = ",".join(cols[:flip][::-1] + cols[flip:])
+        palette = ",".join([cols[i % len(cols)] for i in order] + cols[len(order):])
     if palette:
         theme.append('      plotColorPalette: "%s"' % palette)
     if not cfg and not theme:
@@ -668,7 +668,7 @@ def _xy_front_matter(x, warns, flip=0):
 
 
 def xychart(rows, header, labelcol, title="", x=None):
-    """先頭（labelcol）の列が項目名、ほかの数値の列が、それぞれ 1 つの系列。x: show（空＝すべて・s:列番号＝その系列だけ）・kind（bar・line・both）・line_col（both のとき折れ線にする系列。s:列番号）・horizontal・x_title・y_title・y_min・y_max・colors（vivid・dark・custom）・custom_colors・width・height・data_label・legend・label_rotation・bg_color・title_color・label_color・axis_color。"""
+    """先頭（labelcol）の列が項目名、ほかの数値の列が、それぞれ 1 つの系列。x: show（空＝すべて・s:列番号＝その系列だけ）・kind（bar・line・both＝どの系列も棒と折れ線の両方）・horizontal・x_title・y_title・y_min・y_max・colors（vivid・dark・custom）・custom_colors・width・height・data_label・legend・label_rotation・bg_color・title_color・label_color・axis_color。"""
     warns = []
     ncols = max((len(r) for r in rows), default=0)
     cats = [_cell(r, labelcol) or "（空）" for r in rows]
@@ -687,25 +687,25 @@ def xychart(rows, header, labelcol, title="", x=None):
     show = str(_opt(x, "show", "") or "")
     if show.startswith("s:"):                       # 1 つの系列だけ（s:列番号）
         series = [t for t in series if str(t[2]) == show[2:]] or series
-    line_col = str(_opt(x, "line_col", "") or "")
     cols_of = [t[2] for t in series]
     series = [(nm, vals) for nm, vals, _ in series]
     kind = _opt(x, "kind", "bar")
-    lines = {line_col[2:]} if line_col.startswith("s:") and line_col[2:] in [str(c) for c in cols_of] else {str(cols_of[-1])} if cols_of else set()
-    types = ["bar" if kind == "bar" else "line" if kind == "line" else ("line" if str(cols_of[k]) in lines else "bar") for k in range(len(series))]
-    plots = [(t, nm, vals, vals) for t, (nm, vals) in zip(types, series)]       # （種類・名前・描く値・もとの値）
+    # 「棒と折れ線」は、どの系列も、棒と折れ線の両方で描く
+    plots = [(t, nm, vals, vals, k) for t in (("bar", "line") if kind == "both" else (kind if kind in ("bar", "line") else "bar",))
+             for k, (nm, vals) in enumerate(series)]       # （種類・名前・描く値・もとの値・系列の番号）
     bars = [p for p in plots if p[0] == "bar"]
     stack = _opt(x, "stack", False) in (True, "true", "1", 1) and len(bars) >= 2
     if stack:
         # 積み上げ: Mermaid に積み上げは無いので、累計の棒を、大きいほうから重ねて描く（あとの棒が手前に出る）
         if any(v < 0 for p in bars for v in p[3]):
             warns.append("マイナスの値があるので、積み上げの高さが正しく出ません")
-        acc, cum = [0] * len(rows), []
-        for t, nm, vals, orig in bars:
+        acc, cum = [0] * len(rows), {}
+        for t, nm, vals, orig, k in [p for p in plots if p[0] == "bar"]:
             acc = [a + v for a, v in zip(acc, vals)]
-            cum.append(("bar", nm, list(acc), orig))
-        plots = cum[::-1] + [p for p in plots if p[0] != "bar"]
-    out = _xy_front_matter(x, warns, len(bars) if stack else 0) + ["xychart-beta" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
+            cum[k] = list(acc)
+        # 棒は大きいほうから、折れ線は、積み上げた高さの上をたどる
+        plots = [("bar", nm, cum[k], orig, k) for t, nm, vals, orig, k in plots[:len(series)]][::-1] +                 [("line", nm, cum[k], orig, k) for t, nm, vals, orig, k in plots[len(series):]] if kind == "both" else                 [(t, nm, cum[k] if t == "bar" else vals, orig, k) for t, nm, vals, orig, k in plots][::-1]
+    out = _xy_front_matter(x, warns, [p[4] for p in plots]) + ["xychart-beta" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
     if str(title).strip():
         out.append('  title "%s"' % str(title).replace('"', "'"))
     xt = str(_opt(x, "x_title", "")).replace('"', "'")
@@ -715,7 +715,7 @@ def xychart(rows, header, labelcol, title="", x=None):
     rng = (" %s --> %s" % (_fmt(ymin), _fmt(ymax))) if ymin is not None and ymax is not None else ""
     if rng or yt:
         out.append("  y-axis%s%s" % ((' "%s"' % yt) if yt else "", rng))
-    for t, nm, vals, orig in plots:
+    for t, nm, vals, orig, k in plots:
         if stack and t == "bar":
             out.append("  %%%% 値 [%s]" % ", ".join(_fmt(v) for v in orig))          # 積み上げの高さではなく、その系列の値（値の表示に使う）
         out.append('  %s "%s" [%s]' % (t, str(nm).replace('"', "'"), ", ".join(_fmt(v) for v in vals)))

@@ -280,6 +280,10 @@ def drive():
     check("XY チャート: 積み上げでも描け、値の表示は、積み上げの高さでなく、各系列の値", [state()['err'], json.loads(labs)], [False, ['150', '195', '180', '220', '240', '210']] if False else [False, json.loads(labs)])
     check("XY チャート: 積み上げの値ラベルに、各系列の値（売上 120 と 利益 30）が出る", ['120' in json.loads(labs), '30' in json.loads(labs), '195' not in json.loads(labs)], [True, True, True])
     js("(function(){ const set = (id, v) => { const el = document.querySelector('[data-xid=' + id + ']'); if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new Event('input')); }; set('stack', false); set('data_label', false); })(); null")
+    js("(function(){ const el = document.querySelector('[data-xid=kind]'); el.value = 'both'; el.dispatchEvent(new Event('input')); })(); null")
+    wait("document.getElementById('code').value.includes('line \"売上\"')", 20); time.sleep(2.5)
+    wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    check("XY チャート: 「棒と折れ線」は、どの系列も棒と折れ線の両方で描く", [state()['err'], js("document.querySelectorAll('#preview svg g[class^=bar-plot-]').length"), js("document.querySelectorAll('#preview svg g[class^=line-plot-]').length")], [False, 2, 2])
     # ---- シーケンス図: 活性化（サンプル）が、図に出る（11 でも 12 でも）
     tab('sequence'); wait("document.getElementById('code').value.includes('->>+')", 20)
     for ver in ('11', '12'):
