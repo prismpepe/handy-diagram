@@ -31,9 +31,10 @@ Python と pywebview で作り、描画は Microsoft Edge の WebView2 と、同
 
 ## 作る（開発者向け）
 
-共通部品 `HandyCore`（ダイアログ・クリップボード・設定の保存）を、隣のフォルダー（`..\HandyCore`）に置いて使います。
+共通部品 [Handy Core](https://github.com/prismpepe/handy-core)（ダイアログ・クリップボード・設定の保存）を、隣のフォルダー（`..\HandyCore`）に置いて使います。
 
 ```
+git clone https://github.com/prismpepe/handy-core.git ../HandyCore
 pip install -e ../HandyCore
 pip install -r requirements.txt
 .venv\Scripts\python -m pytest
