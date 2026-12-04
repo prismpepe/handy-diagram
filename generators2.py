@@ -637,6 +637,8 @@ def _xy_front_matter(x, warns, order=None):
     for key, name in (("data_label", "showDataLabel"), ("legend", "showLegend")):
         if _opt(x, key, False) in (True, "true", "1", 1):
             cfg.append("    %s: true" % name)
+        elif key == "legend" and x and key in x:        # 凡例は Mermaid の既定が「出す」なので、外したときは false と書く
+            cfg.append("    %s: false" % name)
     rot = _int(_opt(x, "label_rotation", 0), 0, 0, 90)
     if rot:
         cfg += ["    xAxis:", "      labelRotation: %d" % rot]

@@ -227,3 +227,11 @@ def test_xychart_棒の積み上げは累計を大きいほうから重ねる():
     assert "%%" not in plain and 'bar "利益" [30, 45]' in plain
     one, _ = G2.xychart(rows, h, 0, "", {"stack": True, "show": "s:1"})   # 棒が 1 つなら積み上げない
     assert 'bar "売上" [120, 150]' in one and "%%" not in one
+
+
+def test_xychart_凡例を外すと_showLegend_false_を書く():
+    rows, h = [["1月", "120", "30"]], ["月", "売上", "利益"]
+    off, _ = G2.xychart(rows, h, 0, "", {"legend": False})
+    assert "showLegend: false" in off
+    on, _ = G2.xychart(rows, h, 0, "", {"legend": True})
+    assert "showLegend: true" in on

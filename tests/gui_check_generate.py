@@ -284,6 +284,12 @@ def drive():
     wait("document.getElementById('code').value.includes('line \"売上\"')", 20); time.sleep(2.5)
     wait("document.querySelectorAll('#preview svg').length >= 1", 30)
     check("XY チャート: 「棒と折れ線」は、どの系列も棒と折れ線の両方で描く", [state()['err'], js("document.querySelectorAll('#preview svg g[class^=bar-plot-]').length"), js("document.querySelectorAll('#preview svg g[class^=line-plot-]').length")], [False, 2, 2])
+    legend_n = lambda: js("[...document.querySelectorAll('#preview svg text')].filter(t => ['売上', '利益'].includes(t.textContent)).length")
+    for want in (True, False):
+        js("(function(){ const el = document.querySelector('[data-xid=legend]'); el.checked = %s; el.dispatchEvent(new Event('input')); })(); null" % ('true' if want else 'false'))
+        wait("document.getElementById('code').value.includes('showLegend: %s')" % ('true' if want else 'false'), 20); time.sleep(2.5)
+        wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+        check("XY チャート: 凡例のチェック %s で、凡例が %s" % ('オン' if want else 'オフ', '出る' if want else '消える'), [state()['err'], legend_n() > 0], [False, want])
     # ---- シーケンス図: 活性化（サンプル）が、図に出る（11 でも 12 でも）
     tab('sequence'); wait("document.getElementById('code').value.includes('->>+')", 20)
     for ver in ('11', '12'):
