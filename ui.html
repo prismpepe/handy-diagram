@@ -218,6 +218,7 @@ Object.assign(KINDS, {
       { id: 'root_shape', label: '根の形', type: 'select', value: 'circle', choices: [['circle', '円'], ['round', '角丸'], ['square', '四角'], ['hexagon', '六角形'], ['cloud', '雲'], ['bang', '爆発（ぎざぎざ）']] },
       { id: 'l1_shape', label: '1 段目の形', type: 'select', value: 'round', choices: SHAPE_CHOICES },
       { id: 'shape', label: '2 段目以降の形', type: 'select', value: 'round', choices: SHAPE_CHOICES },
+      { id: 'color_by', label: '色分け', type: 'select', value: '', choices: [['', '枝ごと（標準）'], ['depth', '深さごと（Mermaid 12 で描きます）']] },
       { id: 'layout', label: '配置', type: 'select', value: '', choices: [['', '標準'], ['tidy-tree', '整列した木（Mermaid 12 で描きます）']] },
       { id: 'max_width', label: '文字の最大の幅', type: 'number', value: 200, min: 50, max: 800, unit: 'px（既定 200。超えると折り返します）' },
       { id: 'padding', label: '余白', type: 'number', value: 10, min: 0, max: 100, unit: 'px（既定 10）' }] },
@@ -502,7 +503,7 @@ function initMermaid(portable) {
   portableNow = portable;
   for (const m of Object.values(mermaidInst)) m.initialize(mermaidConfig(portable));
 }
-const MERMAID_V12_ONLY = /(^|\n)(usecase-beta|agentflow)\b|(^|\n)\s*layout\s*:\s*['"]?(tidy-tree|elk|grid)/;
+const MERMAID_V12_ONLY = /(^|\n)(usecase-beta|agentflow)\b|(^|\n)\s*layout\s*:\s*['"]?(tidy-tree|elk|grid)|(^|\n)\s*colorBy\s*:\s*['"]?depth/;
 function mermaidOrderFor(code) {
   if (mmMode === '12') return [12];
   if (mmMode === '11') return [11];

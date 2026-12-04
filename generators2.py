@@ -56,7 +56,7 @@ def mindmap(items, title="", x=None):
     """(深さ, 文字) の一覧から、マインドマップ。最上位が 1 つなら、それが根。複数なら、表題（無ければ「全体」）が根。
 
     x: root_shape（根の形）・l1_shape（1 段目の形）・shape（2 段目以降の形）・layout（tidy-tree は Mermaid 12 だけ）・
-       max_width（1 つの文字の最大の幅）・padding（余白）。既定と違うものだけ、コードの先頭の設定（front matter）に書く。
+       max_width（1 つの文字の最大の幅）・padding（余白）・color_by（depth なら、枝ごとでなく、深さごとに色分け。Mermaid 12 だけ）。既定と違うものだけ、コードの先頭の設定（front matter）に書く。
     """
     if not items:
         return 'mindmap\n  root(("（空）"))', ["内容がありません"]
@@ -71,6 +71,8 @@ def mindmap(items, title="", x=None):
         cfg.append("  layout: tidy-tree")
     mw, pad = _int(_opt(x, "max_width", 200), 200, 50, 800), _int(_opt(x, "padding", 10), 10, 0, 100)
     sub = []
+    if _opt(x, "color_by", "") == "depth":
+        sub.append("    colorBy: depth")
     if mw != 200:
         sub.append("    maxNodeWidth: %d" % mw)
     if pad != 10:

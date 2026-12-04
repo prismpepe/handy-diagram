@@ -331,6 +331,19 @@ def drive():
     st = state()
     check("マインドマップ: 形・配置・幅のオプションがコードに入り、描ける（整列した木は 12）", [st['err'], 'root{{' in st['code'], 'maxNodeWidth: 120' in st['code'], 'Mermaid 12' in js("document.getElementById('mmUsed').textContent")], [False, True, True, True])
 
+    # ---- マインドマップ: 色分け（深さごと）は、Mermaid 12 で描かれ、同じ深さの箱が同じ色の組になる
+    sec = "(function(){ const m = new Set(); document.querySelectorAll('#preview svg .node').forEach(n => { const c = (n.getAttribute('class') || '').match(/section-(-?\d+)/g); if (c) c.forEach(x => { if (x !== 'section--1') m.add(x); }); }); return m.size; })()"
+    js("document.querySelector('[data-xid=layout]').value = ''; document.querySelector('[data-xid=color_by]').value = ''; document.querySelector('[data-xid=color_by]').dispatchEvent(new Event('input')); null")
+    time.sleep(2.5); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    js("document.getElementById('txtOutline').value = %s; document.getElementById('txtOutline').dispatchEvent(new Event('input')); null" % json.dumps(chr(10).join(['根', '  A', '    a1', '  B', '    b1', '  C', '    c1'])))
+    time.sleep(2.5); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    n_branch = js(sec)
+    js("document.querySelector('[data-xid=color_by]').value = 'depth'; document.querySelector('[data-xid=color_by]').dispatchEvent(new Event('input')); null")
+    wait("document.getElementById('code').value.includes('colorBy: depth')", 20); time.sleep(2.5)
+    wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    n_depth = js(sec)
+    check("マインドマップ: 深さごとの色分けが、Mermaid 12 で効く（色の組が、枝ごとより少ない）", [state()['err'], 'Mermaid 12' in js("document.getElementById('mmUsed').textContent"), n_depth < n_branch, n_depth], [False, True, True, 2])
+
     # ---- PNG 保存: 画像が作れる（PNG の印・大きさ・倍率）
     js("window.__png = null; pngForExport(2).then(p => { window.__png = { w: p.width, h: p.height, sig: atob(p.data.slice(0, 12)).slice(1, 4), len: p.data.length }; }).catch(e => { window.__png = { err: String(e) }; }); null")
     wait("window.__png !== null", 30)

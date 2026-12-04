@@ -79,3 +79,9 @@ def test_流れ図_形の列は元の箱の形_先が空の行は形だけを決
     code, warns = G.flowchart(rows, 0, 1, 2, src_shape=3)
     assert 'n3[("承認")]' in code and warns == []
     assert code.count("-->") == 3
+
+
+def test_マインドマップ_深さごとの色分け():
+    code, _ = G2.mindmap([(0, "根"), (1, "子")], "", {"color_by": "depth"})
+    assert "colorBy: depth" in code and code.startswith("---")
+    assert "colorBy" not in G2.mindmap([(0, "根"), (1, "子")], "", {})[0]
