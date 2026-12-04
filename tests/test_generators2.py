@@ -212,7 +212,18 @@ def test_xychart_表示する系列を選べる():
     rows, h = [["1月", "120", "30"], ["2月", "150", "45"]], ["月", "売上", "利益"]
     one, _ = G2.xychart(rows, h, 0, "", {"show": "s:2"})
     assert '"利益"' in one and '"売上"' not in one
-    total, _ = G2.xychart(rows, h, 0, "", {"show": "sum"})
-    assert 'bar "合計" [150, 195]' in total and '"売上"' not in total
-    both, _ = G2.xychart(rows, h, 0, "", {"show": "all_sum"})
-    assert '"売上"' in both and '"利益"' in both and '"合計"' in both
+    both, _ = G2.xychart(rows, h, 0, "", {"kind": "both", "line_col": "s:1"})
+    assert 'line "売上"' in both and 'bar "利益"' in both
+    dflt, _ = G2.xychart(rows, h, 0, "", {"kind": "both"})
+    assert 'bar "売上"' in dflt and 'line "利益"' in dflt
+
+
+def test_xychart_棒の積み上げは累計を大きいほうから重ねる():
+    rows, h = [["1月", "120", "30"], ["2月", "150", "45"]], ["月", "売上", "利益"]
+    code, _ = G2.xychart(rows, h, 0, "", {"stack": True})
+    assert code.index('bar "利益" [150, 195]') < code.index('bar "売上" [120, 150]')
+    assert "%% 値 [30, 45]" in code                      # 値の表示用に、もとの値を残す
+    plain, _ = G2.xychart(rows, h, 0, "", {"stack": False})
+    assert "%%" not in plain and 'bar "利益" [30, 45]' in plain
+    one, _ = G2.xychart(rows, h, 0, "", {"stack": True, "show": "s:1"})   # 棒が 1 つなら積み上げない
+    assert 'bar "売上" [120, 150]' in one and "%%" not in one

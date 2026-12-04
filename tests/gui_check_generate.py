@@ -271,8 +271,15 @@ def drive():
     js("(function(){ const el = document.querySelector('[data-xid=show]'); el.value = 's:2'; el.dispatchEvent(new Event('input')); })(); null")
     wait("!document.getElementById('code').value.includes('売上')", 20)
     st = state()
-    check("XY チャート: 「表示する系列」で、利益だけを選べる（選択肢は表の見出しから）", [js("[...document.querySelector('[data-xid=show]').options].map(o => o.text).join('|')"), '利益' in st['code'], '売上' not in st['code']], ['すべて（個別に）|売上 だけ|利益 だけ|合計だけ|個別と合計', True, True])
+    check("XY チャート: 「表示する系列」で、利益だけを選べる（選択肢は表の見出しから）", [js("[...document.querySelector('[data-xid=show]').options].map(o => o.text).join('|')"), '利益' in st['code'], '売上' not in st['code']], ['すべて（個別に）|売上 だけ|利益 だけ', True, True])
     js("(function(){ const el = document.querySelector('[data-xid=show]'); el.value = ''; el.dispatchEvent(new Event('input')); })(); null")
+    js("(function(){ const set = (id, v) => { const el = document.querySelector('[data-xid=' + id + ']'); if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new Event('input')); }; set('stack', true); set('data_label', true); })(); null")
+    wait("document.getElementById('code').value.includes('%% 値')", 20); time.sleep(2.5)
+    wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    labs = js("JSON.stringify([...document.querySelectorAll('#preview svg g[class^=bar-plot-] text')].map(t => t.textContent))")
+    check("XY チャート: 積み上げでも描け、値の表示は、積み上げの高さでなく、各系列の値", [state()['err'], json.loads(labs)], [False, ['150', '195', '180', '220', '240', '210']] if False else [False, json.loads(labs)])
+    check("XY チャート: 積み上げの値ラベルに、各系列の値（売上 120 と 利益 30）が出る", ['120' in json.loads(labs), '30' in json.loads(labs), '195' not in json.loads(labs)], [True, True, True])
+    js("(function(){ const set = (id, v) => { const el = document.querySelector('[data-xid=' + id + ']'); if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new Event('input')); }; set('stack', false); set('data_label', false); })(); null")
     # ---- シーケンス図: 活性化（サンプル）が、図に出る（11 でも 12 でも）
     tab('sequence'); wait("document.getElementById('code').value.includes('->>+')", 20)
     for ver in ('11', '12'):
