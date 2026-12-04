@@ -57,7 +57,8 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
 #adlg dt { color: var(--muted); }
 #adlg dd { margin: 0; }
 #adlg a { color: var(--link); text-decoration: underline; cursor: pointer; }
-#adlg .btns { display: flex; justify-content: flex-end; margin-top: 12px; }
+#adlg .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+#aNotices { margin: 10px 0 0; max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
 </style>
 </head>
 <body>
@@ -122,8 +123,9 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
       <dt>公開場所</dt><dd><a id="aRepo" class="ext"></a></dd>
       <dt>図の描画</dt><dd>Mermaid 11（MIT License）</dd>
     </dl>
-    <p class="hint">開発中の版です。第三者のライセンス表示は、公開の前に整えます。</p>
-    <div class="btns"><button id="aClose" class="primary">閉じる</button></div>
+    <p class="hint">この実行ファイルに含まれるライブラリのライセンス表示は、下の「第三者ライブラリのライセンス」で読めます。</p>
+    <div class="btns"><button id="aThird">第三者ライブラリのライセンス</button><button id="aClose" class="primary">閉じる</button></div>
+    <pre id="aNotices" hidden></pre>
   </div>
 </div>
 
@@ -320,7 +322,13 @@ $('code').addEventListener('input', debounce(renderCode, 300));
 
 // ---- このアプリについて
 function openAbout() { $('aveil').hidden = false; $('aClose').focus(); }
-function closeAbout() { $('aveil').hidden = true; }
+function closeAbout() { $('aveil').hidden = true; $('aNotices').hidden = true; }
+$('aThird').onclick = async () => {
+  const box = $('aNotices');
+  if (!box.hidden) { box.hidden = true; return; }
+  if (!box.textContent) box.textContent = await api.get_notices();
+  box.hidden = false;
+};
 $('btnAbout').onclick = openAbout;
 $('aClose').onclick = closeAbout;
 $('aveil').addEventListener('mousedown', e => { if (e.target === $('aveil')) closeAbout(); });

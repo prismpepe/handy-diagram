@@ -39,3 +39,15 @@ def test_保存は取り消しなら空_書けば内容が入る(tmp_path, monke
     assert api.save_text("mmd", "a.mmd", "flowchart LR\n")["path"] == str(p)
     assert p.read_text(encoding="utf-8") == "flowchart LR\n"
     assert "error" in api.save_text("exe", "a", "x")
+
+
+def test_ライセンス表示を読める():
+    s = app.Api().get_notices()
+    assert "Mermaid" in s and "MIT" in s and "TODO" not in s
+
+
+def test_ui_のidが重複していない():
+    import re
+    html = app.build_html().split("<script>")[0]
+    ids = re.findall(r'\sid="([^"]+)"', html)
+    assert len(ids) == len(set(ids))

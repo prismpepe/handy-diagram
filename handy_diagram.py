@@ -105,6 +105,14 @@ class Api:
     def get_info(self):
         return {"name": APP_NAME, "version": APP_VERSION, "repo": REPO_URL}
 
+    def get_notices(self):
+        """第三者ライブラリのライセンス表示（THIRD_PARTY_NOTICES.md）。About で読む。"""
+        try:
+            with open(resource_path("THIRD_PARTY_NOTICES.md"), encoding="utf-8") as f:
+                return f.read()
+        except OSError:
+            return "THIRD_PARTY_NOTICES.md を読めませんでした。"
+
     def get_mermaid(self):
         """Mermaid 本体（3.5MB）。図を描くときに、画面が 1 度だけ取りに来る。"""
         if self._mermaid is None:

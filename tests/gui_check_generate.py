@@ -121,6 +121,13 @@ def drive():
     svg = js("window.__svg") or ''
     check("SVG の書き出し: XML 宣言と svg 要素があり、foreignObject を使わない", [svg.startswith('<?xml'), '<svg' in svg, 'foreignObject' not in svg, 'xmlns=' in svg[:400]], [True, True, True, True])
 
+    # このアプリについて: ライセンス表示を読める
+    js("document.getElementById('btnAbout').click(); document.getElementById('aThird').click(); null")
+    wait("document.getElementById('aNotices').textContent.length > 1000", 20)
+    check("About: 第三者ライブラリのライセンスが読める", [js("document.getElementById('aveil').hidden"), js("document.getElementById('aNotices').hidden"), 'Mermaid' in js("document.getElementById('aNotices').textContent")], [False, False, True])
+    js("document.getElementById('aClose').click(); null")
+    check("About: 閉じると、注記も隠れる", [js("document.getElementById('aveil').hidden"), js("document.getElementById('aNotices').hidden")], [True, True])
+
     print("RESULT", sum(results), "/", len(results), flush=True)
     os._exit(0 if all(results) else 1)
 
