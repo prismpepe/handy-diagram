@@ -800,7 +800,7 @@ function renderGrid() {
   for (let c = 0; c < cols; c++) {
     const th = document.createElement('th'); th.dataset.c = c;
     th.textContent = fixed && fixed[c] ? fixed[c] : (fixed && KINDS[kind].sampleHeader ? '系列 ' + c : String.fromCharCode(65 + (c % 26)));
-    if (fixed && fixed[c]) th.classList.add('role');
+    if (fixed && (fixed[c] || KINDS[kind].sampleHeader)) th.classList.add('role');
     head.appendChild(th);
   }
   const body = t.createTBody();

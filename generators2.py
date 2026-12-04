@@ -699,9 +699,11 @@ def xychart(rows, header, labelcol, title="", x=None):
         if i == labelcol:
             continue
         vals = [_num(_cell(r, i)) for r in rows]
-        if sum(v is not None for v in vals) == 0:
-            continue
         name = (header[i] if header and i < len(header) and header[i] else "列 %d" % (i + 1))
+        if sum(v is not None for v in vals) == 0:
+            if header and i < len(header) and header[i]:
+                warns.append("「%s」の列に数値がありません。数値を入れると、グラフに出ます" % name)
+            continue
         bad = [n + 1 for n, (v, r) in enumerate(zip(vals, rows)) if v is None and _cell(r, i)]
         if bad:
             warns.append("「%s」の %s 行目: 数値を読めないので、0 にしました" % (name, "・".join(map(str, bad[:5]))))
