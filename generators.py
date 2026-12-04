@@ -589,6 +589,30 @@ _DEFAULT_ORDER = {
     "gantt": ["task", "start", "end"], "pie": ["name", "value"], "flowchart": ["src", "dst"], "timeline": ["when", "what"],
 }
 
+# その 2（generators2.py の図）の列の見出しの語。役割の順に、先に当てたものが優先する（「関係先」を「関係」より先に、など）
+_COLUMN_HINTS.update({
+    "sequence": {"src": r"送信元|元|から|from|src|source", "dst": r"送信先|先|へ|to|dst|target", "msg": r"メッセージ|内容|message|msg|text", "kind": r"種類|矢印|種別|type|kind"},
+    "class": {"cls": r"クラス|名前|class|name", "member": r"メンバー|属性|操作|フィールド|メソッド|member|attribute|method", "target": r"関係の先|関係先|相手|target",
+              "rel": r"関係|relation|rel", "label": r"ラベル|説明|label"},
+    "state": {"src": r"元|から|前|from|src|source", "dst": r"先|へ|次|to|dst|target", "label": r"きっかけ|イベント|条件|ラベル|label|event|trigger"},
+    "quadrant": {"name": r"名前|項目|施策|name|label", "x": r"^x|x軸|横|手間|コスト", "y": r"^y|y軸|縦|効果|重要|影響"},
+    "requirement": {"id": r"^id|名前|番号", "type": r"種類|type|種別", "text": r"内容|本文|テキスト|説明|text", "risk": r"リスク|risk", "verify": r"検証|verif",
+                    "target": r"関係先|先|target", "relkind": r"関係|relation|rel"},
+    "usecase": {"actor": r"アクター|利用者|ユーザー|actor", "case": r"ユースケース|機能|case", "system": r"システム|境界|system", "include": r"含む|include", "extend": r"拡張|extend"},
+    "agentflow": {"flow": r"フロー|エージェント|flow|agent", "name": r"名前|部品|name|part", "shape": r"形|種類|shape|type", "next": r"次|next", "ref": r"参照|ref"},
+    "xychart": {"label": r"項目|名前|ラベル|月|カテゴリ|label|name|category"},
+    "kanban": {"column": r"列|ステータス|状態|column|status|lane", "card": r"カード|タスク|名前|内容|card|task|title", "assigned": r"担当|assign|owner",
+               "ticket": r"チケット|ticket", "priority": r"優先|priority"},
+    "architecture": {"name": r"名前|部品|サービス|name|service", "icon": r"アイコン|種類|icon|type", "group": r"グループ|系|group", "to": r"つなぎ先|接続先|先|to|target|link"},
+    "radar": {"axis": r"軸|項目|名前|科目|axis|name|label"},
+    "venn": {"sets": r"集合|名前|set|name", "label": r"ラベル|表示|label", "size": r"大きさ|サイズ|数|size|count"},
+})
+_DEFAULT_ORDER.update({
+    "sequence": ["src", "dst", "msg"], "class": ["cls"], "state": ["src", "dst"], "quadrant": ["name", "x", "y"], "requirement": ["id"],
+    "usecase": ["actor", "case"], "agentflow": ["name"], "xychart": ["label"], "kanban": ["column", "card"], "architecture": ["name"],
+    "radar": ["axis"], "venn": ["sets"],
+})
+
 
 def default_columns(kind, names):
     """列の名前から、各役割（task・start など）に当てる列の番号を選ぶ。見つからなければ、先頭から順に当てる（任意の役割は None）。"""

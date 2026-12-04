@@ -12,6 +12,7 @@ import sys
 from handy_core import clipboard, dialogs, runtime
 
 import generators as G
+import generators2 as G2
 
 APP_NAME = "Handy Diagram"
 APP_VERSION = "0.1.0"
@@ -22,7 +23,31 @@ REPO_URL = "https://github.com/prismpepe/handy-diagram"
 settings = runtime.Settings(APP_DIR)
 
 TABLE_KINDS = ("gantt", "pie", "flowchart", "timeline")
-KINDS = TABLE_KINDS + ("outline", "folder")
+# その 2: 設定の欄（opts["x"]）を持つ図。必須の列（roles）と、作る関数を、ここに並べる
+def _t(fn, *req):
+    return fn, req
+
+
+TABLE2 = {
+    "sequence": (["src", "dst"], lambda b, h, c, t, x: G2.sequence(b, c["src"], c["dst"], c.get("msg"), c.get("kind"), x.get("autonumber") is True, x.get("actor") == "actor")),
+    "class": (["cls"], lambda b, h, c, t, x: G2.class_diagram(b, c["cls"], c.get("member"), c.get("rel"), c.get("target"), c.get("label"), str(x.get("direction") or "TB"))),
+    "state": (["src", "dst"], lambda b, h, c, t, x: G2.state(b, c["src"], c["dst"], c.get("label"), str(x.get("direction") or "LR"), x.get("terminals") is not False)),
+    "quadrant": (["name", "x", "y"], lambda b, h, c, t, x: G2.quadrant(b, c["name"], c["x"], c["y"], t, x)),
+    "requirement": (["id"], lambda b, h, c, t, x: G2.requirement(b, c["id"], c.get("type"), c.get("text"), c.get("risk"), c.get("verify"), c.get("target"), c.get("relkind"))),
+    "usecase": (["case"], lambda b, h, c, t, x: G2.usecase(b, c.get("actor"), c["case"], c.get("system"), c.get("include"), c.get("extend"))),
+    "agentflow": (["name"], lambda b, h, c, t, x: G2.agentflow(b, c.get("flow"), c["name"], c.get("shape"), c.get("next"), c.get("ref"), str(x.get("direction") or "TB"))),
+    "xychart": (["label"], lambda b, h, c, t, x: G2.xychart(b, h, c["label"], t, x)),
+    "kanban": (["column", "card"], lambda b, h, c, t, x: G2.kanban(b, c["column"], c["card"], c.get("assigned"), c.get("ticket"), c.get("priority"), x)),
+    "architecture": (["name"], lambda b, h, c, t, x: G2.architecture(b, c["name"], c.get("icon"), c.get("group"), c.get("to"), x)),
+    "radar": (["axis"], lambda b, h, c, t, x: G2.radar(b, h, c["axis"], t, x)),
+    "venn": (["sets"], lambda b, h, c, t, x: G2.venn(b, c["sets"], c.get("label"), c.get("size"), t)),
+}
+OUTLINE2 = {
+    "mindmap": lambda items, t, x: G2.mindmap(items, t, x),
+    "ishikawa": lambda items, t, x: G2.ishikawa(items, t),
+}
+NEEDS_12 = ("usecase", "agentflow")          # Mermaid 12 でだけ描ける図
+KINDS = TABLE_KINDS + ("outline", "folder") + tuple(OUTLINE2) + tuple(TABLE2)
 MAX_INPUT = 2 * 1024 * 1024          # 貼り付けの上限（これ以上は、図にしても読めない）
 
 
@@ -50,7 +75,25 @@ def generate(kind, text, opts):
     if len(text) > MAX_INPUT:
         return {"code": "", "warnings": [], "error": "入力が大きすぎます（2MB まで）"}
     title = str(opts.get("title") or "")
+    x = opts.get("x") if isinstance(opts.get("x"), dict) else {}
     try:
+        if kind in OUTLINE2:
+            items = G.parse_outline(text)
+            if not items:
+                return {"code": "", "warnings": [], "error": "内容がありません"}
+            code, warns = OUTLINE2[kind](items, title, x)
+            return {"code": code, "warnings": warns, "error": ""}
+        if kind in TABLE2:
+            req, fn = TABLE2[kind]
+            rows = G.parse_table(text)
+            if not rows:
+                return {"code": "", "warnings": [], "error": "表を貼り付けてください"}
+            header, body = G.split_header(rows, bool(opts.get("has_header")))
+            c = {k: _int(v) for k, v in (opts.get("columns") or {}).items()}
+            if any(c.get(r) is None for r in req):
+                return {"code": "", "warnings": [], "error": "必要な列を選んでください"}
+            code, warns = fn(body, header, c, title, x)
+            return {"code": code, "warnings": warns, "error": ""}
         if kind in TABLE_KINDS:
             rows = G.parse_table(text)
             if not rows:
@@ -108,7 +151,7 @@ def generate(kind, text, opts):
 class Api:
     def __init__(self):
         self._window = None
-        self._mermaid = None
+        self._mermaid = {}
 
     # ---- 画面に渡すもの
     def get_info(self):
@@ -122,12 +165,13 @@ class Api:
         except OSError:
             return "THIRD_PARTY_NOTICES.md を読めませんでした。"
 
-    def get_mermaid(self):
-        """Mermaid 本体（3.5MB）。図を描くときに、画面が 1 度だけ取りに来る。"""
-        if self._mermaid is None:
-            with open(resource_path("vendor/mermaid.min.js"), encoding="utf-8") as f:
-                self._mermaid = f.read()
-        return self._mermaid
+    def get_mermaid(self, version=11):
+        """Mermaid 本体（11 が 3.5MB、12 が 5.5MB）。図を描くときに、画面が版ごとに 1 度だけ取りに来る。"""
+        name = "mermaid12.min.js" if version == 12 else "mermaid.min.js"
+        if name not in self._mermaid:
+            with open(resource_path("vendor/" + name), encoding="utf-8") as f:
+                self._mermaid[name] = f.read()
+        return self._mermaid[name]
 
     def get_prefs(self):
         return settings.load().get("prefs", {})
@@ -184,6 +228,27 @@ class Api:
         try:
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(str(text))
+        except OSError as e:
+            return {"error": "保存できませんでした: %s" % e}
+        return {"path": path}
+
+    def save_bytes(self, kind, name, data_b64):
+        """バイナリ（PNG 画像）を、名前を付けて保存。data_b64 は base64 の文字。PNG の印（先頭の 8 バイト）を確かめてから書く。"""
+        import base64
+        if kind != "png":
+            return {"error": "知らない形式です"}
+        try:
+            data = base64.b64decode(str(data_b64), validate=True)
+        except (ValueError, TypeError):
+            return {"error": "画像のデータを読めませんでした"}
+        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+            return {"error": "PNG の画像ではありません"}
+        path = dialogs.pick_save(None, name or "diagram.png", "png")
+        if not path:
+            return {"path": ""}
+        try:
+            with open(path, "wb") as f:
+                f.write(data)
         except OSError as e:
             return {"error": "保存できませんでした: %s" % e}
         return {"path": path}

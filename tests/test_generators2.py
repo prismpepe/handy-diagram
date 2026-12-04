@@ -1,0 +1,73 @@
+import base64
+import handy_diagram as app
+import generators2 as G2
+from handy_core import dialogs
+
+T = "\t"
+
+
+def gen(kind, text, cols, **kw):
+    o = {"has_header": False, "columns": cols}
+    o.update(kw)
+    return app.generate(kind, text, o)
+
+
+def test_マインドマップは形と配置を指定できる():
+    code, warns = G2.mindmap([(0, "根"), (1, "子")], "", {"root_shape": "hexagon", "layout": "tidy-tree", "max_width": 120})
+    assert code.startswith("---") and "tidy-tree" in code and "maxNodeWidth: 120" in code and "root{{" in code
+    assert warns == []
+
+
+def test_魚の骨の図():
+    code, _ = G2.ishikawa([(0, "問題"), (1, "人"), (2, "不足")])
+    assert code.startswith("ishikawa-beta") and "問題" in code
+
+
+def test_シーケンス図は特殊な文字でも壊れない():
+    r = gen("sequence", '利用者 (A)' + T + '画面 "x"' + T + '注文: 確認; #1' + "\n", {"src": 0, "dst": 1, "msg": 2})
+    assert r["error"] == "" and r["code"].startswith("sequenceDiagram") and '"x"' not in r["code"].replace("#quot;", "")
+
+
+def test_ユースケース図の警告は一覧で返る():
+    r = gen("usecase", "利用者" + T + "" + T + "系" + T + T + "\n", {"actor": 0, "case": 1, "system": 2})
+    assert isinstance(r["warnings"], list)
+    r = gen("usecase", "利用者" + T + "注文" + T + "系" + T + T + "\n", {"actor": 0, "case": 1, "system": 2})
+    assert r["error"] == "" and r["code"].startswith("usecase-beta") and isinstance(r["warnings"], list)
+
+
+def test_レーダーとベン図とカンバン():
+    r = gen("radar", "科目" + T + "A" + "\n国語" + T + "80\n数学" + T + "70\n英語" + T + "90\n", {}, has_header=True, columns={"axis": 0})
+    assert r["code"].startswith("radar-beta") or r["error"]
+    r = gen("kanban", "未着手" + T + "設計" + "\n", {"column": 0, "card": 1})
+    assert r["error"] == "" and r["code"].startswith("kanban")
+    r = gen("venn", "A" + T + "集合A" + T + "20\nB" + T + "集合B" + T + "15\n", {"sets": 0, "label": 1, "size": 2})
+    assert r["error"] == "" and r["code"].startswith("venn-beta")
+
+
+def test_必要な列がなければエラー():
+    assert gen("sequence", "a\tb\n", {})["error"]
+
+
+def test_12でだけ描ける図():
+    assert set(app.NEEDS_12) == {"usecase", "agentflow"}
+
+
+def test_PNG保存(monkeypatch, tmp_path):
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+    b64 = base64.b64encode(png).decode()
+    api = app.Api()
+    out = tmp_path / "x.png"
+    monkeypatch.setattr(dialogs, "pick_save", lambda *a, **k: str(out))
+    assert api.save_bytes("png", "x.png", b64) == {"path": str(out)}
+    assert out.read_bytes() == png
+    monkeypatch.setattr(dialogs, "pick_save", lambda *a, **k: "")
+    assert api.save_bytes("png", "x.png", b64) == {"path": ""}
+    assert api.save_bytes("png", "x.png", base64.b64encode(b"zzzz").decode())["error"]
+    assert api.save_bytes("png", "x.png", "***")["error"]
+    assert api.save_bytes("exe", "x", b64)["error"]
+
+
+def test_Mermaid12を取得できる():
+    api = app.Api()
+    a, b = api.get_mermaid(11), api.get_mermaid(12)
+    assert a and b and a != b

@@ -1,0 +1,687 @@
+"""表・箇条書きから、Mermaid の図のコードを作る（その 2: マインドマップ・シーケンス・クラスなど）。
+
+どの関数も、(コード, 警告の一覧) を返す。読めない行は、黙って捨てず、警告に出す（generators.py と同じ方針）。
+画面に依存しない。Mermaid の書き方は、実際に Mermaid 11・12 で描いて確かめてある（tests/render_probe.py）。
+"""
+import re
+import unicodedata
+
+from generators import _cell, label, norm_date, plain  # noqa: F401  同じ文字の扱いを使う
+
+
+def _norm(s):
+    """比較用: 全角半角・大小文字・空白・中点をそろえる。"""
+    return re.sub(r"[\s・_\-]+", "", unicodedata.normalize("NFKC", str(s)).strip().lower())
+
+
+def _q(text):
+    """引用符で囲む文字の中身。改行を空白にし、引用符を #quot; にする。"""
+    return label(text)
+
+
+def _opt(x, key, default=""):
+    v = (x or {}).get(key, default)
+    return default if v is None else v
+
+
+def _int(v, default, lo, hi):
+    try:
+        n = int(float(v))
+    except (TypeError, ValueError):
+        n = default
+    return min(hi, max(lo, n))
+
+
+def _num(s):
+    """数値の文字（1,234・30%・全角）を数にする。読めなければ None。"""
+    t = unicodedata.normalize("NFKC", str(s)).strip().replace(",", "").rstrip("%")
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+def _fmt(n):
+    return ("%g" % n)
+
+
+# ---------------------------------------------------------------- マインドマップ（独立）
+MM_SHAPES = {                       # 名前 → (前, 後)。引用符で囲めば、どの文字でも書ける
+    "round": ('("', '")'), "square": ('["', '"]'), "circle": ('(("', '"))'),
+    "bang": ('))"', '"(('), "cloud": (')"', '"('), "hexagon": ('{{"', '"}}'),
+}
+
+
+def mindmap(items, title="", x=None):
+    """(深さ, 文字) の一覧から、マインドマップ。最上位が 1 つなら、それが根。複数なら、表題（無ければ「全体」）が根。
+
+    x: root_shape（根の形）・l1_shape（1 段目の形）・shape（2 段目以降の形）・layout（tidy-tree は Mermaid 12 だけ）・
+       max_width（1 つの文字の最大の幅）・padding（余白）。既定と違うものだけ、コードの先頭の設定（front matter）に書く。
+    """
+    if not items:
+        return 'mindmap\n  root(("（空）"))', ["内容がありません"]
+    rs = _opt(x, "root_shape", "circle")
+    l1 = _opt(x, "l1_shape", "round")
+    sh = _opt(x, "shape", "round")
+    shapes = {k: MM_SHAPES.get(v, MM_SHAPES["round"]) for k, v in (("root", rs), ("l1", l1), ("n", sh))}
+    shapes["root"] = MM_SHAPES.get(rs, MM_SHAPES["circle"])
+    cfg = []
+    layout = _opt(x, "layout", "")
+    if layout == "tidy-tree":
+        cfg.append("  layout: tidy-tree")
+    mw, pad = _int(_opt(x, "max_width", 200), 200, 50, 800), _int(_opt(x, "padding", 10), 10, 0, 100)
+    sub = []
+    if mw != 200:
+        sub.append("    maxNodeWidth: %d" % mw)
+    if pad != 10:
+        sub.append("    padding: %d" % pad)
+    if sub:
+        cfg += ["  mindmap:"] + sub
+    out = (["---", "config:"] + cfg + ["---"]) if cfg else []
+    out.append("mindmap")
+    tops = [i for i in items if i[0] == 0]
+    if len(tops) == 1 and items[0][0] == 0:
+        root, body, shift = items[0][1], items[1:], 1
+    else:
+        root, body, shift = (title or "全体"), items, 2
+    a, b = shapes["root"]
+    out.append("  root%s%s%s" % (a, _q(root), b))
+    for k, (depth, text) in enumerate(body, 1):
+        level = depth + shift - 1                        # 根の子 = 1 段目
+        a, b = shapes["l1"] if level <= 1 else shapes["n"]
+        out.append("%sn%d%s%s%s" % ("  " * (depth + shift), k, a, _q(text), b))
+    warns = []
+    if len(items) > 400:
+        warns.append("%d 個あります。図が大きくなりすぎるので、減らすことをおすすめします" % len(items))
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- 石川図（特性要因図）
+def ishikawa(items, title=""):
+    """(深さ, 文字) の一覧から、石川図。最上位（結果・問題）が 1 つなら、それが頭。複数なら、表題（無ければ「結果」）が頭。"""
+    if not items:
+        return "ishikawa-beta\n    （空）", ["内容がありません"]
+    tops = [i for i in items if i[0] == 0]
+    single = len(tops) == 1 and items[0][0] == 0
+    out = ["ishikawa-beta"]
+    if not single:
+        out.append("    " + _line(title or "結果"))
+    for depth, text in items:
+        out.append("    " * (depth + (1 if single else 2)) + _line(text))
+    warns = []
+    if single and len(items) == 1:
+        warns.append("原因がありません（結果だけです）")
+    return "\n".join(out), warns
+
+
+def _line(text):
+    return re.sub(r"\s+", " ", str(text)).strip()
+
+
+# ---------------------------------------------------------------- シーケンス図
+SEQ_ARROWS = {"同期": "->>", "呼び出し": "->>", "呼出": "->>", "要求": "->>", "応答": "-->>", "戻り": "-->>", "返答": "-->>", "返信": "-->>",
+              "非同期": "-)", "通知": "-)", "非同期の応答": "--)", "失敗": "-x", "消失": "-x", "線": "->", "実線": "->", "破線": "-->",
+              "sync": "->>", "reply": "-->>", "return": "-->>", "async": "-)", "lost": "-x"}
+
+
+def seq_arrow(text):
+    t = unicodedata.normalize("NFKC", str(text)).strip()
+    if not t:
+        return "->>"
+    if t in ("->>", "-->>", "->", "-->", "-)", "--)", "-x", "--x"):
+        return t
+    return SEQ_ARROWS.get(_norm(t))
+
+
+def sequence(rows, src, dst, msg, kind=None, autonumber=False, actor=False):
+    """各行が 1 本のメッセージ。参加者は、出てきた順に並べる。kind は矢印の種類（同期・応答・非同期・失敗 など）。"""
+    warns, ids, parts, lines = [], {}, [], []
+
+    def pid(name):
+        if name not in ids:
+            ids[name] = "p%d" % (len(ids) + 1)
+            parts.append("  %s %s as %s" % ("actor" if actor else "participant", ids[name], plain(name).replace('"', "'")))
+        return ids[name]
+    for no, row in enumerate(rows, 1):
+        a, b, m = _cell(row, src), _cell(row, dst), _cell(row, msg)
+        if not a or not b:
+            warns.append("%d 行目: 送信元か送信先が空なので、読み飛ばしました" % no)
+            continue
+        arrow = seq_arrow(_cell(row, kind))
+        if arrow is None:
+            warns.append("%d 行目: 矢印の種類「%s」を読めないので、同期（->>）にしました" % (no, _cell(row, kind)))
+            arrow = "->>"
+        lines.append("  %s%s%s: %s" % (pid(a), arrow, pid(b), plain(m).replace('"', "'") or "　"))
+    if not lines:
+        warns.append("描けるメッセージがありません")
+    return "\n".join(["sequenceDiagram"] + (["  autonumber"] if autonumber else []) + parts + lines), warns
+
+
+# ---------------------------------------------------------------- クラス図
+CLASS_RELS = {"継承": "inherit", "汎化": "inherit", "実現": "realize", "実装": "realize", "関連": "-->", "依存": "..>", "集約": "o--",
+              "コンポジション": "*--", "合成": "*--", "リンク": "--", "線": "--", "点線": "..", "点線リンク": ".."}
+_RAW_REL = re.compile(r"^(<\|--|--\|>|\.\.\|>|<\|\.\.|\*--|--\*|o--|--o|-->|<--|\.\.>|<\.\.|--|\.\.)$")
+
+
+def _class_rel(word):
+    t = unicodedata.normalize("NFKC", str(word)).strip()
+    if _RAW_REL.match(t):
+        return ("raw", t)
+    v = CLASS_RELS.get(_norm(t))
+    return ("word", v) if v else None
+
+
+def class_diagram(rows, cls, member=None, rel=None, target=None, rlabel=None, direction="TB"):
+    """各行は、クラスの属性・操作（member）か、関係（rel と target）か、その両方。
+
+    関係の言葉: 継承（元が先を継ぎます）・実現・関連・依存・集約・コンポジション・リンク。記号（<|-- など）も使えます。
+    """
+    warns, ids, order, members, rels = [], {}, [], {}, []
+
+    def cid(name):
+        if name not in ids:
+            ids[name] = "C%d" % (len(ids) + 1)
+            order.append(name)
+            members[name] = []
+        return ids[name]
+    for no, row in enumerate(rows, 1):
+        c = _cell(row, cls)
+        if not c:
+            warns.append("%d 行目: クラス名が空なので、読み飛ばしました" % no)
+            continue
+        cid(c)
+        m = _cell(row, member)
+        if m:
+            members[c].append(re.sub(r"\s+", " ", m).replace("{", "（").replace("}", "）"))
+        r, t = _cell(row, rel), _cell(row, target)
+        if r or t:
+            kind = _class_rel(r) if r else ("word", "-->")
+            if not t or kind is None:
+                warns.append("%d 行目（%s）: %s" % (no, c, "関係の先が空です" if not t else "関係「%s」を読めません" % r))
+                continue
+            cid(t)
+            rels.append((c, t, kind, _cell(row, rlabel)))
+    out = ["classDiagram"] + (["  direction %s" % direction] if direction in ("TB", "LR", "RL", "BT") else [])
+    for name in order:
+        out.append('  class %s["%s"]' % (ids[name], _q(name)) + (" {" if members[name] else ""))
+        for m in members[name]:
+            out.append("    " + m)
+        if members[name]:
+            out.append("  }")
+    for c, t, (k, v), lab in rels:
+        a, b = ids[c], ids[t]
+        if k == "raw":
+            line = "%s %s %s" % (a, v, b)
+        elif v == "inherit":
+            line = "%s <|-- %s" % (b, a)                     # 元が先を継ぐ: 親 <|-- 子
+        elif v == "realize":
+            line = "%s ..|> %s" % (a, b)
+        else:
+            line = "%s %s %s" % (a, v, b)
+        out.append("  " + line + ((" : " + plain(lab).replace('"', "'")) if lab else ""))
+    if not order:
+        warns.append("描けるクラスがありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- 状態遷移図
+_START_END = {"開始", "終了", "スタート", "ゴール", "start", "end", "[*]"}
+
+
+def state(rows, src, dst, lab=None, direction="LR", terminals=True):
+    """各行が 1 本の遷移（元 → 先、きっかけは任意）。「開始」「終了」は、[*] にする。"""
+    warns, ids, decl, lines = [], {}, [], []
+
+    def sid(name):
+        if terminals and _norm(name) in {_norm(s) for s in _START_END}:
+            return "[*]"
+        if name not in ids:
+            ids[name] = "s%d" % (len(ids) + 1)
+            decl.append('  state "%s" as %s' % (_q(name), ids[name]))
+        return ids[name]
+    for no, row in enumerate(rows, 1):
+        a, b = _cell(row, src), _cell(row, dst)
+        if not a or not b:
+            warns.append("%d 行目: 元か先が空なので、読み飛ばしました" % no)
+            continue
+        t = _cell(row, lab)
+        lines.append("  %s --> %s%s" % (sid(a), sid(b), (" : " + plain(t).replace('"', "'")) if t else ""))
+    if not lines:
+        warns.append("描ける遷移がありません")
+    d = direction if direction in ("LR", "TB", "RL", "BT") else "LR"
+    return "\n".join(["stateDiagram-v2", "  direction " + d] + decl + lines), warns
+
+
+# ---------------------------------------------------------------- 象限図
+def quadrant(rows, name, xcol, ycol, title="", x=None):
+    """各行が 1 つの点（名前・X・Y）。X・Y は、0〜1、または 0〜10・0〜100 などで、範囲は自動（scale で固定もできる）。"""
+    warns, pts = [], []
+    for no, row in enumerate(rows, 1):
+        n, vx, vy = _cell(row, name), _num(_cell(row, xcol)), _num(_cell(row, ycol))
+        if not n or vx is None or vy is None:
+            warns.append("%d 行目（%s）: 名前か X・Y の数値を読めないので、読み飛ばしました" % (no, n or "空"))
+            continue
+        pts.append((no, n, vx, vy))
+    scale = _opt(x, "scale", "auto")
+    if scale == "auto":
+        top = max([max(vx, vy) for _, _, vx, vy in pts] or [1])
+        scale = 1 if top <= 1 else 10 if top <= 10 else 100 if top <= 100 else top
+    else:
+        scale = _num(scale) or 1
+    out = ["quadrantChart"]
+    if str(title).strip():
+        out.append('  title "%s"' % str(title).replace('"', "'"))
+    q = lambda k, default: str(_opt(x, k, default)).replace('"', "'") or default           # noqa: E731
+    out.append('  x-axis "%s" --> "%s"' % (q("x_left", "低"), q("x_right", "高")))
+    out.append('  y-axis "%s" --> "%s"' % (q("y_bottom", "低"), q("y_top", "高")))
+    for i, d in ((1, "右上"), (2, "左上"), (3, "左下"), (4, "右下")):
+        t = str(_opt(x, "q%d" % i, "")).replace('"', "'").strip()
+        if t:
+            out.append('  quadrant-%d "%s"' % (i, t))
+    n = 0
+    for no, nm, vx, vy in pts:
+        fx, fy = vx / scale, vy / scale
+        if not (0 <= fx <= 1 and 0 <= fy <= 1):
+            warns.append("%d 行目（%s）: 値が範囲（0〜%s）の外なので、読み飛ばしました" % (no, nm, _fmt(scale)))
+            continue
+        n += 1
+        out.append('  "%s": [%s, %s]' % (nm.replace('"', "'"), _fmt(round(fx, 4)), _fmt(round(fy, 4))))
+    if n == 0:
+        warns.append("描ける点がありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- 要求図
+REQ_TYPES = {"要求": "requirement", "requirement": "requirement", "機能要求": "functionalRequirement", "機能": "functionalRequirement",
+             "インターフェース要求": "interfaceRequirement", "インターフェース": "interfaceRequirement", "性能要求": "performanceRequirement",
+             "性能": "performanceRequirement", "物理要求": "physicalRequirement", "物理": "physicalRequirement",
+             "設計制約": "designConstraint", "制約": "designConstraint"}
+REQ_RISK = {"低": "low", "中": "medium", "高": "high", "low": "low", "medium": "medium", "high": "high"}
+REQ_VERIFY = {"分析": "analysis", "検査": "inspection", "テスト": "test", "試験": "test", "実演": "demonstration", "デモ": "demonstration",
+              "analysis": "analysis", "inspection": "inspection", "test": "test", "demonstration": "demonstration"}
+REQ_RELS = {"含む": "contains", "複製": "copies", "派生": "derives", "満たす": "satisfies", "検証": "verifies", "洗練": "refines", "追跡": "traces",
+            "contains": "contains", "copies": "copies", "derives": "derives", "satisfies": "satisfies", "verifies": "verifies",
+            "refines": "refines", "traces": "traces"}
+_REQ_KIND = {**{_norm(k): v for k, v in REQ_TYPES.items()}, "要素": "element", "element": "element", "設計要素": "element"}
+
+
+def requirement(rows, rid, rtype, text, risk=None, verify=None, target=None, relkind=None):
+    """各行が 1 つの要求（または要素）。種類が「要素」なら、内容の欄がその種類（simulation など）になる。
+    関係先と関係の種類（含む・複製・派生・満たす・検証・洗練・追跡）を書くと、この行から先へ矢印を引く。"""
+    warns, out, rels, names = [], ["requirementDiagram"], [], set()
+    for no, row in enumerate(rows, 1):
+        i = _cell(row, rid)
+        if not i:
+            warns.append("%d 行目: ID（名前）が空なので、読み飛ばしました" % no)
+            continue
+        k = _REQ_KIND.get(_norm(_cell(row, rtype)) or "要求")
+        if k is None:
+            warns.append("%d 行目（%s）: 種類「%s」を読めないので、「要求」にしました" % (no, i, _cell(row, rtype)))
+            k = "requirement"
+        if i in names:
+            warns.append("%d 行目（%s）: 同じ名前が 2 回出てきます（後のほうを読み飛ばしました）" % (no, i))
+            continue
+        names.add(i)
+        t = _cell(row, text).replace('"', "'")
+        if k == "element":
+            out += ['  element "%s" {' % _q(i), '    type: "%s"' % (t or "要素"), "  }"]
+        else:
+            rk, vm = REQ_RISK.get(_norm(_cell(row, risk))), REQ_VERIFY.get(_norm(_cell(row, verify)))
+            out += ['  %s "%s" {' % (k, _q(i)), '    id: "%s"' % _q(i), '    text: "%s"' % (t or _q(i))]
+            out += ["    risk: " + (rk or "medium"), "    verifymethod: " + (vm or "test"), "  }"]
+        tg, rl = _cell(row, target), _cell(row, relkind)
+        if tg:
+            r = REQ_RELS.get(_norm(rl) or "満たす")
+            if r is None:
+                warns.append("%d 行目（%s）: 関係の種類「%s」を読めないので、読み飛ばしました" % (no, i, rl))
+            else:
+                rels.append((i, r, tg))
+    for a, r, b in rels:
+        if b not in names:
+            warns.append("関係の先「%s」が、表の中にありません（矢印を読み飛ばしました）" % b)
+            continue
+        out.append('  "%s" - %s -> "%s"' % (_q(a), r, _q(b)))
+    if not names:
+        warns.append("描ける要求がありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- ユースケース図（Mermaid 12）
+def usecase(rows, actor, case, system=None, include=None, extend=None):
+    """各行は、アクターとユースケースの対（線で結ぶ）。システム名を書くと、その境界の中に置く。
+    include（含む先）・extend（拡張先）に別のユースケースを書くと、その関係を点線で引く。ID は自動で付ける（日本語の ID は使えないため）。"""
+    warns, aid, cid, cases_sys, edges, rel = [], {}, {}, {}, [], []
+
+    def case_id(name, sysname=""):
+        if name not in cid:
+            cid[name] = "u%d" % (len(cid) + 1)
+            cases_sys[name] = sysname
+        return cid[name]
+    for no, row in enumerate(rows, 1):
+        a, c, s = _cell(row, actor), _cell(row, case), _cell(row, system)
+        if not c:
+            warns.append("%d 行目: ユースケースが空なので、読み飛ばしました" % no)
+            continue
+        u = case_id(c, s)
+        if a:
+            if a not in aid:
+                aid[a] = "a%d" % (len(aid) + 1)
+            edges.append((aid[a], u))
+        for word, cell in (("include", _cell(row, include)), ("extend", _cell(row, extend))):
+            if cell:
+                rel.append((u, word, case_id(cell, cases_sys[c])))
+    out = ["usecase-beta"]
+    for a, i in aid.items():
+        out.append('  actor %s("%s")' % (i, _q(a)))
+    bounds = {}
+    for c, s in cases_sys.items():
+        bounds.setdefault(s, []).append(c)
+    for s, cs in bounds.items():
+        if s:
+            out.append('  systemBoundary b%d("%s")' % (list(bounds).index(s) + 1, _q(s)))
+        for c in cs:
+            out.append('  %s%s("%s")' % ("    " if s else "  ", cid[c], _q(c)))
+        if s:
+            out.append("  end")
+    for a, u in edges:
+        out.append("  %s --> %s" % (a, u))
+    for u, word, v in rel:
+        out.append("  %s ..> : %s %s" % (u, word, v))
+    if not cid:
+        warns.append("描けるユースケースがありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- エージェントフロー（Mermaid 12）
+AGENT_SHAPES = {"入力": "input", "作業": "task", "タスク": "task", "道具": "tool", "ツール": "tool", "判断": "decision", "分岐": "decision",
+                "資料": "refdoc", "参照": "refdoc", "実行": "action", "操作": "action", "input": "input", "task": "task", "tool": "tool",
+                "decision": "decision", "refdoc": "refdoc", "action": "action"}
+
+
+def agentflow(rows, flow, name, shape=None, nxt=None, ref=None, direction="TB"):
+    """各行が 1 つの部品（フロー（エージェント）・名前・形）。次（-->）と参照（-.-）に、別の部品かフローの名前を書くと、線で結ぶ。"""
+    warns, parts, flows, links = [], {}, {}, []
+    fid = {}
+    for no, row in enumerate(rows, 1):
+        n = _cell(row, name)
+        if not n:
+            warns.append("%d 行目: 名前が空なので、読み飛ばしました" % no)
+            continue
+        sh = _cell(row, shape)
+        k = AGENT_SHAPES.get(_norm(sh)) if sh else "task"
+        if k is None:
+            warns.append("%d 行目（%s）: 形「%s」を読めないので、作業（task）にしました" % (no, n, sh))
+            k = "task"
+        f = _cell(row, flow)
+        if n in parts:
+            warns.append("%d 行目（%s）: 同じ名前の部品が 2 回出てきます（後のほうを読み飛ばしました）" % (no, n))
+            continue
+        parts[n] = {"id": "p%d" % (len(parts) + 1), "shape": k, "flow": f}
+        if f and f not in fid:
+            fid[f] = "f%d" % (len(fid) + 1)
+            flows[f] = []
+        if f:
+            flows[f].append(n)
+        for sym, cell in (("-->", _cell(row, nxt)), ("-.-", _cell(row, ref))):
+            if cell:
+                links.append((n, sym, cell))
+    out = ["agentflow " + (direction if direction in ("TB", "LR") else "TB")]
+
+    def part_line(n, ind):
+        p = parts[n]
+        return '%s%s["%s"]@{ shape: %s }' % (ind, p["id"], _q(n), p["shape"])
+    for n, p in parts.items():
+        if not p["flow"]:
+            out.append(part_line(n, "  "))
+    def ref_of(n):
+        return parts[n]["id"] if n in parts else fid.get(n)
+    inner, outer = {}, []
+    for a, sym, b in links:
+        ia, ib = ref_of(a), ref_of(b)
+        if ib is None:
+            warns.append("つなぎ先「%s」が、表の中にありません（線を読み飛ばしました）" % b)
+            continue
+        fa = parts[a]["flow"] if a in parts else ""
+        fb = parts[b]["flow"] if b in parts else None
+        if fa and fa == fb:
+            inner.setdefault(fa, []).append("    %s %s %s" % (ia, sym, ib))
+        else:
+            outer.append("  %s %s %s" % (ia, sym, ib))
+    for f, ns in flows.items():
+        out.append('  flow %s["%s"]' % (fid[f], _q(f)))
+        for n in ns:
+            out.append(part_line(n, "    "))
+        out += inner.get(f, [])
+        out.append("  end")
+    out += outer
+    if not parts:
+        warns.append("描ける部品がありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- XY チャート
+def xychart(rows, header, labelcol, title="", x=None):
+    """先頭（labelcol）の列が項目名、ほかの数値の列が、それぞれ 1 つの系列。x: kind（bar・line・both）・horizontal・x_title・y_title・y_min・y_max。"""
+    warns = []
+    ncols = max((len(r) for r in rows), default=0)
+    cats = [_cell(r, labelcol) or "（空）" for r in rows]
+    series = []
+    for i in range(ncols):
+        if i == labelcol:
+            continue
+        vals = [_num(_cell(r, i)) for r in rows]
+        if sum(v is not None for v in vals) == 0:
+            continue
+        name = (header[i] if header and i < len(header) and header[i] else "列 %d" % (i + 1))
+        bad = [n + 1 for n, (v, r) in enumerate(zip(vals, rows)) if v is None and _cell(r, i)]
+        if bad:
+            warns.append("「%s」の %s 行目: 数値を読めないので、0 にしました" % (name, "・".join(map(str, bad[:5]))))
+        series.append((name, [0 if v is None else v for v in vals]))
+    kind = _opt(x, "kind", "bar")
+    out = ["xychart-beta" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
+    if str(title).strip():
+        out.append('  title "%s"' % str(title).replace('"', "'"))
+    xt = str(_opt(x, "x_title", "")).replace('"', "'")
+    out.append("  x-axis%s [%s]" % ((' "%s"' % xt) if xt else "", ", ".join('"%s"' % c.replace('"', "'") for c in cats)))
+    yt = str(_opt(x, "y_title", "")).replace('"', "'")
+    ymin, ymax = _num(_opt(x, "y_min", "")), _num(_opt(x, "y_max", ""))
+    rng = (" %s --> %s" % (_fmt(ymin), _fmt(ymax))) if ymin is not None and ymax is not None else ""
+    if rng or yt:
+        out.append("  y-axis%s%s" % ((' "%s"' % yt) if yt else "", rng))
+    for k, (nm, vals) in enumerate(series):
+        t = "bar" if kind == "bar" else "line" if kind == "line" else ("bar" if k == 0 else "line")
+        out.append("  %s [%s]" % (t, ", ".join(_fmt(v) for v in vals)))
+    if not series:
+        warns.append("描ける数値の列がありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- かんばん
+KANBAN_PRI = {"最高": "Very High", "高": "High", "低": "Low", "最低": "Very Low", "veryhigh": "Very High", "high": "High", "low": "Low",
+              "verylow": "Very Low"}
+
+
+def kanban(rows, column, card, assigned=None, ticket=None, priority=None, x=None):
+    """各行が 1 枚のカード（列・カード名・担当・チケット・優先度）。列は、出てきた順に左から並べる。"""
+    warns, cols, order = [], {}, []
+    for no, row in enumerate(rows, 1):
+        c, k = _cell(row, column), _cell(row, card)
+        if not c or not k:
+            warns.append("%d 行目: 列かカードが空なので、読み飛ばしました" % no)
+            continue
+        if c not in cols:
+            cols[c] = []
+            order.append(c)
+        meta = []
+        a, t, p = _cell(row, assigned), _cell(row, ticket), _cell(row, priority)
+        if a:
+            meta.append("assigned: '%s'" % a.replace("'", "’"))
+        if t:
+            meta.append("ticket: '%s'" % t.replace("'", "’"))
+        if p:
+            pv = KANBAN_PRI.get(_norm(p))
+            if pv:
+                meta.append("priority: '%s'" % pv)
+            elif _norm(p) not in ("中", "普通", "medium", "normal"):
+                warns.append("%d 行目（%s）: 優先度「%s」を読めないので、無視しました（最高・高・低・最低）" % (no, k, p))
+        cols[c].append((k, meta))
+    out = []
+    base = str(_opt(x, "ticket_url", "")).strip()
+    if base:
+        out += ["---", "config:", "  kanban:", "    ticketBaseUrl: '%s'" % base.replace("'", ""), "---"]
+    out.append("kanban")
+    for i, c in enumerate(order, 1):
+        out.append('  c%d["%s"]' % (i, _q(c)))
+        for j, (k, meta) in enumerate(cols[c], 1):
+            out.append('    c%dk%d["%s"]%s' % (i, j, _q(k), (("@{ " + ", ".join(meta) + " }") if meta else "")))
+    if not order:
+        warns.append("描けるカードがありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- アーキテクチャ図
+ARCH_ICONS = {"クラウド": "cloud", "cloud": "cloud", "データベース": "database", "db": "database", "database": "database", "ディスク": "disk",
+              "disk": "disk", "インターネット": "internet", "internet": "internet", "サーバー": "server", "サーバ": "server", "server": "server"}
+
+
+def architecture(rows, name, icon=None, group=None, to=None, x=None):
+    """各行が 1 つの部品（名前・アイコン・所属グループ・つなぎ先）。つなぎ先の名前を書くと、線で結ぶ。
+    x: direction（lr: 左から右へ・tb: 上から下へ）・arrow（矢印を付ける）。"""
+    warns, svc, groups, links = [], {}, {}, []
+    for no, row in enumerate(rows, 1):
+        n = _cell(row, name)
+        if not n:
+            warns.append("%d 行目: 名前が空なので、読み飛ばしました" % no)
+            continue
+        ic = _cell(row, icon)
+        k = ARCH_ICONS.get(_norm(ic)) if ic else "server"
+        if k is None:
+            warns.append("%d 行目（%s）: アイコン「%s」を読めないので、サーバーにしました（クラウド・データベース・ディスク・インターネット・サーバー）" % (no, n, ic))
+            k = "server"
+        g = _cell(row, group)
+        if n in svc:
+            warns.append("%d 行目（%s）: 同じ名前が 2 回出てきます（後のほうを読み飛ばしました）" % (no, n))
+            continue
+        svc[n] = {"id": "s%d" % (len(svc) + 1), "icon": k, "group": g}
+        if g and g not in groups:
+            groups[g] = "g%d" % (len(groups) + 1)
+        for t in re.split(r"[、,，]", _cell(row, to)):
+            if t.strip():
+                links.append((n, t.strip()))
+    out = ["architecture-beta"]
+    for g, gi in groups.items():
+        out.append('  group %s(cloud)[%s]' % (gi, _arch_text(g)))
+    for n, s in svc.items():
+        out.append('  service %s(%s)[%s]%s' % (s["id"], s["icon"], _arch_text(n), (" in " + groups[s["group"]]) if s["group"] else ""))
+    tb = _opt(x, "direction", "lr") == "tb"
+    a_side, b_side = ("B", "T") if tb else ("R", "L")
+    arrow = "-->" if _opt(x, "arrow", False) in (True, "true", "1", 1) else "--"
+    seen = set()
+    for a, b in links:
+        if b not in svc:
+            warns.append("つなぎ先「%s」が、表の中にありません（線を読み飛ばしました）" % b)
+            continue
+        key = frozenset((a, b))
+        if a == b or key in seen:
+            warns.append("「%s」と「%s」の線は、すでにあるので、1 本にまとめました" % (a, b) if a != b else "「%s」から自分自身への線は、描けないので読み飛ばしました" % a)
+            continue
+        seen.add(key)
+        out.append("  %s:%s %s %s:%s" % (svc[a]["id"], a_side, arrow, b_side, svc[b]["id"]))
+    if not svc:
+        warns.append("描ける部品がありません")
+    return "\n".join(out), warns
+
+
+def _arch_text(t):
+    """[ ] の中の名前。角括弧は使えないので、全角にする。"""
+    return re.sub(r"\s+", " ", str(t)).strip().replace("[", "［").replace("]", "］")
+
+
+# ---------------------------------------------------------------- レーダー
+def radar(rows, header, axiscol, title="", x=None):
+    """先頭（axiscol）の列が軸の名前、ほかの数値の列が、それぞれ 1 つの系列。x: min・max（空なら自動）・graticule（circle・polygon）・ticks・legend。"""
+    warns = []
+    ncols = max((len(r) for r in rows), default=0)
+    axes = [_cell(r, axiscol) or "軸%d" % (i + 1) for i, r in enumerate(rows)]
+    series = []
+    for i in range(ncols):
+        if i == axiscol:
+            continue
+        vals = [_num(_cell(r, i)) for r in rows]
+        if sum(v is not None for v in vals) == 0:
+            continue
+        name = header[i] if header and i < len(header) and header[i] else "系列%d" % (len(series) + 1)
+        if any(v is None for v in vals):
+            warns.append("「%s」: 数値を読めない行があるので、0 にしました" % name)
+        series.append((name, [0 if v is None else v for v in vals]))
+    if len(axes) < 3:
+        warns.append("軸（行）は 3 つ以上あると、レーダーらしくなります（いま %d 個）" % len(axes))
+    out = ["radar-beta"]
+    if str(title).strip():
+        out.append('  title "%s"' % str(title).replace('"', "'"))
+    out.append("  axis " + ", ".join('a%d["%s"]' % (i + 1, _q(a)) for i, a in enumerate(axes)))
+    for i, (nm, vals) in enumerate(series, 1):
+        out.append('  curve c%d["%s"]{%s}' % (i, _q(nm), ", ".join(_fmt(v) for v in vals)))
+    mn, mx = _num(_opt(x, "min", "")), _num(_opt(x, "max", ""))
+    if mx is None and series:
+        top = max(max(v) for _, v in series)
+        mx = None if top <= 0 else top
+    if mn is not None:
+        out.append("  min " + _fmt(mn))
+    if mx is not None:
+        out.append("  max " + _fmt(mx))
+    out.append("  graticule " + ("circle" if _opt(x, "graticule", "polygon") == "circle" else "polygon"))
+    out.append("  ticks %d" % _int(_opt(x, "ticks", 5), 5, 1, 20))
+    out.append("  showLegend " + ("false" if _opt(x, "legend", True) in (False, "false", "0", 0) else "true"))
+    if not series:
+        warns.append("描ける数値の列がありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- ベン図
+def venn(rows, sets, name_label=None, size=None, title=""):
+    """各行が 1 つの集合、または重なり。「A,B」（読点・カンマ・∩ 区切り）と書くと、A と B の重なりになる。ラベル・大きさは任意。"""
+    warns, ids, singles, unions = [], {}, [], []
+
+    def sid(n):
+        if n not in ids:
+            ids[n] = "s%d" % (len(ids) + 1)
+        return ids[n]
+    for no, row in enumerate(rows, 1):
+        cell = _cell(row, sets)
+        names = [t.strip() for t in re.split(r"[、,，∩]", cell) if t.strip()]
+        if not names:
+            warns.append("%d 行目: 集合の名前が空なので、読み飛ばしました" % no)
+            continue
+        lab, sz = _cell(row, name_label), _num(_cell(row, size))
+        if _cell(row, size) and sz is None:
+            warns.append("%d 行目（%s）: 大きさ「%s」を読めないので、無視しました" % (no, cell, _cell(row, size)))
+        if sz is not None and sz <= 0:
+            warns.append("%d 行目（%s）: 大きさが 0 以下なので、無視しました" % (no, cell))
+            sz = None
+        (singles if len(names) == 1 else unions).append((names, lab, sz))
+    for names, _l, _s in unions:
+        for n in names:
+            sid(n)
+    for names, _l, _s in singles:
+        sid(names[0])
+    out = ["venn-beta"]
+    if str(title).strip():
+        out.append('  title "%s"' % str(title).replace('"', "'"))
+    defined = set()
+    for names, lab, sz in singles:
+        n = names[0]
+        if n in defined:
+            warns.append("集合「%s」が 2 回出てきます（後のほうを読み飛ばしました）" % n)
+            continue
+        defined.add(n)
+        out.append('  set %s["%s"]%s' % (ids[n], _q(lab or n), (":" + _fmt(sz)) if sz else ""))
+    for n, i in ids.items():
+        if n not in defined:
+            defined.add(n)
+            out.append('  set %s["%s"]' % (i, _q(n)))
+    for names, lab, sz in unions:
+        out.append('  union %s["%s"]%s' % (",".join(ids[n] for n in names), _q(lab or "∩".join(names)), (":" + _fmt(sz)) if sz else ""))
+    if not ids:
+        warns.append("描ける集合がありません")
+    return "\n".join(out), warns

@@ -22,7 +22,8 @@ button:disabled { opacity: .5; cursor: default; }
 select, input[type=text], input[type=number], textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
 #toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
 #toolbar .brand { font-weight: 700; margin-right: 10px; }
-#toolbar .tab { border-radius: 16px; padding: 4px 14px; background: transparent; }
+#toolbar .tab { border-radius: 16px; padding: 3px 10px; background: transparent; }
+#tabs { display: inline-flex; flex-wrap: wrap; gap: 2px 3px; flex: 1; }
 #toolbar .tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #toolbar .grow { flex: 1; }
 #main { flex: 1; min-height: 0; display: flex; }
@@ -30,6 +31,7 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 h2 { margin: 0 0 4px; font-size: 16px; }
 .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+#mmUsed { color: var(--muted); margin: 0 8px; }
 #shapeTable td { padding: 1px 12px 1px 0; font-size: 12px; }
 #pstyle { display: none; }
 #pstyle.on { display: block; }
@@ -103,7 +105,8 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
     <div id="opts">
       <label class="row" id="rTitle"><span class="k">表題</span><input type="text" id="title" placeholder="（なくてもよい）"></label>
       <label class="row" id="rDir"><span class="k">向き</span><select id="dir"><option value="LR">左から右へ</option><option value="TD">上から下へ</option></select></label>
-      <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示（フォルダーの木）</option><option value="mind">マインドマップ</option><option value="flow">流れ図（親 → 子）</option></select></label>
+      <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示（フォルダーの木）</option><option value="flow">流れ図（親 → 子）</option></select></label>
+      <div id="xopts"></div>
       <div id="pstyle">
         <label class="row"><span class="k">中央の穴</span><input type="number" id="pHole" min="0" max="90" value="0"><span class="unit">%（0 で円、1 以上でドーナツ。最大 90）</span></label>
         <label class="row"><span class="k">割合の文字の位置</span><input type="number" id="pText" min="0" max="100" value="75"><span class="unit">%（中心 0 〜 外周 100。既定 75）</span></label>
@@ -133,6 +136,7 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
   <section id="right">
     <div id="preview"><div id="empty">左で入力すると、ここに図が出ます。</div></div>
     <div class="codebar">
+      <label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><small id="mmUsed"></small>
       <b>Mermaid のコード</b><small>（直せます。左の入力を変えると、作り直されます）</small>
       <span class="grow"></span>
       <button id="btnCopy">コードをコピー</button>
@@ -140,6 +144,7 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
       <button id="btnSaveMmd">.mmd 保存</button>
       <button id="btnSaveMd">.md 保存</button>
       <button id="btnSaveSvg">SVG 保存</button>
+      <button id="btnSavePng" title="白い背景の PNG 画像で保存します">PNG 保存</button><select id="pngScale" title="PNG の大きさ（倍率）"><option value="2">2 倍</option><option value="1">等倍</option><option value="3">3 倍</option><option value="4">4 倍</option></select>
     </div>
     <textarea id="code" spellcheck="false"></textarea>
   </section>
@@ -153,7 +158,7 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
     <dl>
       <dt>ライセンス</dt><dd>MIT License</dd>
       <dt>公開場所</dt><dd><a id="aRepo" class="ext"></a></dd>
-      <dt>図の描画</dt><dd>Mermaid 11（MIT License）</dd>
+      <dt>図の描画</dt><dd>Mermaid 11 / 12（MIT License）</dd>
     </dl>
     <p class="hint">この実行ファイルに含まれるライブラリのライセンス表示は、下の「第三者ライブラリのライセンス」で読めます。</p>
     <div class="btns"><button id="aThird">第三者ライブラリのライセンス</button><button id="aClose" class="primary">閉じる</button></div>
@@ -173,16 +178,138 @@ const KINDS = {
   pie: { label: '円グラフ', hint: '項目と数値から、円グラフを作ります（0 以下と数値でない行は、読み飛ばします）。',
     table: true, roles: [['name', '項目名', 0], ['value', '数値', 0]], title: true,
     sample: '項目\t件数\n問い合わせ\t120\n不具合報告\t45\n要望\t30\nその他\t5' },
-  flowchart: { label: '流れ図（矢印の一覧）', hint: '1 行が 1 本の矢印（元 → 先）。同じ名前の箱は、1 つにまとめます。',
+  flowchart: { label: '流れ図（矢印の一覧）', hint: '1 行が 1 本の矢印（元 → 先）。同じ名前の箱は、1 つにまとめます。「元の箱の種類」「先の箱の種類」の列には、その行の「元」「先」の箱を、何の形で描くかを書きます（四角・ひし形・円柱・書類 など。空なら自動）。',
     table: true, roles: [['src', '元', 0], ['dst', '先', 0], ['edge', '矢印の文字', 1], ['src_shape', '元の箱の種類', 1], ['dst_shape', '先の箱の種類', 1]], dir: true, shapes: true,
-    sample: '元\t先\t条件\t元の形\t先の形\n開始\t受付\t\t\t\n受付\t内容確認\t\t\t\n内容確認\t承認\t問題なし\t\t\n内容確認\t差戻し\t不備あり\t\t書類\n差戻し\t受付\t\t\t\n承認\t台帳\t\t\tデータベース\n台帳\t終了\t\t\t' },
+    sample: '元\t先\t条件\t元の箱の種類\t先の箱の種類\n開始\t受付\t\t端子\t四角\n受付\t内容確認\t\t四角\tひし形\n内容確認\t承認\t問題なし\tひし形\t四角\n内容確認\t差戻し\t不備あり\tひし形\t書類\n差戻し\t受付\t\t書類\t四角\n承認\t台帳\t\t四角\tデータベース\n台帳\t終了\t\tデータベース\t端子' },
   timeline: { label: 'タイムライン', hint: '日付（時期）と出来事から、年表を作ります。同じ日付の行は、まとめて出します。',
     table: true, roles: [['when', '日付・時期', 0], ['what', '内容', 0], ['section', '区分', 1]], title: true,
     sample: '時期\t出来事\t区分\n2026-04\t企画開始\t前期\n2026-06\t試作\t前期\n2026-10\t公開\t後期\n2026-10\t利用者向け説明会\t後期' },
-  outline: { label: '階層（箇条書き）', hint: 'インデントした箇条書きから、マインドマップ、または流れ図を作ります。', outline: true, title: true, shape: true,
+  outline: { label: '階層（箇条書き）', hint: 'インデントした箇条書きから、ツリー表示、または流れ図を作ります（マインドマップは、別のタブです）。', outline: true, title: true, shape: true,
     sample: '会社\n  営業部\n    東京\n    大阪\n  開発部\n    基盤\n    アプリ\n  管理部' },
   folder: { label: 'フォルダー構成', hint: 'フォルダーの中身（名前だけ）から、構成図を作ります。.git などは除きます。', folder: true, title: true, shape: true, dir: true, sample: '' },
 };
+
+// ---- その 2: 設定の欄（options）を持つ図。roles は [役割, 表示名, 任意か, 必要な値の種類]
+const DIR_TB_LR = [['TB', '上から下へ'], ['LR', '左から右へ']];
+const SHAPE_CHOICES = [['round', '角丸'], ['square', '四角'], ['circle', '円'], ['hexagon', '六角形'], ['cloud', '雲'], ['bang', '爆発（ぎざぎざ）']];
+Object.assign(KINDS, {
+  mindmap: { label: 'マインドマップ', hint: 'インデントした箇条書きから、マインドマップを作ります。最上位が 1 つなら根に、複数なら表題を根にします。', outline: true, title: true,
+    sample: '会社\n  営業部\n    東京\n    大阪\n  開発部\n    基盤\n    アプリ\n  管理部',
+    options: [
+      { id: 'root_shape', label: '根の形', type: 'select', value: 'circle', choices: [['circle', '円'], ['round', '角丸'], ['square', '四角'], ['hexagon', '六角形'], ['cloud', '雲'], ['bang', '爆発（ぎざぎざ）']] },
+      { id: 'l1_shape', label: '1 段目の形', type: 'select', value: 'round', choices: SHAPE_CHOICES },
+      { id: 'shape', label: '2 段目以降の形', type: 'select', value: 'round', choices: SHAPE_CHOICES },
+      { id: 'layout', label: '配置', type: 'select', value: '', choices: [['', '標準'], ['tidy-tree', '整列した木（Mermaid 12 で描きます）']] },
+      { id: 'max_width', label: '文字の最大の幅', type: 'number', value: 200, min: 50, max: 800, unit: 'px（既定 200。超えると折り返します）' },
+      { id: 'padding', label: '余白', type: 'number', value: 10, min: 0, max: 100, unit: 'px（既定 10）' }] },
+  ishikawa: { label: '石川図', hint: '特性要因図（フィッシュボーン）です。最上位に結果（問題）を 1 つ、その下に要因の分類、さらにその下に原因を、インデントで書きます。', outline: true, title: true,
+    sample: '品質不良\n  人\n    教育不足\n    疲労\n  機械\n    摩耗\n    点検不足\n  方法\n    手順が不明確\n  材料\n    ばらつき\n  環境\n    温度',
+    options: [] },
+  sequence: { label: 'シーケンス図', hint: '1 行が 1 本のメッセージです。参加者は、出てきた順に左から並べます。矢印の種類は、同期・応答・非同期・失敗（空なら同期）。',
+    table: true, roles: [['src', '送信元', 0], ['dst', '送信先', 0], ['msg', 'メッセージ', 1], ['kind', '矢印の種類', 1]],
+    sample: '送信元\t送信先\tメッセージ\t矢印の種類\n利用者\t画面\t注文する\t\n画面\t在庫\t在庫を確認\t\n在庫\t画面\t在庫あり\t応答\n画面\t利用者\t注文を受け付けました\t応答',
+    options: [
+      { id: 'autonumber', label: '番号', type: 'check', value: false, text: 'メッセージに番号を付ける' },
+      { id: 'actor', label: '参加者の形', type: 'select', value: 'participant', choices: [['participant', '四角'], ['actor', '人の形']] }] },
+  class: { label: 'クラス図', hint: '各行は、クラスの属性・操作（メンバー）、または関係です。関係は、「関係」（継承・実現・関連・依存・集約・コンポジション・リンク）と「関係の先」を書きます。継承は「元が先を継ぐ」です。',
+    table: true, roles: [['cls', 'クラス', 0], ['member', 'メンバー', 1], ['rel', '関係', 1], ['target', '関係の先', 1], ['label', '関係のラベル', 1]],
+    sample: 'クラス\tメンバー\t関係\t関係の先\t関係のラベル\n動物\t+名前: String\t\t\t\n動物\t+鳴く()\t\t\t\n犬\t+芸: String\t継承\t動物\t\n猫\t\t継承\t動物\t\n飼い主\t+名前: String\t関連\t犬\t飼う',
+    options: [{ id: 'direction', label: '向き', type: 'select', value: 'TB', choices: DIR_TB_LR }] },
+  state: { label: '状態遷移図', hint: '1 行が 1 本の遷移（元の状態 → 先の状態、きっかけ）です。「開始」「終了」は、始まりと終わりの印（[*]）になります。',
+    table: true, roles: [['src', '元の状態', 0], ['dst', '先の状態', 0], ['label', 'きっかけ', 1]],
+    sample: '元の状態\t先の状態\tきっかけ\n開始\t待機\t\n待機\t処理中\t依頼を受けた\n処理中\t完了\t成功\n処理中\t待機\t失敗\n完了\t終了\t',
+    options: [
+      { id: 'direction', label: '向き', type: 'select', value: 'LR', choices: [['LR', '左から右へ'], ['TB', '上から下へ']] },
+      { id: 'terminals', label: '開始・終了', type: 'check', value: true, text: '「開始」「終了」を始まり・終わりの印にする' }] },
+  quadrant: { label: '象限図', hint: '1 行が 1 つの点です。X・Y は、0〜1、または 0〜10・0〜100 などの数値です（範囲は自動。固定もできます）。表題は、下の「表題」に書きます。',
+    table: true, roles: [['name', '名前', 0], ['x', 'X の値', 0], ['y', 'Y の値', 0]], title: true,
+    sample: '施策\t手間\t効果\n施策A\t3\t8\n施策B\t7\t5\n施策C\t2\t2\n施策D\t9\t9\n施策E\t5\t7',
+    options: [
+      { id: 'scale', label: '値の範囲', type: 'select', value: 'auto', choices: [['auto', '自動'], ['1', '0〜1'], ['10', '0〜10'], ['100', '0〜100']] },
+      { id: 'x_left', label: 'X 軸の左端', type: 'text', value: '手間が少ない' }, { id: 'x_right', label: 'X 軸の右端', type: 'text', value: '手間が多い' },
+      { id: 'y_bottom', label: 'Y 軸の下端', type: 'text', value: '効果が小さい' }, { id: 'y_top', label: 'Y 軸の上端', type: 'text', value: '効果が大きい' },
+      { id: 'q2', label: '左上の名前', type: 'text', value: '最優先' }, { id: 'q1', label: '右上の名前', type: 'text', value: '計画して取り組む' },
+      { id: 'q3', label: '左下の名前', type: 'text', value: 'ついでにやる' }, { id: 'q4', label: '右下の名前', type: 'text', value: 'やらない' }] },
+  requirement: { label: '要求図', hint: '1 行が 1 つの要求（または要素）です。種類は、要求・機能要求・性能要求・インターフェース要求・物理要求・設計制約・要素。「要素」のときは、内容がその種類になります。「関係先」と「関係」（満たす・派生・含む・検証・洗練・複製・追跡）を書くと、この行から先へ矢印を引きます。',
+    table: true, roles: [['id', 'ID（名前）', 0], ['type', '種類', 1], ['text', '内容', 1], ['risk', 'リスク', 1], ['verify', '検証方法', 1], ['target', '関係先', 1], ['relkind', '関係', 1]],
+    sample: 'ID\t種類\t内容\tリスク\t検証方法\t関係先\t関係\nR1\t要求\tログインできる\t高\tテスト\t\t\nR2\t機能要求\t2 段階認証を使える\t中\t検査\tR1\t派生\nD1\t要素\tシステム設計書\t\t\tR1\t満たす',
+    options: [] },
+  usecase: { label: 'ユースケース図', hint: 'Mermaid 12 で描く図です。1 行が、アクターとユースケースの 1 組です。「システム」を書くと、その境界の中に置きます。「含む」「拡張」には、別のユースケースの名前を書きます。',
+    table: true, needs12: true, roles: [['actor', 'アクター', 1], ['case', 'ユースケース', 0], ['system', 'システム（境界）', 1], ['include', '含む', 1], ['extend', '拡張', 1]],
+    sample: 'アクター\tユースケース\tシステム\t含む\t拡張\n利用者\t注文する\t通販システム\t支払う\t\n利用者\t注文を取り消す\t通販システム\t\t\n管理者\t在庫を管理する\t通販システム\t\t\n\tクーポンを使う\t通販システム\t\t注文する',
+    options: [] },
+  agentflow: { label: 'エージェントフロー', hint: 'Mermaid 12 で描く図です。1 行が 1 つの部品です。「フロー」を書くと、そのまとまり（エージェント）の中に置きます。形は、入力・作業・道具・判断・資料・実行。「次」「参照」には、別の部品かフローの名前を書きます。',
+    table: true, needs12: true, roles: [['flow', 'フロー（エージェント）', 1], ['name', '部品の名前', 0], ['shape', '形', 1], ['next', '次（→）', 1], ['ref', '参照（点線）', 1]],
+    sample: 'フロー\t部品の名前\t形\t次\t参照\n\t依頼\t入力\t下書きを書く\t\n執筆エージェント\t下書きを書く\t作業\t過去の記事を検索\t文体の指針\n執筆エージェント\t過去の記事を検索\t道具\t公開\t\n執筆エージェント\t文体の指針\t資料\t\t\n\t公開\t実行\t\t',
+    options: [{ id: 'direction', label: '向き', type: 'select', value: 'TB', choices: DIR_TB_LR }] },
+  xychart: { label: 'XY チャート', hint: '先頭の列が項目名、ほかの数値の列が、それぞれ 1 つの系列です。棒・折れ線を選べます。',
+    table: true, roles: [['label', '項目名の列', 0]], title: true,
+    sample: '月\t売上\t利益\n1月\t120\t30\n2月\t150\t45\n3月\t180\t60\n4月\t160\t52',
+    options: [
+      { id: 'kind', label: '表示', type: 'select', value: 'bar', choices: [['bar', '棒'], ['line', '折れ線'], ['both', '先頭は棒、ほかは折れ線']] },
+      { id: 'horizontal', label: '向き', type: 'check', value: false, text: '横向きにする' },
+      { id: 'x_title', label: 'X 軸の名前', type: 'text', value: '' }, { id: 'y_title', label: 'Y 軸の名前', type: 'text', value: '' },
+      { id: 'y_min', label: 'Y の最小', type: 'number', value: '', placeholder: '（自動）' }, { id: 'y_max', label: 'Y の最大', type: 'number', value: '', placeholder: '（自動）' }] },
+  kanban: { label: 'かんばん', hint: '1 行が 1 枚のカードです。列は、出てきた順に左から並べます。優先度は、最高・高・低・最低（中は印なし）。',
+    table: true, roles: [['column', '列', 0], ['card', 'カード', 0], ['assigned', '担当', 1], ['ticket', 'チケット', 1], ['priority', '優先度', 1]],
+    sample: '列\tカード\t担当\tチケット\t優先度\n未着手\t設計書を書く\t田中\tDOC-1\t高\n未着手\t見積を取る\t佐藤\t\t\n作業中\t画面を作る\t鈴木\tUI-7\t最高\n完了\t要件を整理する\t田中\t\t低',
+    options: [{ id: 'ticket_url', label: 'チケットの URL', type: 'text', value: '', placeholder: 'https://example.com/#TICKET#（任意）' }] },
+  architecture: { label: 'アーキテクチャ図', hint: '1 行が 1 つの部品です。アイコンは、クラウド・データベース・ディスク・インターネット・サーバー。「グループ」に同じ名前を書くと、まとめて囲みます。「つなぎ先」に別の部品の名前を書くと、線で結びます（複数は読点で区切ります）。',
+    table: true, roles: [['name', '名前', 0], ['icon', 'アイコン', 1], ['group', 'グループ', 1], ['to', 'つなぎ先', 1]],
+    sample: '名前\tアイコン\tグループ\tつなぎ先\n利用者\tインターネット\t\tWeb サーバー\nWeb サーバー\tサーバー\t本番環境\tデータベース\nデータベース\tデータベース\t本番環境\tバックアップ\nバックアップ\tディスク\t本番環境\t',
+    options: [
+      { id: 'direction', label: '並べ方', type: 'select', value: 'lr', choices: [['lr', '左から右へ'], ['tb', '上から下へ']] },
+      { id: 'arrow', label: '矢印', type: 'check', value: false, text: '線に矢印を付ける' }] },
+  radar: { label: 'レーダー', hint: '先頭の列が軸の名前（行が軸）、ほかの数値の列が、それぞれ 1 つの系列です。軸は 3 つ以上必要です。',
+    table: true, roles: [['axis', '軸の名前の列', 0]], title: true,
+    sample: '科目\t太郎\t花子\n国語\t80\t60\n数学\t70\t95\n英語\t90\t75\n理科\t65\t80\n社会\t85\t70',
+    options: [
+      { id: 'min', label: '最小', type: 'number', value: '', placeholder: '（自動）' }, { id: 'max', label: '最大', type: 'number', value: '', placeholder: '（自動）' },
+      { id: 'graticule', label: '目盛りの形', type: 'select', value: 'polygon', choices: [['polygon', '多角形'], ['circle', '円']] },
+      { id: 'ticks', label: '目盛りの数', type: 'number', value: 5, min: 1, max: 20 },
+      { id: 'legend', label: '凡例', type: 'check', value: true, text: '凡例を出す' }] },
+  venn: { label: 'ベン図', hint: '1 行が 1 つの集合、または重なりです。重なりは、「A,B」（読点・カンマ・∩ 区切り）と書きます。ラベル・大きさは、空でもかまいません。',
+    table: true, roles: [['sets', '集合（重なりは A,B）', 0], ['label', 'ラベル', 1], ['size', '大きさ', 1]], title: true,
+    sample: '集合\tラベル\t大きさ\nA\t英語を話せる\t20\nB\t中国語を話せる\t15\nC\t日本語を話せる\t25\nA,B\t英語と中国語\t5\nA,C\t\t8',
+    options: [] },
+});
+
+// 設定の欄（options）を、その図の分だけ作る。値は、図ごとに、アプリを開いている間だけ覚える
+const xvals = {};
+function renderXopts() {
+  const d = KINDS[kind], box = $('xopts');
+  box.innerHTML = '';
+  const saved = xvals[kind] || (xvals[kind] = {});
+  const go = debounce(regenerate, 200);
+  for (const o of d.options || []) {
+    const row = document.createElement('label'); row.className = 'row';
+    const k = document.createElement('span'); k.className = 'k'; k.textContent = o.label; row.appendChild(k);
+    let el;
+    if (o.type === 'select') { el = document.createElement('select'); for (const [v, l] of o.choices) el.add(new Option(l, v)); }
+    else if (o.type === 'check') { el = document.createElement('input'); el.type = 'checkbox'; }
+    else {
+      el = document.createElement('input'); el.type = o.type === 'number' ? 'number' : 'text';
+      if (o.min !== undefined) el.min = o.min; if (o.max !== undefined) el.max = o.max; if (o.placeholder) el.placeholder = o.placeholder;
+      if (o.type === 'number') el.style.width = '90px', el.style.flex = 'none';
+    }
+    el.dataset.xid = o.id; el.dataset.xtype = o.type;
+    const v = saved[o.id] !== undefined ? saved[o.id] : o.value;
+    if (o.type === 'check') el.checked = !!v; else el.value = v === undefined ? '' : v;
+    el.addEventListener('input', () => { saved[o.id] = o.type === 'check' ? el.checked : el.value; go(); });
+    if (o.type === 'check') { const w = document.createElement('span'); w.appendChild(el); w.appendChild(document.createTextNode(' ' + (o.text || ''))); row.appendChild(w); }
+    else {
+      row.appendChild(el);
+      if (o.unit) { const u = document.createElement('span'); u.className = 'unit'; u.textContent = o.unit; row.appendChild(u); }
+    }
+    box.appendChild(row);
+  }
+}
+function readX() {
+  const x = {};
+  document.querySelectorAll('#xopts [data-xid]').forEach(el => { x[el.dataset.xid] = el.dataset.xtype === 'check' ? el.checked : el.value; });
+  return x;
+}
+
 let kind = 'gantt';
 const texts = {};              // 種類ごとの入力（切り替えても、消えないように）
 let analysis = null, headerTouched = false, genSeq = 0, mmSeq = 0;
@@ -195,7 +322,8 @@ function buildTabs() {
   $('tabs').innerHTML = '';
   for (const k of Object.keys(KINDS)) {
     const b = document.createElement('button');
-    b.className = 'tab'; b.textContent = KINDS[k].label; b.dataset.k = k;
+    b.className = 'tab'; b.textContent = KINDS[k].label + (KINDS[k].needs12 ? '（12）' : ''); b.dataset.k = k;
+    if (KINDS[k].needs12) b.title = 'Mermaid 12 で描く図です';
     b.onclick = () => selectKind(k);
     $('tabs').appendChild(b);
   }
@@ -212,7 +340,8 @@ function selectKind(k) {
   $('rTitle').style.display = d.title ? '' : 'none';
   $('rDir').style.display = d.dir ? '' : 'none';
   $('rShape').style.display = d.shape ? '' : 'none';
-  if (d.shape) $('shape').value = d.folder ? 'tree' : 'mind';
+  if (d.shape) $('shape').value = 'tree';
+  renderXopts();
   updateOptionState();
   $('btnSample').style.display = d.folder ? 'none' : '';
   if (d.dir) {
@@ -290,7 +419,7 @@ function updateOptionState() {
   $('rIcons').title = iconUsed ? '' : 'アイコンを付けられるのは、ツリー表示だけです';
 }
 function options() {
-  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, icons: $('icons').checked, pie_hole: $('pHole').value, pie_text: $('pText').value, pie_legend: $('pLegend').value, pie_show_data: $('pShow').checked, pie_highlight: $('pHighlight').value,
+  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, x: readX(), icons: $('icons').checked, pie_hole: $('pHole').value, pie_text: $('pText').value, pie_legend: $('pLegend').value, pie_show_data: $('pShow').checked, pie_highlight: $('pHighlight').value,
     gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked, terminals: $('term').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
     has_header: $('hasHeader').checked, columns: {} };
@@ -310,20 +439,62 @@ async function regenerate() {
 }
 
 // ---- Mermaid で描く
-let mermaidReady = null;
-function loadMermaid() {
-  if (!mermaidReady) mermaidReady = api.get_mermaid().then(src => {
-    const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s);
-    initMermaid(false);
-  });
-  return mermaidReady;
-}
-function initMermaid(portable) {
+// Mermaid は、2 つの版を同梱している。11 は従来の版（既定）。12 は、ユースケース図・エージェントフロー・整列した木の配置のため。
+// 設定（mmMode）が「自動」なら、11 で描き、11 が図の種類を知らないときだけ、12 で描く。どちらも、必要になったときに読み込む
+const mermaidLoads = {}, mermaidInst = {};
+let mmMode = 'auto', portableNow = false;
+function mermaidConfig(portable) {
   const cfg = { startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true,
     theme: matchMedia('(prefers-color-scheme: dark)').matches && !portable ? 'dark' : 'default',
     fontFamily: '"Yu Gothic UI", "Segoe UI", sans-serif' };
   if (portable) { cfg.htmlLabels = false; cfg.flowchart = { htmlLabels: false }; }
-  mermaid.initialize(cfg);
+  return cfg;
+}
+function loadMermaid(ver) {
+  ver = ver === 12 ? 12 : 11;
+  if (!mermaidLoads[ver]) mermaidLoads[ver] = api.get_mermaid(ver).then(src => {
+    // どちらの版も、読み込むと window.mermaid に自分を入れる。取り違えないよう、読み込んだ直後に控えて、前の版に戻す
+    const before = window.mermaid;
+    const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s);
+    const m = window.mermaid;
+    if (before && before !== m) window.mermaid = before;
+    m.initialize(mermaidConfig(portableNow));
+    mermaidInst[ver] = m;
+    return m;
+  }).catch(e => { mermaidLoads[ver] = null; throw e; });
+  return mermaidLoads[ver];
+}
+function initMermaid(portable) {
+  portableNow = portable;
+  for (const m of Object.values(mermaidInst)) m.initialize(mermaidConfig(portable));
+}
+const MERMAID_V12_ONLY = /(^|\n)(usecase-beta|agentflow)\b|(^|\n)\s*layout\s*:\s*['"]?(tidy-tree|elk|grid)/;
+function mermaidOrderFor(code) {
+  if (mmMode === '12') return [12];
+  if (mmMode === '11') return [11];
+  return MERMAID_V12_ONLY.test(code) ? [12] : [11, 12];
+}
+// 描く。自動のときは、11 が図の種類を知らなければ、12 で描き直す。使った版を、画面に出す
+async function mermaidRender(id, code, host) {
+  const order = mermaidOrderFor(code);
+  let first = null;
+  for (let i = 0; i < order.length; i++) {
+    let m;
+    try { m = await loadMermaid(order[i]); } catch (e) { throw first || e; }
+    try {
+      await m.parse(code);
+      const r = await m.render(id, code, host);
+      $('mmUsed').textContent = 'Mermaid ' + order[i] + ' で描きました';
+      return r;
+    } catch (e) {
+      if (i < order.length - 1 && /No diagram type detected|Unknown layout algorithm/i.test(String((e && (e.message || e.str)) || e))) {
+        first = e;
+        document.getElementById('d' + id)?.remove(); document.getElementById(id)?.remove();      // 失敗した描画が残す作業用の要素
+        continue;
+      }
+      throw e;
+    }
+  }
 }
 function showPreviewMessage(msg, isError) {
   const p = $('preview'); p.innerHTML = '';
@@ -336,15 +507,13 @@ async function renderSized(id, code) {
   const box = document.createElement('div');
   box.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;width:' + Math.max(600, p.clientWidth - 28) + 'px';
   document.body.appendChild(box);
-  try { return await mermaid.render(id, code, box); } finally { box.remove(); }
+  try { return await mermaidRender(id, code, box); } finally { box.remove(); }
 }
 async function renderCode() {
   const code = $('code').value, seq = ++mmSeq;
   renderedWidth = $('preview').clientWidth;
   if (!code.trim()) { showPreviewMessage('左で入力すると、ここに図が出ます。', false); return; }
-  await loadMermaid();
   try {
-    await mermaid.parse(code);
     const { svg } = await renderSized('mm' + seq, code);
     if (seq !== mmSeq) return;
     $('preview').innerHTML = svg;
@@ -354,7 +523,6 @@ async function renderCode() {
   }
 }
 async function svgForExport() {
-  await loadMermaid();
   initMermaid(true);
   try {
     const { svg } = await renderSized('mx' + (++mmSeq), $('code').value);
@@ -376,6 +544,29 @@ $('btnSaveMmd').onclick = () => save('mmd', 'diagram.mmd', $('code').value + '\n
 $('btnSaveMd').onclick = () => save('md', 'diagram.md', fence($('code').value));
 $('btnSaveSvg').onclick = async () => {
   try { await save('svg', 'diagram.svg', await svgForExport()); } catch (e) { status('SVG にできませんでした: ' + ((e && e.message) || e), 8000); }
+};
+// SVG を、PNG の画像にする（白い背景。scale は倍率）。書き出し用の SVG（文字が foreignObject でないもの）を、画像として読み込み、canvas に描く
+async function pngForExport(scale) {
+  const svgText = await svgForExport();
+  const el = new DOMParser().parseFromString(svgText, 'image/svg+xml').documentElement;
+  const vb = (el.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+  let w = vb.length === 4 ? vb[2] : parseFloat(el.getAttribute('width')), h = vb.length === 4 ? vb[3] : parseFloat(el.getAttribute('height'));
+  if (!(w > 0 && h > 0)) throw new Error('図の大きさを読み取れません');
+  el.setAttribute('width', w); el.setAttribute('height', h); el.removeAttribute('style');
+  const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(el));
+  const img = new Image();
+  await new Promise((ok, ng) => { img.onload = ok; img.onerror = () => ng(new Error('SVG を画像として読み込めませんでした')); img.src = url; });
+  const s = Math.max(0.1, Math.min(scale, 8000 / Math.max(w, h)));       // 大きすぎる画像は作れないので、長いほうを 8000px までに収める
+  const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return { data: c.toDataURL('image/png').split(',')[1], width: c.width, height: c.height };
+}
+$('btnSavePng').onclick = async () => {
+  try {
+    const p = await pngForExport(Number($('pngScale').value) || 2);
+    const r = await api.save_bytes('png', 'diagram.png', p.data);
+    if (r.error) status(r.error, 8000); else if (r.path) status('保存しました（' + p.width + ' × ' + p.height + ' px）: ' + r.path, 8000);
+  } catch (e) { status('PNG にできませんでした: ' + ((e && e.message) || e), 8000); }
 };
 $('btnSample').onclick = () => {
   const d = KINDS[kind];
@@ -443,6 +634,8 @@ async function fillShapeHelp() {
   }
 }
 
+$('mmVer').addEventListener('change', () => { mmMode = $('mmVer').value; try { api.set_prefs({ mmVer: mmMode }); } catch (e) { } renderCode(); });
+
 // ---- 起動
 async function boot() {
   fillShapeHelp();
@@ -450,6 +643,7 @@ async function boot() {
   const info = await api.get_info();
   $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;
   const prefs = await api.get_prefs();
+  if (['auto', '11', '12'].includes(prefs.mmVer)) { mmMode = prefs.mmVer; $('mmVer').value = mmMode; }
   for (const id of Object.keys(G_DEFAULT)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
   for (const id of Object.keys(P_NUM)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
   if (prefs.pLegend === 'right' || prefs.pLegend === 'bottom') $('pLegend').value = prefs.pLegend;

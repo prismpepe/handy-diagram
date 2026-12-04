@@ -69,7 +69,7 @@ def drive():
           js("[...document.querySelectorAll('#cols select')].filter(s => s.dataset.role === 'start' || s.dataset.role === 'end').map(s => [...s.options].filter(o => o.disabled).map(o => o.textContent.split('（')[0]).join('/')).join(' | ')"),
           'タスク/担当/状態 | タスク/担当/状態')
 
-    for k, head in (('pie', 'pie'), ('flowchart', 'flowchart'), ('timeline', 'timeline'), ('outline', 'mindmap')):
+    for k, head in (('pie', 'pie'), ('flowchart', 'flowchart'), ('timeline', 'timeline'), ('outline', 'treeView-beta')):
         tab(k)
         ok = wait("document.getElementById('code').value.startsWith('%s') && document.querySelectorAll('#preview svg').length === 1" % head, 30)
         st = state()
@@ -77,7 +77,10 @@ def drive():
 
     tab('flowchart')
     wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30)
-    check("流れ図: 分かれる箱がひし形になる（チェックで切り替えられる）", [js("document.getElementById('code').value.includes('{\"内容確認\"}')"), js("document.getElementById('rDecide').style.display")], [True, ''])
+    plain = '元\t先\t条件\n受付\t確認\t\n確認\t承認\tOK\n確認\t差戻し\tNG\n'
+    js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(plain))
+    wait("document.getElementById('code').value.includes('\"差戻し\"') && !document.getElementById('code').value.includes('内容確認')", 20)
+    check("流れ図: 分かれる箱がひし形になる（チェックで切り替えられる）", [js("document.getElementById('code').value.includes('{\"確認\"}')"), js("document.getElementById('rDecide').style.display")], [True, ''])
     js("document.getElementById('decide').click(); null")
     wait("!/n\d+\{/.test(document.getElementById('code').value)", 20)
     check("流れ図: ひし形をやめると、四角になる", js("/n\d+\{/.test(document.getElementById('code').value)"), False)
@@ -159,14 +162,14 @@ def drive():
 
     # 階層 → 流れ図
     tab('outline')
-    wait("document.getElementById('code').value.startsWith('mindmap')", 20)
+    wait("document.getElementById('code').value.startsWith('treeView-beta')", 20)
     js("document.getElementById('shape').value = 'flow'; document.getElementById('shape').dispatchEvent(new Event('input')); null")
     check("階層: 流れ図の形に切り替えても描ける", wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30), True)
 
     # 特殊な文字（引用符・括弧・コロン・日本語）
-    tab('outline')
+    tab('mindmap')
     nasty = 'A "q" (x) [y] {z}\n  B: c; d #e\n  <b>タグ</b>\n    日本語（全角）'
-    js("document.getElementById('shape').value = 'mind'; document.getElementById('txtOutline').value = %s; document.getElementById('txtOutline').dispatchEvent(new Event('input')); null" % json.dumps(nasty))
+    js("document.getElementById('txtOutline').value = %s; document.getElementById('txtOutline').dispatchEvent(new Event('input')); null" % json.dumps(nasty))
     ok = wait("document.getElementById('code').value.includes('#quot;') && document.querySelectorAll('#preview svg').length === 1", 30)
     st = state()
     check("特殊な文字（引用符・括弧・コロン・タグ）を含む階層も、図になる", [ok, st['err'], st['errText'][:100]], [True, False, ''])
@@ -217,6 +220,82 @@ def drive():
     check("表の図では、アイコンの行を出さない", js("document.getElementById('rIcons').style.display"), 'none')
     wait("document.getElementById('code').value.startsWith('gantt') && document.querySelectorAll('#preview svg').length === 1", 30)
     time.sleep(1)
+
+    N, T = chr(10), chr(9)
+    # ---- その 2 の図: すべての種類が、サンプルで描け、特殊な文字を入れても描ける（12 でだけ描ける図は、12 で）
+    NEW = ['mindmap', 'ishikawa', 'sequence', 'class', 'state', 'quadrant', 'requirement', 'usecase', 'agentflow',
+           'xychart', 'kanban', 'architecture', 'radar', 'venn']
+    HEAD = {'mindmap': 'mindmap', 'ishikawa': 'ishikawa-beta', 'sequence': 'sequenceDiagram', 'class': 'classDiagram', 'state': 'stateDiagram-v2',
+            'quadrant': 'quadrantChart', 'requirement': 'requirementDiagram', 'usecase': 'usecase-beta', 'agentflow': 'agentflow',
+            'xychart': 'xychart-beta', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta'}
+    for k in NEW:
+        tab(k)
+        ok = wait("(function(){ const c = document.getElementById('code').value; return c.indexOf('%s') >= 0 && document.querySelectorAll('#preview svg').length >= 1; })()" % HEAD[k], 40)
+        time.sleep(0.5)
+        st = state()
+        used = js("document.getElementById('mmUsed').textContent")
+        want12 = k in ('usecase', 'agentflow')
+        check("%s: サンプルが描ける（%s）" % (k, 'Mermaid 12' if want12 else '11'), [ok, st['err'], st['errText'][:80], st['warns'], ('12' in used) == want12], [True, False, '', [], True])
+
+    NASTY = {
+        'mindmap': 'A "q" (x) [y] {z}' + N + '  B: c; d #e' + N + '  <b>タグ</b>' + N + '    日本語（全角）',
+        'ishikawa': '問題 (大) "引用"' + N + '  人' + N + '    スキル不足: 研修 #1' + N + '    (括弧) と [角]',
+        'sequence': '利用者 (A)' + T + '画面 "x"' + T + '注文: 確認; #1 <b>' + T + N + '画面 "x"' + T + '利用者 (A)' + T + '応答' + T + '応答' + N,
+        'class': '動物 "A" (親)' + T + '+名前: String' + T + T + T + N + '犬' + T + '+吠える(): void' + T + '継承' + T + '動物 "A" (親)' + T + '呼ぶ "x"' + N,
+        'state': '待機 (A)' + T + '処理中 "x"' + T + '開始: #1; ok' + N + '処理中 "x"' + T + '終了' + T + '完了 (ok)' + N,
+        'quadrant': '施策 B (2): x "q"' + T + '3' + T + '7' + N + '施策 C #1' + T + '5' + T + '5' + N,
+        'requirement': 'R "1" (a)' + T + '要求' + T + 'ログイン "SSO" (x): 可' + T + '高' + T + 'テスト' + T + T + N + 'D #1' + T + '要素' + T + '設計書 "v1"' + T + T + T + 'R "1" (a)' + T + '満たす' + N,
+        'usecase': '利用者 (A)' + T + '注文 "x" (確認)' + T + 'システム (本番)' + T + T + N,
+        'agentflow': 'エージェント "A" (1)' + T + '下書き: [x] {y}' + T + '作業' + T + T + N + 'エージェント "A" (1)' + T + '検索 "q"' + T + '道具' + T + T + N,
+        'xychart': '1月 "a"' + T + '10' + T + '5' + N + '2月 (b)' + T + '20' + T + '7' + N,
+        'kanban': '未着手 (準備)' + T + '設計 (A) "x": #1' + T + "田中 'さん'" + T + "A-1" + T + '高' + N,
+        'architecture': 'Web [本番] (A)' + T + 'サーバー' + T + 'グループ "1" (x)' + T + 'DB: 1' + N + 'DB: 1' + T + 'データベース' + T + 'グループ "1" (x)' + T + N,
+        'radar': '国語 (A) "x"' + T + '80' + T + '60' + N + '数学 [b]' + T + '70' + T + '95' + N + '英語: c' + T + '90' + T + '75' + N,
+        'venn': 'A "x"' + T + '集合 (A) "q"' + T + '20' + N + 'B' + T + '集合 B' + T + '15' + N + 'A "x",B' + T + '共通 #1: x' + T + '5' + N,
+    }
+    for k in NEW:
+        d = js("KINDS['%s'].outline ? 'o' : 't'" % k)
+        tab(k)
+        wait("document.getElementById('code').value.indexOf('%s') >= 0" % HEAD[k], 30)
+        box = 'txtOutline' if d == 'o' else 'txt'
+        has_header = 'false' if d == 't' else 'false'
+        if d == 't':
+            js("document.getElementById('hasHeader').checked = false; headerTouched = true; null")
+        js("document.getElementById('%s').value = %s; document.getElementById('%s').dispatchEvent(new Event('input')); null" % (box, json.dumps(NASTY[k]), box))
+        time.sleep(1.2)
+        wait("document.querySelectorAll('#preview svg').length >= 1 || !!document.getElementById('perr')", 30)
+        time.sleep(0.5)
+        st = state()
+        check("%s: 特殊な文字（引用符・括弧・コロン・タグ）を含む入力でも描ける" % k, [st['err'], st['errText'][:120], st['svg'] >= 1], [False, '', True])
+        if d == 't':
+            js("headerTouched = false; null")
+
+    # ---- Mermaid の版の選択: 11 に固定すると、12 でだけ描ける図は、図にできない。12 に固定すると、どれも描ける
+    tab('usecase'); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    js("document.getElementById('mmVer').value = '11'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null")
+    wait("!!document.getElementById('perr')", 30)
+    check("Mermaid 11 に固定すると、ユースケース図は、図にできない（エラーを出す）", state()['err'], True)
+    js("document.getElementById('mmVer').value = '12'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null")
+    wait("document.querySelectorAll('#preview svg').length >= 1 && !document.getElementById('perr')", 30)
+    check("Mermaid 12 に固定すると、ユースケース図が描ける", [state()['err'], 'Mermaid 12' in js("document.getElementById('mmUsed').textContent")], [False, True])
+    tab('sequence'); wait("document.querySelectorAll('#preview svg').length >= 1", 30); time.sleep(1)
+    check("Mermaid 12 に固定すると、シーケンス図も 12 で描ける", [state()['err'], 'Mermaid 12' in js("document.getElementById('mmUsed').textContent")], [False, True])
+    js("document.getElementById('mmVer').value = 'auto'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null")
+    time.sleep(1)
+
+    # ---- マインドマップの表示のオプション（形・配置・幅・余白）
+    tab('mindmap'); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    js("document.querySelector('[data-xid=root_shape]').value = 'hexagon'; document.querySelector('[data-xid=shape]').value = 'cloud'; document.querySelector('[data-xid=max_width]').value = 120; document.querySelector('[data-xid=layout]').value = 'tidy-tree'; document.querySelector('[data-xid=layout]').dispatchEvent(new Event('input')); null")
+    wait("document.getElementById('code').value.includes('tidy-tree')", 20); time.sleep(1.5)
+    wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    st = state()
+    check("マインドマップ: 形・配置・幅のオプションがコードに入り、描ける（整列した木は 12）", [st['err'], 'root{{' in st['code'], 'maxNodeWidth: 120' in st['code'], 'Mermaid 12' in js("document.getElementById('mmUsed').textContent")], [False, True, True, True])
+
+    # ---- PNG 保存: 画像が作れる（PNG の印・大きさ・倍率）
+    js("window.__png = null; pngForExport(2).then(p => { window.__png = { w: p.width, h: p.height, sig: atob(p.data.slice(0, 12)).slice(1, 4), len: p.data.length }; }).catch(e => { window.__png = { err: String(e) }; }); null")
+    wait("window.__png !== null", 30)
+    png = js("window.__png")
+    check("PNG 保存: PNG の画像が作れる（印 PNG・縦横が 0 でない）", [png.get('err'), png.get('sig'), (png.get('w') or 0) > 100 and (png.get('h') or 0) > 50 and (png.get('len') or 0) > 1000], [None, 'PNG', True])
 
     # 図にできないコードを手で書いた
     js("document.getElementById('code').value = 'flowchart LR\\n  A --> \\n  B[[['; document.getElementById('code').dispatchEvent(new Event('input')); null")
