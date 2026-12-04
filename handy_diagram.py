@@ -12,6 +12,7 @@ import sys
 from handy_core import clipboard, dialogs, runtime
 
 import generators as G
+import sql_er
 import generators2 as G2
 
 APP_NAME = "Handy Diagram"
@@ -31,6 +32,7 @@ def _t(fn, *req):
 TABLE2 = {
     "sequence": (["src", "dst"], lambda b, h, c, t, x: G2.sequence(b, c["src"], c["dst"], c.get("msg"), c.get("kind"), x.get("autonumber") is True, c.get("shape"), c.get("activation"), x.get("auto_activate") is True, c.get("special"))),
     "class": (["cls"], lambda b, h, c, t, x: G2.class_diagram(b, c["cls"], c.get("member"), c.get("rel"), c.get("target"), c.get("label"), str(x.get("direction") or "TB"))),
+    "er": (["ent"], lambda b, h, c, t, x: G2.er_diagram(b, c["ent"], c.get("atype"), c.get("aname"), c.get("key"), c.get("comment"), c.get("target"), c.get("rel"), c.get("rlabel"), str(x.get("direction") or "TB"), x)),
     "state": (["src", "dst"], lambda b, h, c, t, x: G2.state(b, c["src"], c["dst"], c.get("label"), str(x.get("direction") or "LR"), x.get("terminals") is not False)),
     "quadrant": (["name", "x", "y"], lambda b, h, c, t, x: G2.quadrant(b, c["name"], c["x"], c["y"], t, x)),
     "requirement": (["id"], lambda b, h, c, t, x: G2.requirement(b, c["id"], c.get("type"), c.get("text"), c.get("risk"), c.get("verify"), c.get("target"), c.get("relkind"))),
@@ -196,6 +198,11 @@ class Api:
 
     def column_types(self, text, has_header):
         return G.column_types(G.parse_table(text or ""), bool(has_header))
+
+    def er_from_sql(self, sql):
+        """SQL の CREATE TABLE を、ER 図の表（タブ区切りの文字）にする。"""
+        text, warns, n = sql_er.ddl_to_table(sql or "")
+        return {"text": text, "warnings": warns, "tables": n}
 
     def flowchart_shapes(self):
         """流れ図で選べる箱の種類（表示名と別名）。画面の一覧に使う。"""

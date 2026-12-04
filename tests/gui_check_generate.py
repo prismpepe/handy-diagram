@@ -295,6 +295,17 @@ def drive():
     check("メニュー: Mermaid 12 でだけ描ける図は、末尾に並ぶ", ks[-2:], ['usecase', 'agentflow'])
     hs = js("JSON.stringify([...document.querySelectorAll('#tabs .tab')].map(b => Math.round(b.getBoundingClientRect().height)))")
     check("メニュー: どの項目も、文字の途中で折り返さない（高さがそろう）", len(set(json.loads(hs))), 1)
+    tab('er'); wait("document.getElementById('code').value.indexOf('erDiagram') >= 0", 20)
+    js("document.getElementById('sqlText').value = " + json.dumps("CREATE TABLE a (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL);" + chr(10) + "CREATE TABLE b (id INT PRIMARY KEY, a_id INT NOT NULL REFERENCES a(id));") + "; null")
+    js("document.getElementById('btnSqlReplace').click(); null")
+    wait("document.getElementById('code').value.includes('VARCHAR(50) name')", 20); time.sleep(2)
+    wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    st = state()
+    check("ER 図: SQL（CREATE TABLE）から取り込むと、表と関係ができて描ける", [st['err'], st['warns'], 'VARCHAR(50) name' in st['code'], '||--o{' in st['code']], [False, [], True, True])
+    js("(function(){ const el = document.querySelector('[data-xid=attr_mode]'); el.value = 'none'; el.dispatchEvent(new Event('input')); })(); null")
+    wait("!document.getElementById('code').value.includes('VARCHAR')", 20)
+    check("ER 図: 属性の表示を「出さない」にすると、関係だけになる", ['VARCHAR' in state()['code'], '||--o{' in state()['code']], [False, True])
+    js("(function(){ const el = document.querySelector('[data-xid=attr_mode]'); el.value = 'all'; el.dispatchEvent(new Event('input')); })(); null")
     # ---- シーケンス図: 活性化（サンプル）が、図に出る（11 でも 12 でも）
     tab('sequence'); wait("document.getElementById('code').value.includes('->>+')", 20)
     for ver in ('11', '12'):
@@ -361,10 +372,10 @@ def drive():
     N, T = chr(10), chr(9)
     # ---- その 2 の図: すべての種類が、サンプルで描け、特殊な文字を入れても描ける（12 でだけ描ける図は、12 で）
     NEW = ['mindmap', 'ishikawa', 'sequence', 'class', 'state', 'quadrant', 'requirement', 'usecase', 'agentflow',
-           'xychart', 'kanban', 'architecture', 'radar', 'venn']
+           'xychart', 'kanban', 'architecture', 'radar', 'venn', 'er']
     HEAD = {'mindmap': 'mindmap', 'ishikawa': 'ishikawa-beta', 'sequence': 'sequenceDiagram', 'class': 'classDiagram', 'state': 'stateDiagram-v2',
             'quadrant': 'quadrantChart', 'requirement': 'requirementDiagram', 'usecase': 'usecase-beta', 'agentflow': 'agentflow',
-            'xychart': 'xychart-beta', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta'}
+            'xychart': 'xychart-beta', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta', 'er': 'erDiagram'}
     for k in NEW:
         tab(k)
         ok = wait("(function(){ const c = document.getElementById('code').value; return c.indexOf('%s') >= 0 && document.querySelectorAll('#preview svg').length >= 1; })()" % HEAD[k], 40)
@@ -388,6 +399,7 @@ def drive():
         'kanban': '未着手 (準備)' + T + '設計 (A) "x": #1' + T + "田中 'さん'" + T + "A-1" + T + '高' + N,
         'architecture': 'Web [本番] (A)' + T + 'サーバー' + T + 'グループ "1" (x)' + T + 'DB: 1' + N + 'DB: 1' + T + 'データベース' + T + 'グループ "1" (x)' + T + N,
         'radar': '国語 (A) "x"' + T + '80' + T + '60' + N + '数学 [b]' + T + '70' + T + '95' + N + '英語: c' + T + '90' + T + '75' + N,
+        'er': '顧客 (A)' + T + 'int' + T + 'ID "x"' + T + '主キー' + T + '説明 "q" #1; (x)' + T + '注文 [b]' + T + '1対多' + T + 'ラベル: "y"' + N,
         'venn': 'A "x"' + T + '集合 (A) "q"' + T + '20' + N + 'B' + T + '集合 B' + T + '15' + N + 'A "x",B' + T + '共通 #1: x' + T + '5' + N,
     }
     for k in NEW:

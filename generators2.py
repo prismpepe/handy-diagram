@@ -753,6 +753,78 @@ def xychart(rows, header, labelcol, title="", x=None):
     return "\n".join(out), warns
 
 
+# ---------------------------------------------------------------- ER 図
+ER_RELS = {"1対1": "||--||", "0または1対1": "|o--||", "1対0または1": "||--o|", "0または1対0または1": "|o--o|", "1対多": "||--o{", "1対多（1以上）": "||--|{", "0または1対多": "|o--o{", "多対多": "}o--o{"}
+ER_KEYS = {"主キー": "PK", "pk": "PK", "外部キー": "FK", "fk": "FK", "一意": "UK", "一意キー": "UK", "uk": "UK"}
+
+
+def _er_rel(word):
+    w = re.sub(r"\s+", "", word or "").replace("(", "（").replace(")", "）")
+    if w in ER_RELS:
+        return ER_RELS[w]
+    if re.fullmatch(r"[|}o{]{2}(--|\.\.)[|}o{]{2}", w):        # 記号そのまま
+        return w
+    return None
+
+
+def er_diagram(rows, ent, atype=None, aname=None, key=None, comment=None, target=None, rel=None, rlabel=None, direction="TB", x=None):
+    """各行は、エンティティの属性（型・名前・キー・説明）か、関係（関係の先・関係・ラベル）か、その両方。
+    関係の言葉: 1対1・0または1対1・1対多・1対多（1以上）・0または1対多・多対多。記号（||--o{ など）も使えます。"""
+    warns, ids, order, attrs, rels = [], {}, [], {}, []
+    mode = str(_opt(x, "attr_mode", "all") or "all")           # all（全部）・keys（キーの属性だけ）・none（属性は出さない）
+
+    def eid(name):
+        if name not in ids:
+            ids[name] = "E%d" % (len(ids) + 1)
+            order.append(name)
+            attrs[name] = []
+        return ids[name]
+    for no, row in enumerate(rows, 1):
+        e = _cell(row, ent)
+        if not e:
+            warns.append("%d 行目: エンティティ名が空なので、読み飛ばしました" % no)
+            continue
+        eid(e)
+        n, t = _cell(row, aname), _cell(row, atype)
+        if (n or t) and mode != "none":
+            if not n or not t:
+                warns.append("%d 行目（%s）: 属性は、型と名前の両方が要るので、読み飛ばしました" % (no, e))
+            else:
+                ks = [ER_KEYS.get(k.lower()) or ER_KEYS.get(k) for k in re.split(r"[,、，/\s]+", _cell(row, key)) if k]
+                bad = [k for k, v in zip([k for k in re.split(r"[,、，/\s]+", _cell(row, key)) if k], ks) if v is None]
+                if bad:
+                    warns.append("%d 行目（%s）: キー「%s」を読めません（主キー・外部キー・一意）" % (no, e, "・".join(bad)))
+                line = "%s %s" % (re.sub(r"[^\w\-\[\]()]", "_", t), re.sub(r"[^\w\-]", "_", n))      # Mermaid の属性は、型・名前に使える文字が限られる
+                ks = [k for k in ks if k]
+                if ks:
+                    line += " " + ", ".join(ks)
+                cm = _cell(row, comment)
+                if cm and _opt(x, "show_comment", True) in (True, "true", "1", 1):
+                    line += ' "%s"' % _q(cm)
+                if mode == "keys" and not ks:
+                    continue
+                attrs[e].append(line)
+        r, tg = _cell(row, rel), _cell(row, target)
+        if r or tg:
+            sym = _er_rel(r) if r else "||--o{"
+            if not tg or sym is None:
+                warns.append("%d 行目（%s）: %s" % (no, e, "関係の先が空です" if not tg else "関係「%s」を読めません（1対1・1対多・多対多 など）" % r))
+                continue
+            eid(tg)
+            rels.append((e, tg, sym, _cell(row, rlabel)))
+    out = ["erDiagram"] + (["  direction %s" % direction] if direction in ("TB", "LR", "RL", "BT") else [])
+    for name in order:
+        out.append('  %s["%s"]' % (ids[name], _q(name)) + (" {" if attrs[name] else ""))
+        out += ["    " + a for a in attrs[name]]
+        if attrs[name]:
+            out.append("  }")
+    for a, b, sym, lab in rels:
+        out.append('  %s %s %s : "%s"' % (ids[a], sym, ids[b], _q(lab)))
+    if not order:
+        warns.append("描ける行がありません")
+    return "\n".join(out), warns
+
+
 # ---------------------------------------------------------------- かんばん
 KANBAN_PRI = {"最高": "Very High", "高": "High", "低": "Low", "最低": "Very Low", "veryhigh": "Very High", "high": "High", "low": "Low",
               "verylow": "Very Low"}

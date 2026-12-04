@@ -151,6 +151,11 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
       <table id="shapeTable"></table>
       <p class="hint">形（種類）の列は、その行の箱（1 列目）の形です。空なら四角（下のチェックがオンなら、分かれる箱はひし形、「開始」「終了」は端子）。次の箱が空の行は、矢印を引かずに、その箱だけを置きます。</p>
     </details>
+    <details id="sqlBox" style="display:none"><summary>SQL（CREATE TABLE）から取り込む</summary>
+      <textarea id="sqlText" rows="8" spellcheck="false" placeholder="CREATE TABLE customers (&#10;  id INT PRIMARY KEY,&#10;  name VARCHAR(100) NOT NULL&#10;);&#10;CREATE TABLE orders (&#10;  id INT PRIMARY KEY,&#10;  customer_id INT NOT NULL REFERENCES customers(id)&#10;);" style="width:100%;font-family:monospace;box-sizing:border-box"></textarea>
+      <div class="row" style="gap:6px"><button id="btnSqlReplace" class="primary">表を置き換えて取り込む</button><button id="btnSqlAdd">今の表の下に足す</button></div>
+      <p class="hint">CREATE TABLE（列・型・主キー・外部キー・一意・COMMENT）と、ALTER TABLE ... ADD FOREIGN KEY を読みます。外部キーは、親 → 子の関係になります（NULL を許せば「0または1対多」、許さなければ「1対多」）。読めない部分は、下に警告を出します。</p>
+    </details>
     <div><button id="btnSample">サンプルを入れる</button></div>
     <div id="warns"></div>
   </section>
@@ -239,6 +244,12 @@ Object.assign(KINDS, {
     table: true, roles: [['cls', 'クラス', 0], ['member', 'メンバー', 1], ['rel', '関係', 1], ['target', '関係の先', 1], ['label', '関係のラベル', 1]],
     sample: 'クラス\tメンバー\t関係\t関係の先\t関係のラベル\n動物\t+名前: String\t\t\t\n動物\t+鳴く()\t\t\t\n犬\t+芸: String\t継承\t動物\t\n猫\t\t継承\t動物\t\n飼い主\t+名前: String\t関連\t犬\t飼う',
     options: [{ id: 'direction', label: '向き', type: 'select', value: 'TB', choices: DIR_TB_LR }] },
+  er: { label: 'ER 図', hint: '各行は、エンティティの属性（型・名前）、または関係です。関係は、「関係の先」と「関係」（1対1・1対多・0または1対多・1対多（1以上）・多対多）を書きます。関係は、この行のエンティティから見た向きです（例: 顧客 → 注文 は 1対多）。',
+    table: true, roles: [['ent', 'エンティティ', 0], ['atype', '属性の型', 1], ['aname', '属性名', 1], ['key', 'キー（主キー・外部キー・一意）', 1], ['comment', '説明', 1], ['target', '関係の先', 1], ['rel', '関係', 1], ['rlabel', '関係のラベル', 1]],
+    sample: 'エンティティ\t属性の型\t属性名\tキー\t説明\t関係の先\t関係\t関係のラベル\n顧客\tint\t顧客ID\t主キー\t\t\t\t\n顧客\tstring\t氏名\t\t\t\t\t\n顧客\t\t\t\t\t注文\t1対多\t注文する\n注文\tint\t注文ID\t主キー\t\t\t\t\n注文\tint\t顧客ID\t外部キー\t注文した顧客\t\t\t\n注文\tdate\t注文日\t\t\t\t\t',
+    options: [{ id: 'direction', label: '向き', type: 'select', value: 'TB', choices: DIR_TB_LR },
+      { id: 'attr_mode', label: '属性の表示', type: 'select', value: 'all', choices: [['all', 'すべて'], ['keys', 'キー（主キー・外部キー・一意）の属性だけ'], ['none', '出さない（関係だけ）']] },
+      { id: 'show_comment', label: '説明', type: 'check', value: true, text: '属性の説明（コメント）を添える' }] },
   state: { label: '状態遷移図', hint: '1 行が 1 本の遷移（元の状態 → 先の状態、きっかけ）です。「開始」「終了」は、始まりと終わりの印（[*]）になります。',
     table: true, roles: [['src', '元の状態', 0], ['dst', '先の状態', 0], ['label', 'きっかけ', 1]],
     sample: '元の状態\t先の状態\tきっかけ\n開始\t待機\t\n待機\t処理中\t依頼を受けた\n処理中\t完了\t成功\n処理中\t待機\t失敗\n完了\t終了\t',
@@ -495,6 +506,7 @@ function updateOptionState() {
   $('rDecide').style.display = kind === 'flowchart' ? '' : 'none';
   $('rTerm').style.display = kind === 'flowchart' ? '' : 'none';
   $('shapeHelp').style.display = kind === 'flowchart' ? '' : 'none';
+  $('sqlBox').style.display = kind === 'er' ? '' : 'none';
   $('gstyle').classList.toggle('on', kind === 'gantt');
   $('pstyle').classList.toggle('on', kind === 'pie');
   const unitUsed = !!$('pUnit').value.trim();
@@ -690,6 +702,21 @@ $('btnSavePng').onclick = async () => {
     if (r.error) status(r.error, 8000); else if (r.path) status('保存しました（' + p.width + ' × ' + p.height + ' px）: ' + r.path, 8000);
   } catch (e) { status('PNG にできませんでした: ' + ((e && e.message) || e), 8000); }
 };
+// SQL（CREATE TABLE）を、ER 図の表にする。置き換えるか、今の表の下に足す
+async function importSql(replace) {
+  const r = await api.er_from_sql($('sqlText').value);
+  const w = $('warns'); w.innerHTML = '';
+  for (const t of r.warnings || []) { const e = document.createElement('div'); e.className = 'w'; e.textContent = t; w.appendChild(e); }
+  if (!r.text) { status('取り込めませんでした（CREATE TABLE が見つかりません）', 4000); return; }
+  const body = r.text.split('\n').slice(1).join('\n');
+  const cur = $('txt').value.trim();
+  $('txt').value = replace || !cur ? r.text : cur + '\n' + body;
+  $('hasHeader').checked = true; headerTouched = true;
+  refreshTable();
+  status(r.tables + ' 個の表を取り込みました', 4000);
+}
+$('btnSqlReplace').onclick = () => importSql(true);
+$('btnSqlAdd').onclick = () => importSql(false);
 $('btnSample').onclick = () => {
   const d = KINDS[kind];
   if (d.table) loadSample(d);

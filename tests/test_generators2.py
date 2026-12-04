@@ -256,3 +256,20 @@ def test_xychart_棒と折れ線は_棒を淡く折れ線を濃くして重な�
     assert p[0] != p[2] and p[1] != p[3]                  # 売上の棒と折れ線は、同じ色にしない
     assert p[2] == "#e03131" and p[0] == "#f3b1b1".replace("f3b1b1", p[0][1:])
     assert pal(std)[0] != pal(vivid)[0]                   # 標準とはっきりで、棒の淡さが違う
+
+
+def test_er図_属性と関係を書く():
+    rows = [["顧客", "int", "顧客ID", "主キー", "", "", "", ""], ["顧客", "", "", "", "", "注文", "1対多", "注文する"],
+            ["注文", "int", "顧客ID", "外部キー, 一意", "注文した顧客", "", "", ""]]
+    code, warns = G2.er_diagram(rows, 0, 1, 2, 3, 4, 5, 6, 7)
+    assert warns == []
+    assert 'E1["顧客"] {' in code and "    int 顧客ID PK" in code
+    assert '    int 顧客ID FK, UK "注文した顧客"' in code
+    assert 'E1 ||--o{ E2 : "注文する"' in code
+
+
+def test_er図_読めない行は警告して読み飛ばす():
+    rows = [["顧客", "int", "", "", "", "", "", ""], ["顧客", "", "", "", "", "注文", "なんとか", ""], ["", "int", "x", "", "", "", "", ""],
+            ["顧客", "int", "ID", "鍵", "", "", "", ""]]
+    code, warns = G2.er_diagram(rows, 0, 1, 2, 3, 4, 5, 6, 7)
+    assert len(warns) == 4 and any("鍵" in w for w in warns)
