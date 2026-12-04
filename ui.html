@@ -106,7 +106,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     <div class="sub" id="subTable">
       <p class="hint" style="margin:0 0 4px">Excel・CSV・Markdown の表は、セルを選んで貼り付けると、そのまま表になります（Ctrl+V）。</p>
       <div id="gridwrap"><div id="grid"></div></div>
-      <div class="gridbar"><button id="gridInsert" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="gridDelete" title="いま選んでいるセルの行を消します">行を削除</button><button id="gridClear">表を空にする</button></div>
+      <div class="gridbar"><button id="gridInsert" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="gridDelete" title="いま選んでいるセルの行を消します">行を削除</button><button id="gridClear">表を空にする</button><button id="gridCopy" title="表の中身を、Excel などに貼り付けられる形でコピーします">表をコピー（Excel 用）</button><button id="gridCopyHead" title="列の役割の名前（見出し）を 1 行目につけて、コピーします" hidden>見出し付きでコピー</button></div>
       <textarea id="txt" spellcheck="false" hidden></textarea>
       <label class="row"><input type="checkbox" id="hasHeader"> 1 行目は見出し</label>
       <div id="cols"></div>
@@ -508,6 +508,7 @@ function updateOptionState() {
   $('rTerm').style.display = kind === 'flowchart' ? '' : 'none';
   $('shapeHelp').style.display = kind === 'flowchart' ? '' : 'none';
   $('sqlBox').style.display = kind === 'er' ? '' : 'none';
+  $('gridCopyHead').hidden = !(d.table && d.fixedHeads && !d.sampleHeader);
   $('gstyle').classList.toggle('on', kind === 'gantt');
   $('pstyle').classList.toggle('on', kind === 'pie');
   const unitUsed = !!$('pUnit').value.trim();
@@ -891,6 +892,11 @@ gridEl.addEventListener('keydown', e => {
 });
 $('gridInsert').onclick = () => { grid.splice(gridFocus.r, 0, []); renderGrid(); syncGrid(); focusCell(gridFocus.r, gridFocus.c); };
 $('gridDelete').onclick = () => { if (gridFocus.r < grid.length) grid.splice(gridFocus.r, 1); renderGrid(); syncGrid(); focusCell(gridFocus.r, gridFocus.c); };
+$('gridCopy').onclick = async () => { const t = gridToText(); status(t && (await api.copy_text(t)) ? '表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000); };
+$('gridCopyHead').onclick = async () => {
+  const t = gridToText(), h = KINDS[kind].fixedHeads || [];
+  status(t && (await api.copy_text(h.join('\t') + '\n' + t)) ? '見出し付きで表をコピーしました（1 行目が列の役割の名前です。貼り戻すときは「1 行目は見出し」を入れてください）' : (t ? 'コピーできませんでした' : '表が空です'), 6000);
+};
 $('gridClear').onclick = () => { grid = []; renderGrid(); syncGrid(); focusCell(0, 0); };
 
 // ---- 入力欄とチャートの境界をドラッグして、幅を変える
