@@ -200,3 +200,9 @@ def test_シーケンス図_ループ_分岐_並行_注釈():
     assert any("閉じる相手" in w for w in warns) and "end" not in code
     code, warns = run(row(msg="x", special="ほげ"), row("A", "B", "y"))
     assert any("ほげ" in w for w in warns)
+
+
+def test_xychart_系列の名前が凡例に出る():
+    code, _ = G2.xychart([["1月", "120", "30"]], ["月", "売上", "利益"], 0, "", {"legend": True})
+    assert 'bar "売上" [120]' in code and 'bar "利益" [30]' in code
+    assert code.index("売上") < code.index("利益")

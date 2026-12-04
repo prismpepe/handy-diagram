@@ -694,7 +694,7 @@ def xychart(rows, header, labelcol, title="", x=None):
         out.append("  y-axis%s%s" % ((' "%s"' % yt) if yt else "", rng))
     for k, (nm, vals) in enumerate(series):
         t = "bar" if kind == "bar" else "line" if kind == "line" else ("bar" if k == 0 else "line")
-        out.append("  %s [%s]" % (t, ", ".join(_fmt(v) for v in vals)))
+        out.append('  %s "%s" [%s]' % (t, str(nm).replace('"', "'"), ", ".join(_fmt(v) for v in vals)))
     if not series:
         warns.append("描ける数値の列がありません")
     return "\n".join(out), warns
