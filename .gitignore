@@ -4,3 +4,6 @@ dist/
 __pycache__/
 *.spec
 .pytest_cache/
+build.log
+run.log
+pid.txt
