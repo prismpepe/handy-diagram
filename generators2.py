@@ -145,12 +145,60 @@ SEQ_ACTIVATE = {"開始": "+", "活性化": "+", "オン": "+", "+": "+", "＋":
                 "終了": "-", "非活性化": "-", "オフ": "-", "-": "-", "－": "-", "deactivate": "-", "off": "-"}
 
 
+# 特殊な行（メッセージではなく、ブロックの始まり・区切り・終わり、または注釈）の言葉
+SEQ_BLOCKS = {"ループ": "loop", "繰り返し": "loop", "loop": "loop",
+              "分岐": "alt", "条件分岐": "alt", "alt": "alt",
+              "それ以外": "else", "そうでなければ": "else", "else": "else",
+              "並行": "par", "並列": "par", "par": "par",
+              "並行の次": "and", "同時": "and", "and": "and",
+              "任意": "opt", "オプション": "opt", "opt": "opt",
+              "重要": "critical", "critical": "critical",
+              "失敗時": "option", "option": "option",
+              "中断": "break", "break": "break",
+              "背景": "rect", "rect": "rect",
+              "終わり": "end", "閉じる": "end", "end": "end"}
+SEQ_NOTES = {"注釈右": "right of", "注釈(右)": "right of", "ノート右": "right of", "メモ右": "right of", "noterightof": "right of", "noteright": "right of",
+             "注釈左": "left of", "注釈(左)": "left of", "ノート左": "left of", "メモ左": "left of", "noteleftof": "left of", "noteleft": "left of",
+             "注釈": "over", "注釈(上)": "over", "ノート": "over", "メモ": "over", "noteover": "over", "note": "over"}
+_SEQ_CLOSERS = {"else": ("alt",), "and": ("par",), "option": ("critical",)}          # 区切りが使える、囲みの種類
+_SEQ_OPENERS = ("loop", "alt", "par", "opt", "critical", "break", "rect")
+
+
+def seq_special(text):
+    """特殊な行の言葉から、("block", 種類) か ("note", 位置)。空は None、読めなければ False。"""
+    t = unicodedata.normalize("NFKC", str(text)).strip()
+    if not t:
+        return None
+    k = _norm(t).replace("（", "(").replace("）", ")")
+    if k in SEQ_BLOCKS:
+        return ("block", SEQ_BLOCKS[k])
+    if k in SEQ_NOTES:
+        return ("note", SEQ_NOTES[k])
+    return False
+
+
+def _rect_color(text, warns, no):
+    c = _color(text)
+    if c is None:
+        warns.append("%d 行目: 背景の色「%s」を読めないので、無視しました（#ff0000・青 のように書きます）" % (no, text))
+        return ""
+    m = re.fullmatch(r"#([0-9a-fA-F]{6})", c or "")
+    if m:
+        h = m.group(1)
+        return "rgb(%d, %d, %d)" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    m = re.fullmatch(r"#([0-9a-fA-F]{3})", c or "")
+    if m:
+        h = m.group(1)
+        return "rgb(%d, %d, %d)" % tuple(int(ch * 2, 16) for ch in h)
+    return c
+
+
 def seq_shape(text):
     t = unicodedata.normalize("NFKC", str(text)).strip()
     return SEQ_SHAPES.get(_norm(t)) if t else "participant"
 
 
-def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activation=None, auto_activate=False):
+def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activation=None, auto_activate=False, special=None):
     """各行が 1 本のメッセージ。参加者は、出てきた順に並べる。kind は矢印の種類（同期・応答・非同期・失敗 など）。
 
     shape は、その行の送信元の形（四角・人・境界・制御・エンティティ・データベース・コレクション・キュー）。同じ参加者は、最初に書いた形を使う。
@@ -176,8 +224,43 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activ
             else:
                 parts.append('  participant %s@{ "type": "%s" } as %s' % (ids[name], sh, label))
         return ids[name]
+    stack = []                                              # 開いている囲み（loop・alt など）
+
+    def ind(extra=0):
+        return "  " * (1 + len(stack) + extra)
     for no, row in enumerate(rows, 1):
         a, b, m = _cell(row, src), _cell(row, dst), _cell(row, msg)
+        sp = seq_special(_cell(row, special)) if special is not None else None
+        if sp is False:
+            warns.append("%d 行目: 特殊な行「%s」を読めないので、無視しました（ループ・分岐・それ以外・並行・並行の次・任意・重要・失敗時・中断・背景・終わり・注釈）" % (no, _cell(row, special)))
+            sp = None
+        if sp and sp[0] == "block":
+            kind_ = sp[1]
+            txt = plain(m).replace('"', "'")
+            if kind_ in _SEQ_OPENERS:
+                if kind_ == "rect":
+                    txt = _rect_color(m, warns, no) or "rgb(200, 220, 255)"
+                lines.append("%s%s%s" % (ind(), kind_, (" " + txt) if txt else ""))
+                stack.append(kind_)
+            elif kind_ in _SEQ_CLOSERS:
+                if stack and stack[-1] in _SEQ_CLOSERS[kind_]:
+                    lines.append("%s%s%s" % (ind(-1), kind_, (" " + txt) if txt else ""))
+                else:
+                    warns.append("%d 行目: 「%s」は、%s の中でしか使えないので、無視しました" % (no, _cell(row, special), "・".join(_SEQ_CLOSERS[kind_])))
+            else:                                           # end
+                if stack:
+                    stack.pop()
+                    lines.append("%send" % ind())
+                else:
+                    warns.append("%d 行目: 閉じる相手（ループ・分岐など）が無いので、「終わり」を無視しました" % no)
+            continue
+        if sp and sp[0] == "note":
+            if not a:
+                warns.append("%d 行目: 注釈には、送信元（注釈を付ける参加者）が必要なので、読み飛ばしました" % no)
+                continue
+            target = pid(a) + (("," + pid(b)) if (sp[1] == "over" and b) else "")
+            lines.append("%snote %s %s: %s" % (ind(), sp[1], target, plain(m).replace('"', "'") or "　"))
+            continue
         if a and not b:
             pid(a)                                          # 送信先が空の行は、参加者だけを置く
             continue
@@ -208,7 +291,12 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activ
         elif act == "-":
             active[a] -= 1
             mark = "-"
-        lines.append("  %s%s%s%s: %s" % (pid(a), arrow, mark, pid(b), plain(m).replace('"', "'") or "　"))
+        lines.append("%s%s%s%s%s: %s" % (ind(), pid(a), arrow, mark, pid(b), plain(m).replace('"', "'") or "　"))
+    if stack:
+        warns.append("%s の「終わり」が足りないので、最後に閉じました" % "・".join(stack))
+        while stack:
+            stack.pop()
+            lines.append("%send" % ind())
     if not lines:
         warns.append("描けるメッセージがありません")
     return "\n".join(["sequenceDiagram"] + (["  autonumber"] if autonumber else []) + parts + lines), warns

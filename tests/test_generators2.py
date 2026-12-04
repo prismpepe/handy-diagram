@@ -171,3 +171,32 @@ def test_シーケンス図_活性化():
     code, warns = G2.sequence(rows, 0, 2, 3, 4, False, 1, 5, auto_activate=True)
     assert "A->>+B" in code.replace("p1", "A").replace("p2", "B") and "B-->>-A: ret" in code.replace("p1", "A").replace("p2", "B")
     assert code.count("-->>-") == 1 and warns == []                                           # 2 回目の応答は、活性化していないので、何もしない
+
+
+def test_シーケンス図_ループ_分岐_並行_注釈():
+    # 列: 送信元・形・送信先・メッセージ・矢印の種類・活性化・特殊な行
+    def row(a="", dst="", msg="", special=""):
+        return [a, "", dst, msg, "", "", special]
+
+    def run(*rows):
+        return G2.sequence(list(rows), 0, 2, 3, 4, False, 1, 5, False, 6)
+    code, warns = run(row(msg="毎分", special="ループ"), row("A", "B", "ping"), row(special="終わり"))
+    assert "  loop 毎分" in code and "    p1->>p2: ping" in code and code.rstrip().endswith("  end") and warns == []
+    code, warns = run(row(msg="成功", special="分岐"), row("A", "B", "ok"), row(msg="失敗", special="それ以外"), row("A", "B", "ng"), row(special="終わり"))
+    assert "  alt 成功" in code and "  else 失敗" in code and code.count("end") == 1 and warns == []
+    code, warns = run(row(msg="左", special="並行"), row("A", "B", "1"), row(msg="右", special="並行の次"), row("A", "B", "2"), row(special="終わり"))
+    assert "  par 左" in code and "  and 右" in code and warns == []
+    code, warns = run(row(special="背景"), row("A", "B", "x"), row(special="終わり"))
+    assert "rect rgb(200, 220, 255)" in code
+    code, warns = run(row(msg="#ff0000", special="背景"), row("A", "B", "x"), row(special="終わり"))
+    assert "rect rgb(255, 0, 0)" in code
+    code, warns = run(row("A", "B", "x"), row("A", "", "右のメモ", "注釈（右）"), row("A", "B", "両方にまたがる", "注釈（上）"))
+    assert "note right of p1: 右のメモ" in code and "note over p1,p2: 両方にまたがる" in code and warns == []
+    code, warns = run(row(msg="失敗", special="それ以外"), row("A", "B", "x"))                  # 囲みの外の「それ以外」は、無視して警告
+    assert "else" not in code and any("それ以外" in w for w in warns)
+    code, warns = run(row(msg="x", special="ループ"), row("A", "B", "y"))                        # 閉じ忘れは、最後に閉じて警告
+    assert code.rstrip().endswith("end") and any("足りない" in w for w in warns)
+    code, warns = run(row(special="終わり"), row("A", "B", "y"))
+    assert any("閉じる相手" in w for w in warns) and "end" not in code
+    code, warns = run(row(msg="x", special="ほげ"), row("A", "B", "y"))
+    assert any("ほげ" in w for w in warns)

@@ -29,7 +29,7 @@ def _t(fn, *req):
 
 
 TABLE2 = {
-    "sequence": (["src", "dst"], lambda b, h, c, t, x: G2.sequence(b, c["src"], c["dst"], c.get("msg"), c.get("kind"), x.get("autonumber") is True, c.get("shape"), c.get("activation"), x.get("auto_activate") is True)),
+    "sequence": (["src", "dst"], lambda b, h, c, t, x: G2.sequence(b, c["src"], c["dst"], c.get("msg"), c.get("kind"), x.get("autonumber") is True, c.get("shape"), c.get("activation"), x.get("auto_activate") is True, c.get("special"))),
     "class": (["cls"], lambda b, h, c, t, x: G2.class_diagram(b, c["cls"], c.get("member"), c.get("rel"), c.get("target"), c.get("label"), str(x.get("direction") or "TB"))),
     "state": (["src", "dst"], lambda b, h, c, t, x: G2.state(b, c["src"], c["dst"], c.get("label"), str(x.get("direction") or "LR"), x.get("terminals") is not False)),
     "quadrant": (["name", "x", "y"], lambda b, h, c, t, x: G2.quadrant(b, c["name"], c["x"], c["y"], t, x)),

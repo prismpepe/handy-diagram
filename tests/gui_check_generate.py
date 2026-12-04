@@ -266,6 +266,7 @@ def drive():
         js("document.getElementById('mmVer').value = '%s'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null" % ver)
         time.sleep(2.5); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
         check("シーケンス図: 活性化（細長い箱）が、Mermaid %s の図に出る" % ver, [state()['err'], state()['warns'], js("document.querySelectorAll('#preview svg .activation0, #preview svg .activation1').length") >= 2], [False, [], True])
+        check("シーケンス図: 分岐（alt）と注釈（note）が、Mermaid %s の図に出る" % ver, [js("document.querySelectorAll('#preview svg .loopText, #preview svg .labelText').length") >= 1, js("document.querySelectorAll('#preview svg .note').length") >= 1, 'alt' in state()['code']], [True, True, True])
     js("document.getElementById('mmVer').value = 'auto'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null")
     # ---- 境界のドラッグで、入力欄の幅が変わる
     w0 = js("document.getElementById('left').getBoundingClientRect().width")
