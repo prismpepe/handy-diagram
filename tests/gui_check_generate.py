@@ -229,6 +229,14 @@ def drive():
         cols = js("document.getElementById('preview').innerHTML.toLowerCase()")
         check("ベン図: 塗りの色（#ff6b6b・#4c6ef5）が、Mermaid %s の図に反映される" % ver, [state()['err'], '#ff6b6b' in cols or 'rgb(255, 107, 107)' in cols, '#4c6ef5' in cols or 'rgb(76, 110, 245)' in cols], [False, True, True])
     js("document.getElementById('mmVer').value = 'auto'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null")
+    # ---- かんばん: チケットの欄に URL を書くと、カードごとに違うリンクになる
+    tab('kanban'); time.sleep(1)
+    kb = chr(10).join(['未着手' + chr(9) + 'A' + chr(9) + chr(9) + 'https://jira.example.com/browse/AB-1', '未着手' + chr(9) + 'B' + chr(9) + chr(9) + 'https://github.com/x/y/issues/2'])
+    js("document.getElementById('hasHeader').checked = false; headerTouched = true; document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(kb))
+    wait("document.getElementById('code').value.includes('jira.example.com')", 20); time.sleep(2.5)
+    wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    hrefs = js("JSON.stringify([...document.querySelectorAll('#preview svg a')].map(a => a.getAttribute('href') || a.getAttribute('xlink:href')))")
+    check("かんばん: チケットの欄の URL が、カードごとのリンクになる", [state()['err'], sorted(json.loads(hrefs))], [False, ['https://github.com/x/y/issues/2', 'https://jira.example.com/browse/AB-1']])
     # ---- 図の中のリンクは、画面を切り替えず、既定のブラウザーで開く
     tab('kanban'); wait("document.querySelectorAll('#preview svg').length >= 1", 30); time.sleep(1)
     js("window.__ext = null; api.open_external = u => { window.__ext = u; return true; }; const a = document.createElementNS('http://www.w3.org/2000/svg', 'a'); a.setAttribute('href', 'https://example.com/t1'); a.innerHTML = '<text x=\"5\" y=\"15\">link</text>'; document.querySelector('#preview svg').appendChild(a); window.__ev = new MouseEvent('click', { bubbles: true, cancelable: true }); a.firstChild.dispatchEvent(window.__ev); null")

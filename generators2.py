@@ -534,8 +534,14 @@ KANBAN_PRI = {"最高": "Very High", "高": "High", "低": "Low", "最低": "Ver
 
 
 def kanban(rows, column, card, assigned=None, ticket=None, priority=None, x=None):
-    """各行が 1 枚のカード（列・カード名・担当・チケット・優先度）。列は、出てきた順に左から並べる。"""
+    """各行が 1 枚のカード（列・カード名・担当・チケット・優先度）。列は、出てきた順に左から並べる。
+
+    チケットのリンクは、Mermaid の仕組み上、「共通の URL（#TICKET# をチケットの番号に置き換える）」が 1 つだけ。
+    カードごとに違う URL にしたいときは、チケットの欄に URL をそのまま書く（番号だけの行は、共通の URL で URL にする）。"""
     warns, cols, order = [], {}, []
+    base = str(_opt(x, "ticket_url", "")).strip()
+    is_url = lambda t: bool(re.match(r"https?://", t, re.I))
+    per_card = any(is_url(_cell(r, ticket)) for r in rows)         # チケットの欄に、URL をそのまま書いた行がある
     for no, row in enumerate(rows, 1):
         c, k = _cell(row, column), _cell(row, card)
         if not c or not k:
@@ -549,6 +555,11 @@ def kanban(rows, column, card, assigned=None, ticket=None, priority=None, x=None
         if a:
             meta.append("assigned: '%s'" % a.replace("'", "’"))
         if t:
+            if per_card and not is_url(t):                          # URL と、ただの番号が混ざるときは、番号を「共通の URL」で URL にする
+                if base and "#TICKET#" in base:
+                    t = base.replace("#TICKET#", t)
+                else:
+                    warns.append("%d 行目（%s）: チケット「%s」は URL でなく、共通の URL（#TICKET# を含む）も無いので、リンクになりません" % (no, k, t))
             meta.append("ticket: '%s'" % t.replace("'", "’"))
         if p:
             pv = KANBAN_PRI.get(_norm(p))
@@ -558,8 +569,9 @@ def kanban(rows, column, card, assigned=None, ticket=None, priority=None, x=None
                 warns.append("%d 行目（%s）: 優先度「%s」を読めないので、無視しました（最高・高・低・最低）" % (no, k, p))
         cols[c].append((k, meta))
     out = []
-    base = str(_opt(x, "ticket_url", "")).strip()
-    if base:
+    if per_card:
+        out += ["---", "config:", "  kanban:", "    ticketBaseUrl: '#TICKET#'", "---"]          # チケットの欄の URL が、そのままリンク先になる
+    elif base:
         out += ["---", "config:", "  kanban:", "    ticketBaseUrl: '%s'" % base.replace("'", ""), "---"]
     out.append("kanban")
     for i, c in enumerate(order, 1):

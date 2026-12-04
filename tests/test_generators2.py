@@ -126,3 +126,14 @@ def test_ベン図_色の指定():
     code, _ = G2.venn(rows[:1], 0, 1, 2, "", 3, 4, 5, None)
     assert "style s1 fill:#ff6b6b, stroke:#e03131" in code and "opacity" not in code
     assert "style" not in G2.venn([["A", "", "", "", "", ""]], 0, 1, 2, "", 3, 4, 5)[0]          # 指定が無ければ、style を書かない
+
+
+def test_かんばん_チケットの欄にURLを書けば_カードごとに違うリンクになる():
+    rows = [["未着手", "A", "", "https://jira.example.com/browse/AB-1", ""], ["未着手", "B", "", "https://github.com/x/y/issues/2", ""], ["進行中", "C", "", "7", ""]]
+    code, warns = G2.kanban(rows, 0, 1, 2, 3, 4, {"ticket_url": "https://tracker.example.com/#TICKET#"})
+    assert "ticketBaseUrl: '#TICKET#'" in code and "ticket: 'https://jira.example.com/browse/AB-1'" in code
+    assert "ticket: 'https://tracker.example.com/7'" in code and warns == []              # 番号は、共通の URL で URL になる
+    code, warns = G2.kanban(rows, 0, 1, 2, 3, 4, None)
+    assert any("リンクになりません" in w for w in warns)
+    code, _ = G2.kanban([["未着手", "A", "", "AB-1", ""]], 0, 1, 2, 3, 4, {"ticket_url": "https://t.example.com/#TICKET#"})
+    assert "ticketBaseUrl: 'https://t.example.com/#TICKET#'" in code                        # 従来どおり
