@@ -214,3 +214,33 @@ def test_フォルダーの一覧_mark_dirs_でフォルダーに_スラッシ�
     (tmp_path / "f.txt").write_text("x")
     names = [n for _, n in G.scan_folder(str(tmp_path), mark_dirs=True)[0]]
     assert names == [tmp_path.name + "/", "d/", "f.txt"]
+
+
+def test_流れ図_ラベル付きで2本以上に分かれる箱は_ひし形():
+    code, _ = G.flowchart([["受付", "確認", ""], ["確認", "承認", "OK"], ["確認", "差戻し", "NG"]], 0, 1, 2, "TD")
+    assert 'n2{"確認"}' in code and 'n1["受付"]' in code and 'n3["承認"]' in code
+
+
+def test_流れ図_名前が疑問符で終わる箱は_ひし形():
+    code, _ = G.flowchart([["在庫あり？", "出荷", ""], ["在庫あり？", "発注", ""]], 0, 1, 2)
+    assert 'n1{"在庫あり？"}' in code
+
+
+def test_流れ図_ラベルの無い複数の矢印は_並行なので_四角のまま():
+    code, _ = G.flowchart([["開始", "A", ""], ["開始", "B", ""]], 0, 1, 2)
+    assert "{" not in code
+
+
+def test_流れ図_ひし形をやめられる():
+    code, _ = G.flowchart([["確認", "承認", "OK"], ["確認", "差戻し", "NG"]], 0, 1, 2, decisions=False)
+    assert "{" not in code
+
+
+def test_文字だけの表でも_見出しの語があれば_見出し行とみなす():
+    rows = [["元", "先", "条件"], ["受付", "内容確認", ""], ["内容確認", "承認", "問題なし"]]
+    assert G.guess_header(rows) is True
+
+
+def test_文字だけの表で_1行目の語が下にも出てくれば_データ行():
+    assert G.guess_header([["受付", "確認"], ["確認", "承認"]]) is False
+    assert G.guess_header([["前処理", "確認"], ["確認", "承認"]]) is False

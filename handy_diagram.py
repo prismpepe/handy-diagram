@@ -69,7 +69,8 @@ def generate(kind, text, opts):
             elif kind == "flowchart":
                 if c.get("src") is None or c.get("dst") is None:
                     return {"code": "", "warnings": [], "error": "元と先の列を選んでください"}
-                code, warns = G.flowchart(body, c["src"], c["dst"], c.get("edge"), str(opts.get("direction") or "LR"))
+                code, warns = G.flowchart(body, c["src"], c["dst"], c.get("edge"), str(opts.get("direction") or "LR"),
+                                          decisions=opts.get("decisions", True) is not False)
             else:
                 if c.get("when") is None or c.get("what") is None:
                     return {"code": "", "warnings": [], "error": "日付と内容の列を選んでください"}

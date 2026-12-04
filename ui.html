@@ -95,6 +95,7 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
       <label class="row" id="rTitle"><span class="k">表題</span><input type="text" id="title" placeholder="（なくてもよい）"></label>
       <label class="row" id="rDir"><span class="k">向き</span><select id="dir"><option value="LR">左から右へ</option><option value="TD">上から下へ</option></select></label>
       <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示（フォルダーの木）</option><option value="mind">マインドマップ</option><option value="flow">流れ図（親 → 子）</option></select></label>
+      <label class="row" id="rDecide"><span class="k">条件判定</span><span><input type="checkbox" id="decide" checked> 分かれる箱をひし形にする</span></label>
       <label class="row" id="rIcons"><span class="k">アイコン</span><span><input type="checkbox" id="icons"> フォルダーとファイルの絵を付ける</span></label>
     </div>
     <div><button id="btnSample">サンプルを入れる</button></div>
@@ -239,13 +240,14 @@ function updateOptionState() {
   const dirUsed = !(d.outline || d.folder) || s === 'flow';
   $('dir').disabled = !dirUsed; $('rDir').classList.toggle('off', !dirUsed);
   $('rDir').title = dirUsed ? '' : 'この図の形では、向きは使いません（向きを選べるのは、流れ図）';
+  $('rDecide').style.display = kind === 'flowchart' ? '' : 'none';
   const iconUsed = s === 'tree';
   $('rIcons').style.display = d.shape ? '' : 'none';
   $('icons').disabled = !iconUsed; $('rIcons').classList.toggle('off', !iconUsed);
   $('rIcons').title = iconUsed ? '' : 'アイコンを付けられるのは、ツリー表示だけです';
 }
 function options() {
-  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, icons: $('icons').checked,
+  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, icons: $('icons').checked, decisions: $('decide').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
     has_header: $('hasHeader').checked, columns: {} };
   document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
@@ -334,7 +336,7 @@ $('txt').addEventListener('input', onText);
 $('hasHeader').addEventListener('change', () => { headerTouched = true; buildCols(analysis || { columns: {} }); });
 $('txtOutline').addEventListener('input', debounce(regenerate, 300));
 $('shape').addEventListener('input', updateOptionState);
-for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons']) $(id).addEventListener('input', debounce(regenerate, 200));
+for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons', 'decide']) $(id).addEventListener('input', debounce(regenerate, 200));
 $('code').addEventListener('input', debounce(renderCode, 300));
 
 // ---- このアプリについて

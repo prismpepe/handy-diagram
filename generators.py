@@ -34,12 +34,21 @@ _DATE = re.compile(r"^\d{4}[-/.年]\d{1,2}([-/.月]\d{1,2}日?)?$|^\d{1,2}[/月]
 
 
 def guess_header(rows):
-    """1 行目が見出しか。1 行目に数値・日付が 1 つも無く、2 行目に有れば、見出しとみなす。"""
+    """1 行目が見出しか。1 行目に数値・日付が 1 つも無く、(2 行目に有る、または、1 行目が「元」「開始」のような見出しの語で、
+    しかも、その語が下の行に出てこない)なら、見出しとみなす。文字だけの表（矢印の一覧など）でも、見出しを見つけるため。"""
     if len(rows) < 2:
         return False
+
     def has_value(row):
         return any(_NUM.match(c) or _DATE.match(c) for c in row if c)
-    return not has_value(rows[0]) and has_value(rows[1])
+    if has_value(rows[0]):
+        return False
+    if has_value(rows[1]):
+        return True
+    hints = re.compile("|".join(p for d in _COLUMN_HINTS.values() for p in d.values()), re.I)
+    cells = [c for c in rows[0] if c]
+    below = {c for r in rows[1:] for c in r}
+    return bool(cells) and any(len(c) <= 8 and hints.search(c) for c in cells) and not any(c in below for c in cells)
 
 
 def split_header(rows, has_header):
@@ -155,17 +164,33 @@ def pie(rows, name, value, title=""):
 
 
 # ---------------------------------------------------------------- フローチャート（辺の一覧）
-def flowchart(rows, src, dst, edge=None, direction="LR"):
-    """各行が 1 本の矢印（元 → 先、ラベルは任意）。同じ名前の箱は 1 つにまとめる。"""
+def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True):
+    """各行が 1 本の矢印（元 → 先、ラベルは任意）。同じ名前の箱は 1 つにまとめる。
+
+    decisions なら、条件判定の箱をひし形にする。判定とみなすのは、名前が ？ で終わる箱、または、ラベルつきの矢印が
+    2 本以上出ていく箱（「はい」「いいえ」に分かれる箱）。
+    """
     warns = []
     ids = {}
     nodes = []
     edges = []
 
+    pairs = []
+    for row in rows:
+        a, b = _cell(row, src), _cell(row, dst)
+        if a and b:
+            pairs.append((a, _cell(row, edge)))
+    labeled = {}
+    for a, lab in pairs:
+        if lab:
+            labeled[a] = labeled.get(a, 0) + 1
+    decision = {a for a, n in labeled.items() if n >= 2} | {a for a, _ in pairs if str(a).endswith(("?", "？"))} if decisions else set()
+
     def node(text):
         if text not in ids:
             ids[text] = "n%d" % (len(ids) + 1)
-            nodes.append('    %s["%s"]' % (ids[text], label(text)))
+            shape = '{"%s"}' if text in decision else '["%s"]'
+            nodes.append("    %s%s" % (ids[text], shape % label(text)))
         return ids[text]
 
     for no, row in enumerate(rows, 1):

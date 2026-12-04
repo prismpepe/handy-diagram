@@ -71,6 +71,14 @@ def drive():
         st = state()
         check("%s: サンプルが、実際の Mermaid で描ける" % k, [ok, st['err'], st['errText'][:80]], [True, False, ''])
 
+    tab('flowchart')
+    wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30)
+    check("流れ図: 分かれる箱がひし形になる（チェックで切り替えられる）", [js("document.getElementById('code').value.includes('{\"内容確認\"}')"), js("document.getElementById('rDecide').style.display")], [True, ''])
+    js("document.getElementById('decide').click(); null")
+    wait("!document.getElementById('code').value.includes('{')", 20)
+    check("流れ図: ひし形をやめると、四角になる", js("document.getElementById('code').value.includes('{')"), False)
+    js("document.getElementById('decide').click(); null")
+
     # 階層 → 流れ図
     js("document.getElementById('shape').value = 'flow'; document.getElementById('shape').dispatchEvent(new Event('input')); null")
     check("階層: 流れ図の形に切り替えても描ける", wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30), True)
@@ -127,6 +135,8 @@ def drive():
     wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30)
     tab('gantt')
     check("表の図では、アイコンの行を出さない", js("document.getElementById('rIcons').style.display"), 'none')
+    wait("document.getElementById('code').value.startsWith('gantt') && document.querySelectorAll('#preview svg').length === 1", 30)
+    time.sleep(1)
 
     # 図にできないコードを手で書いた
     js("document.getElementById('code').value = 'flowchart LR\\n  A --> \\n  B[[['; document.getElementById('code').dispatchEvent(new Event('input')); null")
