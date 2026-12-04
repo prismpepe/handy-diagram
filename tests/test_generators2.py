@@ -137,3 +137,23 @@ def test_かんばん_チケットの欄にURLを書けば_カードごとに違
     assert any("リンクになりません" in w for w in warns)
     code, _ = G2.kanban([["未着手", "A", "", "AB-1", ""]], 0, 1, 2, 3, 4, {"ticket_url": "https://t.example.com/#TICKET#"})
     assert "ticketBaseUrl: 'https://t.example.com/#TICKET#'" in code                        # 従来どおり
+
+
+def test_XYチャート_系列の色():
+    rows = [["1月", "10", "5"], ["2月", "20", "7"]]
+    code, _ = G2.xychart(rows, ["月", "売上", "利益"], 0, "", {"colors": "vivid"})
+    assert code.startswith("---") and 'plotColorPalette: "#e03131,#1c7ed6' in code
+    code, warns = G2.xychart(rows, None, 0, "", {"colors": "custom", "custom_colors": "赤, #00f, ほげ"})
+    assert 'plotColorPalette: "#e03131,#00f"' in code and any("ほげ" in w for w in warns)
+    assert "themeVariables" not in G2.xychart(rows, None, 0, "", {})[0]                    # 既定は、設定を書かない
+
+
+def test_XYチャート_その他の設定():
+    rows = [["1月", "10", "5"], ["2月", "20", "7"]]
+    code, warns = G2.xychart(rows, None, 0, "", {"width": "600", "height": "400", "data_label": True, "legend": True, "label_rotation": "45",
+                                                  "bg_color": "薄黄", "title_color": "red", "label_color": "#00f", "axis_color": "ほげ", "colors": "vivid"})
+    assert "    width: 600" in code and "    height: 400" in code and "showDataLabel: true" in code and "showLegend: true" in code
+    assert "labelRotation: 45" in code and 'backgroundColor: "#ffec99"' in code and 'titleColor: "red"' in code
+    assert 'xAxisLabelColor: "#00f"' in code and 'yAxisLabelColor: "#00f"' in code and "plotColorPalette" in code
+    assert any("ほげ" in w for w in warns) and "xAxisLineColor" not in code
+    assert G2.xychart(rows, None, 0, "", {"width": "", "label_rotation": "0"})[0].startswith("xychart-beta")        # 何も指定しなければ、設定を書かない

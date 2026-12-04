@@ -243,6 +243,23 @@ def drive():
     check("図の中のリンクは、画面を切り替えず、外のブラウザーで開く（file: などは開かない）", [js("window.__ev.defaultPrevented"), js("window.__ext")], [True, 'https://example.com/t1'])
     js("window.__ext = null; const b = document.createElementNS('http://www.w3.org/2000/svg', 'a'); b.setAttribute('href', 'file:///C:/x'); b.innerHTML = '<text>x</text>'; document.querySelector('#preview svg').appendChild(b); b.firstChild.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); null")
     check("file: のリンクは、開かない", js("window.__ext"), None)
+    # ---- XY チャート: 系列の色（はっきり）が、実際の図に反映される（11・12）
+    tab('xychart'); wait("document.querySelectorAll('#preview svg').length >= 1", 30); time.sleep(1)
+    js("document.querySelector('[data-xid=kind]').value = 'line'; document.querySelector('[data-xid=colors]').value = 'vivid'; document.querySelector('[data-xid=colors]').dispatchEvent(new Event('input')); null")
+    wait("document.getElementById('code').value.includes('plotColorPalette')", 20)
+    for ver in ('11', '12'):
+        js("document.getElementById('mmVer').value = '%s'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null" % ver)
+        time.sleep(2.5); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+        cols = js("document.getElementById('preview').innerHTML.toLowerCase()")
+        check("XY チャート: 系列の色（はっきり）が、Mermaid %s の図に反映される" % ver, [state()['err'], '#e03131' in cols or 'rgb(224, 49, 49)' in cols, '#1c7ed6' in cols or 'rgb(28, 126, 214)' in cols], [False, True, True])
+    js("document.getElementById('mmVer').value = 'auto'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null")
+    # ---- XY チャート: 大きさ・値・背景色などの設定が、実際の図に反映される
+    tab('xychart'); wait("document.querySelectorAll('#preview svg').length >= 1", 30); time.sleep(1)
+    js("(function(){ const set = (id, v) => { const el = document.querySelector('[data-xid=' + id + ']'); if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new Event('input')); }; set('width', 500); set('height', 320); set('data_label', true); set('bg_color', '#fff8e1'); })(); null")
+    wait("document.getElementById('code').value.includes('backgroundColor')", 20); time.sleep(2.5)
+    wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    dims = js("(function(){ const v = document.querySelector('#preview svg').viewBox.baseVal; return [Math.round(v.width), Math.round(v.height), document.getElementById('preview').innerHTML.toLowerCase().includes('#fff8e1')]; })()")
+    check("XY チャート: 幅・高さ・背景色の設定が、図に反映される", [state()['err'], dims[2], abs(dims[0] - 500) <= 40, abs(dims[1] - 320) <= 40], [False, True, True, True])
     # ---- 境界のドラッグで、入力欄の幅が変わる
     w0 = js("document.getElementById('left').getBoundingClientRect().width")
     js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', x + 150); ev('pointerup', x + 150); })(); null")

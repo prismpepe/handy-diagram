@@ -492,8 +492,67 @@ def agentflow(rows, flow, name, shape=None, nxt=None, ref=None, direction="TB"):
 
 
 # ---------------------------------------------------------------- XY チャート
+XY_PALETTES = {"vivid": ["#e03131", "#1c7ed6", "#2f9e44", "#f08c00", "#7048e8", "#0c8599", "#d6336c", "#495057"],
+               "dark": ["#a61e4d", "#1864ab", "#2b8a3e", "#e67700", "#5f3dc4", "#0b7285", "#c2255c", "#212529"]}
+
+
+def _xy_palette(mode, custom, warns):
+    """系列の色（Mermaid 既定は淡い色）。mode: vivid（はっきり）・dark（濃い）・custom（自分で指定。カンマ・読点区切り）。空なら既定のまま（None）。"""
+    if mode in XY_PALETTES:
+        return ",".join(XY_PALETTES[mode])
+    if mode == "custom":
+        cols = []
+        for t in re.split(r"[,、，]", str(custom)):
+            if not t.strip():
+                continue
+            c = _color(t)
+            if c:
+                cols.append(c)
+            else:
+                warns.append("色「%s」を読めないので、無視しました（#ff0000・red・赤 のように書きます）" % t.strip())
+        return ",".join(cols) or None
+    return None
+
+
+def _xy_front_matter(x, warns):
+    """XY チャートの設定（大きさ・データの値・凡例・軸の文字の角度・各部の色・系列の色）。指定したものだけを、コードの先頭（front matter）に書く。"""
+    cfg, theme = [], []
+    for key, lo, hi in (("width", 200, 3000), ("height", 150, 3000)):
+        v = str(_opt(x, key, "")).strip()
+        if v:
+            cfg.append("    %s: %d" % (key, _int(v, 0, lo, hi)))
+    for key, name in (("data_label", "showDataLabel"), ("legend", "showLegend")):
+        if _opt(x, key, False) in (True, "true", "1", 1):
+            cfg.append("    %s: true" % name)
+    rot = _int(_opt(x, "label_rotation", 0), 0, 0, 90)
+    if rot:
+        cfg += ["    xAxis:", "      labelRotation: %d" % rot]
+    for key, names in (("bg_color", ("backgroundColor",)), ("title_color", ("titleColor",)),
+                       ("label_color", ("xAxisLabelColor", "yAxisLabelColor")),
+                       ("axis_color", ("xAxisLineColor", "yAxisLineColor", "xAxisTickColor", "yAxisTickColor"))):
+        raw = str(_opt(x, key, "")).strip()
+        if not raw:
+            continue
+        c = _color(raw)
+        if c is None:
+            warns.append("色「%s」を読めないので、無視しました（#ff0000・red・赤 のように書きます）" % raw)
+        elif c:
+            theme += ['      %s: "%s"' % (n, c) for n in names]
+    palette = _xy_palette(_opt(x, "colors", ""), _opt(x, "custom_colors", ""), warns)
+    if palette:
+        theme.append('      plotColorPalette: "%s"' % palette)
+    if not cfg and not theme:
+        return []
+    out = ["---", "config:"]
+    if cfg:
+        out += ["  xyChart:"] + cfg
+    if theme:
+        out += ["  themeVariables:", "    xyChart:"] + theme
+    return out + ["---"]
+
+
 def xychart(rows, header, labelcol, title="", x=None):
-    """先頭（labelcol）の列が項目名、ほかの数値の列が、それぞれ 1 つの系列。x: kind（bar・line・both）・horizontal・x_title・y_title・y_min・y_max。"""
+    """先頭（labelcol）の列が項目名、ほかの数値の列が、それぞれ 1 つの系列。x: kind（bar・line・both）・horizontal・x_title・y_title・y_min・y_max・colors（vivid・dark・custom）・custom_colors・width・height・data_label・legend・label_rotation・bg_color・title_color・label_color・axis_color。"""
     warns = []
     ncols = max((len(r) for r in rows), default=0)
     cats = [_cell(r, labelcol) or "（空）" for r in rows]
@@ -510,7 +569,7 @@ def xychart(rows, header, labelcol, title="", x=None):
             warns.append("「%s」の %s 行目: 数値を読めないので、0 にしました" % (name, "・".join(map(str, bad[:5]))))
         series.append((name, [0 if v is None else v for v in vals]))
     kind = _opt(x, "kind", "bar")
-    out = ["xychart-beta" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
+    out = _xy_front_matter(x, warns) + ["xychart-beta" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
     if str(title).strip():
         out.append('  title "%s"' % str(title).replace('"', "'"))
     xt = str(_opt(x, "x_title", "")).replace('"', "'")
