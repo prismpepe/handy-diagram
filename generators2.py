@@ -665,7 +665,7 @@ def _xy_front_matter(x, warns):
 
 
 def xychart(rows, header, labelcol, title="", x=None):
-    """先頭（labelcol）の列が項目名、ほかの数値の列が、それぞれ 1 つの系列。x: kind（bar・line・both）・horizontal・x_title・y_title・y_min・y_max・colors（vivid・dark・custom）・custom_colors・width・height・data_label・legend・label_rotation・bg_color・title_color・label_color・axis_color。"""
+    """先頭（labelcol）の列が項目名、ほかの数値の列が、それぞれ 1 つの系列。x: show（空＝すべて・s:列番号＝その系列だけ・sum＝合計だけ・all_sum＝個別と合計）・kind（bar・line・both）・horizontal・x_title・y_title・y_min・y_max・colors（vivid・dark・custom）・custom_colors・width・height・data_label・legend・label_rotation・bg_color・title_color・label_color・axis_color。"""
     warns = []
     ncols = max((len(r) for r in rows), default=0)
     cats = [_cell(r, labelcol) or "（空）" for r in rows]
@@ -680,7 +680,14 @@ def xychart(rows, header, labelcol, title="", x=None):
         bad = [n + 1 for n, (v, r) in enumerate(zip(vals, rows)) if v is None and _cell(r, i)]
         if bad:
             warns.append("「%s」の %s 行目: 数値を読めないので、0 にしました" % (name, "・".join(map(str, bad[:5]))))
-        series.append((name, [0 if v is None else v for v in vals]))
+        series.append((name, [0 if v is None else v for v in vals], i))
+    show = str(_opt(x, "show", "") or "")
+    if show.startswith("s:"):                       # 1 つの系列だけ（s:列番号）
+        series = [t for t in series if str(t[2]) == show[2:]] or series
+    elif show in ("sum", "all_sum") and series:     # 合計（系列を足した値）
+        total = ("合計", [sum(t[1][n] for t in series) for n in range(len(rows))], -1)
+        series = [total] if show == "sum" else series + [total]
+    series = [(nm, vals) for nm, vals, _ in series]
     kind = _opt(x, "kind", "bar")
     out = _xy_front_matter(x, warns) + ["xychart-beta" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
     if str(title).strip():

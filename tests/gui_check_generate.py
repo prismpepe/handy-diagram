@@ -268,6 +268,11 @@ def drive():
     tab('xychart'); time.sleep(1)
     st = state()
     check("XY チャート: 項目名の列は選ばせず（1 列目）、2 列目から先が系列になる", [js("document.querySelectorAll('#cols select').length"), '"1月"' in st['code'], 'bar "売上"' in st['code'], 'bar "利益"' in st['code'] or 'line "利益"' in st['code']], [0, True, True, True])
+    js("(function(){ const el = document.querySelector('[data-xid=show]'); el.value = 's:2'; el.dispatchEvent(new Event('input')); })(); null")
+    wait("!document.getElementById('code').value.includes('売上')", 20)
+    st = state()
+    check("XY チャート: 「表示する系列」で、利益だけを選べる（選択肢は表の見出しから）", [js("[...document.querySelector('[data-xid=show]').options].map(o => o.text).join('|')"), '利益' in st['code'], '売上' not in st['code']], ['すべて（個別に）|売上 だけ|利益 だけ|合計だけ|個別と合計', True, True])
+    js("(function(){ const el = document.querySelector('[data-xid=show]'); el.value = ''; el.dispatchEvent(new Event('input')); })(); null")
     # ---- シーケンス図: 活性化（サンプル）が、図に出る（11 でも 12 でも）
     tab('sequence'); wait("document.getElementById('code').value.includes('->>+')", 20)
     for ver in ('11', '12'):

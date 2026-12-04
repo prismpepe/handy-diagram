@@ -268,6 +268,7 @@ Object.assign(KINDS, {
     table: true, roles: [['label', '項目名の列', 0]], title: true,
     sample: '月\t売上\t利益\n1月\t120\t30\n2月\t150\t45\n3月\t180\t60\n4月\t160\t52',
     options: [
+      { id: 'show', label: '表示する系列', type: 'select', value: '', series: true, choices: [['', 'すべて（個別に）']] },
       { id: 'kind', label: '表示', type: 'select', value: 'bar', choices: [['bar', '棒'], ['line', '折れ線'], ['both', '先頭は棒、ほかは折れ線']] },
       { id: 'horizontal', label: '向き', type: 'check', value: false, text: '横向きにする' },
       { id: 'colors', label: '系列の色', type: 'select', value: '', choices: [['', '標準（淡い）'], ['vivid', 'はっきり'], ['dark', '濃い'], ['custom', '自分で指定']] },
@@ -337,6 +338,19 @@ function renderXopts() {
     }
     box.appendChild(row);
   }
+  refreshSeriesChoices();
+}
+// 「表示する系列」の選択肢は、表の見出し（2 列目から先）から作る。表を直すたびに作り直し、選んでいたものが残っていれば保つ
+function refreshSeriesChoices() {
+  const el = document.querySelector('#xopts select[data-xid=show]'); if (!el) return;
+  const hdr = $('hasHeader').checked ? (grid[0] || []) : [];
+  const n = Math.max(0, ...grid.map(r => r.length)) - 1, ch = [['', 'すべて（個別に）']];
+  for (let c = 1; c <= n; c++) ch.push(['s:' + c, (hdr[c] || '系列 ' + c) + ' だけ']);
+  if (n >= 2) ch.push(['sum', '合計だけ'], ['all_sum', '個別と合計']);
+  const want = el.value || (xvals[kind] || {}).show || '';
+  if (Array.from(el.options).map(o => o.value + o.text).join() === ch.map(o => o[0] + o[1]).join()) return;
+  el.innerHTML = ''; for (const [v, l] of ch) el.add(new Option(l, v));
+  el.value = ch.some(o => o[0] === want) ? want : '';
 }
 function readX() {
   const x = {};
@@ -498,6 +512,7 @@ function options() {
 async function regenerate() {
   const d = KINDS[kind], seq = ++genSeq;
   const text = d.table ? $('txt').value : d.outline ? $('txtOutline').value : '';
+  refreshSeriesChoices();
   const r = await api.generate(kind, text, options());
   if (seq !== genSeq) return;
   const w = $('warns'); w.innerHTML = '';

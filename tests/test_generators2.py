@@ -206,3 +206,13 @@ def test_xychart_系列の名前が凡例に出る():
     code, _ = G2.xychart([["1月", "120", "30"]], ["月", "売上", "利益"], 0, "", {"legend": True})
     assert 'bar "売上" [120]' in code and 'bar "利益" [30]' in code
     assert code.index("売上") < code.index("利益")
+
+
+def test_xychart_表示する系列を選べる():
+    rows, h = [["1月", "120", "30"], ["2月", "150", "45"]], ["月", "売上", "利益"]
+    one, _ = G2.xychart(rows, h, 0, "", {"show": "s:2"})
+    assert '"利益"' in one and '"売上"' not in one
+    total, _ = G2.xychart(rows, h, 0, "", {"show": "sum"})
+    assert 'bar "合計" [150, 195]' in total and '"売上"' not in total
+    both, _ = G2.xychart(rows, h, 0, "", {"show": "all_sum"})
+    assert '"売上"' in both and '"利益"' in both and '"合計"' in both
