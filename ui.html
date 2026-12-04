@@ -289,10 +289,12 @@ Object.assign(KINDS, {
       { id: 'graticule', label: '目盛りの形', type: 'select', value: 'polygon', choices: [['polygon', '多角形'], ['circle', '円']] },
       { id: 'ticks', label: '目盛りの数', type: 'number', value: 5, min: 1, max: 20 },
       { id: 'legend', label: '凡例', type: 'check', value: true, text: '凡例を出す' }] },
-  venn: { label: 'ベン図', hint: '1 行が 1 つの集合、または重なりです。重なりは、「A,B」（読点・カンマ・∩ 区切り）と書きます。ラベル・大きさは、空でもかまいません。',
-    table: true, roles: [['sets', '集合（重なりは A,B）', 0], ['label', 'ラベル', 1], ['size', '大きさ', 1]], title: true,
-    sample: '集合\tラベル\t大きさ\nA\t英語を話せる\t20\nB\t中国語を話せる\t15\nC\t日本語を話せる\t25\nA,B\t英語と中国語\t5\nA,C\t\t8',
-    options: [] },
+  venn: { label: 'ベン図', hint: '1 行が 1 つの集合、または重なりです。重なりは、「A,B」（読点・カンマ・∩ 区切り）と書きます。ラベル・大きさ・色は、空でもかまいません。色は、#ff0000・red・赤 のように書きます（日本語は 赤・青・緑・黄・橙・紫・ピンク・水色・茶・灰・黒・白・薄赤・薄青・薄緑・薄黄）。',
+    table: true, roles: [['sets', '集合（重なりは A,B）', 0], ['label', 'ラベル', 1], ['size', '大きさ', 1], ['fill', '塗りの色', 1], ['stroke', '線の色', 1], ['color', '文字の色', 1]], title: true,
+    sample: '集合\tラベル\t大きさ\t塗りの色\t線の色\t文字の色\nA\t英語を話せる\t20\t#ff6b6b\t赤\t\nB\t中国語を話せる\t15\t#4c6ef5\t青\t\nC\t日本語を話せる\t25\t緑\t\t\nA,B\t英語と中国語\t5\t\t\t\nA,C\t\t8\t\t\t',
+    options: [
+      { id: 'fill_opacity', label: '塗りの濃さ', type: 'number', min: 0, max: 100, value: '', unit: '%（色を付けた集合に。空なら既定）', placeholder: '例: 50' },
+      { id: 'stroke_width', label: '線の太さ', type: 'number', min: 0, max: 20, value: '', unit: 'px（線の色を付けた集合に。空なら既定）', placeholder: '例: 3' }] },
 });
 
 // 設定の欄（options）を、その図の分だけ作る。値は、図ごとに、アプリを開いている間だけ覚える

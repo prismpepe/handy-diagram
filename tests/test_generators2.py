@@ -115,3 +115,14 @@ def test_円グラフ_単位を数値の前に付ける():
     import generators as G
     code, _ = G.pie([["営業", "1500"]], 0, 1, "", unit="¥", unit_before=True)
     assert '"営業（¥1,500）" : 1500' in code
+
+
+def test_ベン図_色の指定():
+    rows = [["A", "猫", "10", "#ff6b6b", "赤", ""], ["B", "犬", "8", "青", "", "white"], ["A,B", "両方", "3", "ほげ", "", ""]]
+    code, warns = G2.venn(rows, 0, 1, 2, "", 3, 4, 5, {"fill_opacity": "50", "stroke_width": "3"})
+    assert "style s1 fill:#ff6b6b, stroke:#e03131, fill-opacity:0.5, stroke-width:3" in code     # 日本語の色名も使える
+    assert "style s2 fill:#1c7ed6, color:white, fill-opacity:0.5" in code                       # 線の色が無ければ、太さは付けない
+    assert any("ほげ" in w for w in warns) and "style s1,s2" not in code                          # 読めない色は、警告して無視
+    code, _ = G2.venn(rows[:1], 0, 1, 2, "", 3, 4, 5, None)
+    assert "style s1 fill:#ff6b6b, stroke:#e03131" in code and "opacity" not in code
+    assert "style" not in G2.venn([["A", "", "", "", "", ""]], 0, 1, 2, "", 3, 4, 5)[0]          # 指定が無ければ、style を書かない

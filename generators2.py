@@ -671,9 +671,30 @@ def radar(rows, header, axiscol, title="", x=None):
 
 
 # ---------------------------------------------------------------- ベン図
-def venn(rows, sets, name_label=None, size=None, title=""):
-    """各行が 1 つの集合、または重なり。「A,B」（読点・カンマ・∩ 区切り）と書くと、A と B の重なりになる。ラベル・大きさは任意。"""
-    warns, ids, singles, unions = [], {}, [], []
+JP_COLORS = {"赤": "#e03131", "青": "#1c7ed6", "緑": "#2f9e44", "黄": "#fcc419", "黄色": "#fcc419", "橙": "#f76707", "オレンジ": "#f76707", "紫": "#7048e8",
+             "ピンク": "#f06595", "桃": "#f06595", "水色": "#74c0fc", "茶": "#8d6e63", "灰": "#868e96", "グレー": "#868e96", "黒": "#212529", "白": "#ffffff",
+             "薄赤": "#ffa8a8", "薄青": "#a5d8ff", "薄緑": "#b2f2bb", "薄黄": "#ffec99"}
+
+
+def _color(text):
+    """色（#rgb・#rrggbb・英語の色名・日本語の色名）を、CSS の書き方にする。読めなければ None（空は ""）。"""
+    t = unicodedata.normalize("NFKC", str(text)).strip()
+    if not t:
+        return ""
+    if t in JP_COLORS:
+        return JP_COLORS[t]
+    if re.fullmatch(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})", t):
+        return t
+    if re.fullmatch(r"[A-Za-z]{3,20}", t):
+        return t.lower()
+    return None
+
+
+def venn(rows, sets, name_label=None, size=None, title="", fill=None, stroke=None, color=None, x=None):
+    """各行が 1 つの集合、または重なり。「A,B」（読点・カンマ・∩ 区切り）と書くと、A と B の重なりになる。ラベル・大きさは任意。
+
+    fill・stroke・color は、塗りの色・線の色・文字の色の列。x の fill_opacity（塗りの濃さ 0〜100 %）・stroke_width（線の太さ）は、色を指定した行に当てる。"""
+    warns, ids, singles, unions, styles = [], {}, [], [], []
 
     def sid(n):
         if n not in ids:
@@ -691,6 +712,23 @@ def venn(rows, sets, name_label=None, size=None, title=""):
         if sz is not None and sz <= 0:
             warns.append("%d 行目（%s）: 大きさが 0 以下なので、無視しました" % (no, cell))
             sz = None
+        css = []
+        for key, col in (("fill", fill), ("stroke", stroke), ("color", color)):
+            raw = _cell(row, col)
+            c = _color(raw)
+            if c is None:
+                warns.append("%d 行目（%s）: 色「%s」を読めないので、無視しました（#ff0000・red・赤 のように書きます）" % (no, cell, raw))
+            elif c:
+                css.append("%s:%s" % (key, c))
+        if css:
+            op = _opt(x, "fill_opacity", "")
+            sw = _opt(x, "stroke_width", "")
+            if any(k.startswith("fill:") for k in css) and str(op).strip() != "":
+                css.append("fill-opacity:%g" % (_int(op, 100, 0, 100) / 100))
+            if any(k.startswith("stroke:") for k in css) and str(sw).strip() != "":
+                css.append("stroke-width:%d" % _int(sw, 1, 0, 20))
+        if css:
+            styles.append((names, css))
         (singles if len(names) == 1 else unions).append((names, lab, sz))
     for names, _l, _s in unions:
         for n in names:
@@ -714,6 +752,9 @@ def venn(rows, sets, name_label=None, size=None, title=""):
             out.append('  set %s["%s"]' % (i, _q(n)))
     for names, lab, sz in unions:
         out.append('  union %s["%s"]%s' % (",".join(ids[n] for n in names), _q(lab or "∩".join(names)), (":" + _fmt(sz)) if sz else ""))
+    for names, css in styles:
+        if all(n in ids for n in names):
+            out.append("  style %s %s" % (",".join(ids[n] for n in names), ", ".join(css)))
     if not ids:
         warns.append("描ける集合がありません")
     return "\n".join(out), warns

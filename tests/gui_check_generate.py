@@ -220,6 +220,15 @@ def drive():
     tab('mindmap'); time.sleep(1)
     dims = js("(function(){ const t = document.getElementById('txtOutline').getBoundingClientRect(), p = document.getElementById('subOutline').getBoundingClientRect(); return [Math.round(t.width), Math.round(p.width), Math.round(t.height)]; })()")
     check("階層系の入力欄: 幅いっぱいで、高さは 240px 以上", [abs(dims[0] - dims[1]) <= 2, dims[2] >= 240], [True, True])
+    # ---- ベン図のスタイル: 指定した色が、実際の図に反映される（11 でも 12 でも）
+    tab('venn'); time.sleep(1)
+    wait("document.getElementById('code').value.includes('style s1')", 20)
+    for ver in ('11', '12'):
+        js("document.getElementById('mmVer').value = '%s'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null" % ver)
+        time.sleep(2.5); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+        cols = js("document.getElementById('preview').innerHTML.toLowerCase()")
+        check("ベン図: 塗りの色（#ff6b6b・#4c6ef5）が、Mermaid %s の図に反映される" % ver, [state()['err'], '#ff6b6b' in cols or 'rgb(255, 107, 107)' in cols, '#4c6ef5' in cols or 'rgb(76, 110, 245)' in cols], [False, True, True])
+    js("document.getElementById('mmVer').value = 'auto'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null")
     # ---- 境界のドラッグで、入力欄の幅が変わる
     w0 = js("document.getElementById('left').getBoundingClientRect().width")
     js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', x + 150); ev('pointerup', x + 150); })(); null")

@@ -40,7 +40,7 @@ TABLE2 = {
     "kanban": (["column", "card"], lambda b, h, c, t, x: G2.kanban(b, c["column"], c["card"], c.get("assigned"), c.get("ticket"), c.get("priority"), x)),
     "architecture": (["name"], lambda b, h, c, t, x: G2.architecture(b, c["name"], c.get("icon"), c.get("group"), c.get("to"), x)),
     "radar": (["axis"], lambda b, h, c, t, x: G2.radar(b, h, c["axis"], t, x)),
-    "venn": (["sets"], lambda b, h, c, t, x: G2.venn(b, c["sets"], c.get("label"), c.get("size"), t)),
+    "venn": (["sets"], lambda b, h, c, t, x: G2.venn(b, c["sets"], c.get("label"), c.get("size"), t, c.get("fill"), c.get("stroke"), c.get("color"), x)),
 }
 OUTLINE2 = {
     "mindmap": lambda items, t, x: G2.mindmap(items, t, x),
