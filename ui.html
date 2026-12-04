@@ -808,6 +808,17 @@ $('gridClear').onclick = () => { grid = []; renderGrid(); syncGrid(); focusCell(
   window.restoreLeftWidth = w => { if (Number.isInteger(w)) setW(w); };
 })();
 
+// ---- 図の中のリンク（かんばんのチケットの URL など）は、この画面で開かず、既定のブラウザーで開く
+// （そのまま開くと、アプリの画面がそのページに切り替わり、戻れなくなる）
+$('preview').addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a');
+  if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  const h = a.href && a.href.baseVal !== undefined ? a.href.baseVal : (a.getAttribute('href') || a.getAttribute('xlink:href') || '');
+  if (/^(https?:|mailto:)/i.test(h)) { try { api.open_external(h); } catch (x) { } }
+  else status('このリンクは、開きません: ' + String(h).slice(0, 80), 5000);
+}, true);
+
 // ---- 入力の変化
 const onText = debounce(() => { headerTouched = false; refreshTable(); }, 300);
 $('txt').addEventListener('input', onText);

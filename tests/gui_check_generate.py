@@ -229,6 +229,12 @@ def drive():
         cols = js("document.getElementById('preview').innerHTML.toLowerCase()")
         check("ベン図: 塗りの色（#ff6b6b・#4c6ef5）が、Mermaid %s の図に反映される" % ver, [state()['err'], '#ff6b6b' in cols or 'rgb(255, 107, 107)' in cols, '#4c6ef5' in cols or 'rgb(76, 110, 245)' in cols], [False, True, True])
     js("document.getElementById('mmVer').value = 'auto'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null")
+    # ---- 図の中のリンクは、画面を切り替えず、既定のブラウザーで開く
+    tab('kanban'); wait("document.querySelectorAll('#preview svg').length >= 1", 30); time.sleep(1)
+    js("window.__ext = null; api.open_external = u => { window.__ext = u; return true; }; const a = document.createElementNS('http://www.w3.org/2000/svg', 'a'); a.setAttribute('href', 'https://example.com/t1'); a.innerHTML = '<text x=\"5\" y=\"15\">link</text>'; document.querySelector('#preview svg').appendChild(a); window.__ev = new MouseEvent('click', { bubbles: true, cancelable: true }); a.firstChild.dispatchEvent(window.__ev); null")
+    check("図の中のリンクは、画面を切り替えず、外のブラウザーで開く（file: などは開かない）", [js("window.__ev.defaultPrevented"), js("window.__ext")], [True, 'https://example.com/t1'])
+    js("window.__ext = null; const b = document.createElementNS('http://www.w3.org/2000/svg', 'a'); b.setAttribute('href', 'file:///C:/x'); b.innerHTML = '<text>x</text>'; document.querySelector('#preview svg').appendChild(b); b.firstChild.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); null")
+    check("file: のリンクは、開かない", js("window.__ext"), None)
     # ---- 境界のドラッグで、入力欄の幅が変わる
     w0 = js("document.getElementById('left').getBoundingClientRect().width")
     js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', x + 150); ev('pointerup', x + 150); })(); null")
