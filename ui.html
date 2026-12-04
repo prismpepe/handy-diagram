@@ -92,7 +92,7 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
     <div id="opts">
       <label class="row" id="rTitle"><span class="k">表題</span><input type="text" id="title" placeholder="（なくてもよい）"></label>
       <label class="row" id="rDir"><span class="k">向き</span><select id="dir"><option value="LR">左から右へ</option><option value="TD">上から下へ</option></select></label>
-      <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="mind">マインドマップ</option><option value="flow">流れ図（親 → 子）</option></select></label>
+      <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示（フォルダーの木）</option><option value="mind">マインドマップ</option><option value="flow">流れ図（親 → 子）</option></select></label>
     </div>
     <div><button id="btnSample">サンプルを入れる</button></div>
     <div id="warns"></div>
@@ -180,6 +180,7 @@ function selectKind(k) {
   $('rTitle').style.display = d.title ? '' : 'none';
   $('rDir').style.display = d.dir ? '' : 'none';
   $('rShape').style.display = d.shape ? '' : 'none';
+  if (d.shape) $('shape').value = d.folder ? 'tree' : 'mind';
   $('btnSample').style.display = d.folder ? 'none' : '';
   if (d.dir) {
     $('dir').innerHTML = k === 'flowchart' ? '<option value="LR">左から右へ</option><option value="TD">上から下へ</option>' : '<option value="TD">上から下へ</option><option value="LR">左から右へ</option>';

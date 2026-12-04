@@ -190,3 +190,9 @@ def test_見出しが無ければ先頭から順に当てる_任意の役割は_
 
 def test_英語の見出しも当てる():
     assert G.default_columns("timeline", ["Date", "Event"]) == {"when": 0, "what": 1, "section": None}
+
+
+def test_ツリー表示():
+    code, warns = G.tree_view([(0, "会社"), (1, 'a"b'), (2, "東京"), (0, "別")])
+    assert warns == []
+    assert code.split("\n") == ["treeView-beta", '    "会社"', "        \"a'b\"", '            "東京"', '    "別"']

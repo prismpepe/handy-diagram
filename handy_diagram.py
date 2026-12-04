@@ -86,7 +86,9 @@ def generate(kind, text, opts):
                                               dirs_only=bool(opts.get("dirs_only")))
             if not items:
                 return {"code": "", "warnings": [], "error": "内容がありません"}
-            if opts.get("shape") == "flow":
+            if opts.get("shape") == "tree":
+                code, warns = G.tree_view(items, title)
+            elif opts.get("shape") == "flow":
                 code, warns = G.tree_flowchart(items, title, str(opts.get("direction") or "TD"))
             else:
                 code, warns = G.mindmap(items, title)

@@ -104,9 +104,16 @@ def drive():
         open(os.path.join(tmp, p), 'w').write('x')
     tab('folder')
     js("document.getElementById('folder').value = %s; document.getElementById('depth').dispatchEvent(new Event('input')); null" % json.dumps(tmp))
-    ok = wait("document.getElementById('code').value.startsWith('mindmap') && document.querySelectorAll('#preview svg').length === 1", 30)
+    ok = wait("document.getElementById('code').value.startsWith('treeView-beta') && document.querySelectorAll('#preview svg').length === 1", 30)
     st = state()
-    check("フォルダー構成が、図になる（フォルダー名・ファイル名が入る）", [ok, 'src' in st['code'], 'README.md' in st['code'], st['err']], [True, True, True, False])
+    check("フォルダー構成が、ツリー表示の図になる（フォルダー名・ファイル名が入る）", [ok, 'src' in st['code'], 'README.md' in st['code'], st['err']], [True, True, True, False])
+
+    # 階層をツリー表示にする（引用符・日本語・最上位が複数）
+    tab('outline')
+    js("document.getElementById('shape').value = 'tree'; document.getElementById('txtOutline').value = %s; document.getElementById('txtOutline').dispatchEvent(new Event('input')); null" % json.dumps('A "q"\n  日本語（全角）\n    x: y\nB\n  c'))
+    ok = wait("document.getElementById('code').value.startsWith('treeView-beta') && document.querySelectorAll('#preview svg').length === 1", 30)
+    st = state()
+    check("階層: ツリー表示でも、特殊な文字・複数の最上位が描ける", [ok, st['err'], st['errText'][:100]], [True, False, ''])
 
     # 図にできないコードを手で書いた
     js("document.getElementById('code').value = 'flowchart LR\\n  A --> \\n  B[[['; document.getElementById('code').dispatchEvent(new Event('input')); null")

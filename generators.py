@@ -262,6 +262,23 @@ def mindmap(items, title="", warn_limit=400):
     return "\n".join(out), warns
 
 
+def tree_view(items, title="", warn_limit=400):
+    """(深さ, 文字) の一覧を、Mermaid の treeView-beta（フォルダーの木の表示）にする。
+
+    名前は引用符で囲む。treeView は引用符を逃がせないので、引用符は ' にする。最上位が複数でもそのまま並べる。
+    """
+    if not items:
+        return 'treeView-beta\n    "（空）"', ["内容がありません"]
+    out = ["treeView-beta"]
+    for depth, text in items:
+        s = re.sub(r"\s+", " ", str(text)).strip().replace('"', "'")
+        out.append('%s"%s"' % ("    " * (depth + 1), s))
+    warns = []
+    if len(items) > warn_limit:
+        warns.append("%d 個あります。図が大きくなりすぎるので、減らすことをおすすめします" % len(items))
+    return "\n".join(out), warns
+
+
 def tree_flowchart(items, title="", direction="TD"):
     """(深さ, 文字) の一覧を、親 --> 子 の流れ図にする。"""
     if not items:
