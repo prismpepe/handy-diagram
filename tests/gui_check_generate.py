@@ -210,7 +210,11 @@ def drive():
     wait("document.querySelectorAll('#preview svg').length === 1", 20)
     st = state()
     check("円グラフ: 単位を付けると、凡例に単位つきの数値が出る（数値の表示はグレー）", [st['err'], '円）' in js("document.getElementById('preview').textContent"), 'showData' in st['code'], js("document.getElementById('pShow').disabled")], [False, True, False, True])
-    js("document.getElementById('pUnit').value = ''; document.getElementById('pUnit').dispatchEvent(new Event('input')); null"); time.sleep(1)
+    js("document.getElementById('pUnit').value = '¥'; document.getElementById('pUnitPos').value = 'before'; document.getElementById('pUnitPos').dispatchEvent(new Event('input')); null")
+    wait("document.getElementById('code').value.includes('（¥')", 20)
+    check("円グラフ: 単位を数値の前に付けられる（¥1,500）", ['（¥' in js("document.getElementById('code').value"), js("document.getElementById('pUnitPos').disabled")], [True, False])
+    js("document.getElementById('pUnit').value = ''; document.getElementById('pUnitPos').value = 'after'; document.getElementById('pUnit').dispatchEvent(new Event('input')); null"); time.sleep(1)
+    check("円グラフ: 単位が空のとき、位置の選択はグレー", js("document.getElementById('pUnitPos').disabled"), True)
     check("円グラフ: 単位を消すと、数値の表示が使える", js("document.getElementById('pShow').disabled"), False)
     # ---- 階層・マインドマップ・石川図の入力欄は、幅いっぱい・十分な高さ
     tab('mindmap'); time.sleep(1)

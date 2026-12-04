@@ -245,10 +245,10 @@ def _pct(v, default, lo, hi):
     return min(hi, max(lo, n))
 
 
-def pie(rows, name, value, title="", show_data=True, hole=0, text_pos=75, legend="right", highlight="", unit=""):
+def pie(rows, name, value, title="", show_data=True, hole=0, text_pos=75, legend="right", highlight="", unit="", unit_before=False):
     """円グラフ。hole は中央の穴の大きさ（0〜90 %。0 なら円、それ以上でドーナツ）、text_pos は割合の文字を置く位置
     （0〜100 %。円の中心 0、外周 100）、legend は凡例の位置（right・bottom）、highlight は強調する項目の名前。
-    unit は、数値に付ける単位（円・個 など）。Mermaid の円グラフには単位の設定が無いので、項目の名前に「名前（1,500円）」の形で入れる
+    unit は、数値に付ける単位（円・個 など）。unit_before が真なら、数値の前（¥・$ など）に付ける。Mermaid の円グラフには単位の設定が無いので、項目の名前に「名前（1,500円）」の形で入れる
     （そのため、凡例の数値の表示［showData］は使わない）。コードだけを貼っても、同じ見た目になる。
     既定と違うものだけを、コードの先頭の設定の行（init）に書く（コードだけを貼っても、同じ見た目になる）。"""
     warns = []
@@ -279,7 +279,10 @@ def pie(rows, name, value, title="", show_data=True, hole=0, text_pos=75, legend
         data.append((nm, num))
 
     def shown(nm, num):                                   # 単位があれば、「名前（1,500円）」。無ければ、名前のまま
-        return "%s（%s%s）" % (nm, "{:,}".format(int(num)) if float(num).is_integer() else "{:,}".format(num), unit) if unit else nm
+        if not unit:
+            return nm
+        n = "{:,}".format(int(num)) if float(num).is_integer() else "{:,}".format(num)
+        return "%s（%s）" % (nm, (unit + n) if unit_before else (n + unit))
     if hl:
         hit = next((shown(nm, num) for nm, num in data if nm == hl), None)
         if hit is None:

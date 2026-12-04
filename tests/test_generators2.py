@@ -109,3 +109,9 @@ def test_円グラフ_単位は項目の名前に入れる_数値の表示は使
     assert "showData" in code and "（" not in code               # 単位なしは、これまでどおり
     _, warns = G.pie(rows, 0, 1, "", unit="円", highlight="無い")
     assert any("強調する項目" in w for w in warns)
+
+
+def test_円グラフ_単位を数値の前に付ける():
+    import generators as G
+    code, _ = G.pie([["営業", "1500"]], 0, 1, "", unit="¥", unit_before=True)
+    assert '"営業（¥1,500）" : 1500' in code

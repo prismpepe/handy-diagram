@@ -111,7 +111,7 @@ def generate(kind, text, opts):
                     return {"code": "", "warnings": [], "error": "名前と数値の列を選んでください"}
                 code, warns = G.pie(body, c["name"], c["value"], title, show_data=opts.get("pie_show_data", True) is not False,
                                     hole=opts.get("pie_hole"), text_pos=opts.get("pie_text", 75), legend=str(opts.get("pie_legend") or "right"),
-                                    highlight=opts.get("pie_highlight"), unit=opts.get("pie_unit"))
+                                    highlight=opts.get("pie_highlight"), unit=opts.get("pie_unit"), unit_before=opts.get("pie_unit_pos") == "before")
             elif kind == "flowchart":
                 if c.get("src") is None or c.get("dst") is None:
                     return {"code": "", "warnings": [], "error": "元と先の列を選んでください"}
