@@ -95,7 +95,7 @@ def test_フローチャートは同じ名前の箱を1つにまとめる():
 
 def test_フローチャートの空の行は警告():
     code, warns = G.flowchart([["a", ""], ["", "b"]], 0, 1)
-    assert len(warns) == 3 and "描ける矢印がありません" in warns
+    assert len(warns) == 2 and "描ける矢印がありません" in warns
 
 
 def test_フローチャートの向きが不正なら_LR():

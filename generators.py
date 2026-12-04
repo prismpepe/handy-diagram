@@ -399,11 +399,11 @@ def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True, src_sha
 
     for no, row in enumerate(rows, 1):
         a, b = _cell(row, src), _cell(row, dst)
-        if a and not b and _cell(row, src_shape):
-            node(a)                                     # 先が空で形だけ書いた行は、矢印なしで、箱の形だけを決める
+        if a and not b:
+            node(a)                                     # 次の箱が空の行は、矢印なしで、箱だけを置く（形は、その行の形の列）
             continue
-        if not a or not b:
-            warns.append("%d 行目: 元か先が空なので、読み飛ばしました" % no)
+        if not a:
+            warns.append("%d 行目: 箱の内容が空なので、読み飛ばしました" % no)
             continue
         lab = _cell(row, edge)
         ia, ib = node(a), node(b)
@@ -586,7 +586,7 @@ _COLUMN_HINTS = {
               "end": r"終了|完了|期限|期間|end|to|duration", "section": r"セクション|担当|分類|工程|フェーズ|section|phase|group",
               "status": r"状態|状況|進捗|status"},
     "pie": {"name": r"名前|項目|分類|ラベル|name|label|category", "value": r"値|数|量|額|売上|件数|割合|value|count|amount"},
-    "flowchart": {"src_shape": r"元の?(形|種類|箱|図形)|形|種類|図形|shape", "dst_shape": r"先の(形|種類|箱|図形)|(to|dst|target).?shape", "src": r"元|から|前|from|src|source", "dst": r"先|へ|次|to|dst|target", "edge": r"ラベル|条件|内容|label|edge"},
+    "flowchart": {"src_shape": r"元の?(形|種類|箱|図形)|形|種類|図形|shape", "dst_shape": r"先の(形|種類|箱|図形)|(to|dst|target).?shape", "src": r"元|から|前|箱の内容|from|src|source", "dst": r"先|へ|次|to|dst|target", "edge": r"ラベル|条件|内容|label|edge"},
     "timeline": {"when": r"日付|時期|年月|年|日|when|date|year", "what": r"内容|出来事|イベント|事項|what|event|title", "section": r"期|区分|分類|section|phase"},
 }
 _DEFAULT_ORDER = {
