@@ -104,6 +104,20 @@ def drive():
     st = state()
     check("ガント: サンプルのマイルストーンが、節目として描ける", [st['err'], 'milestone' in st['code'], st['warns'], js("document.querySelectorAll('#preview .milestone').length")], [False, True, [], 1])
 
+    # 円グラフの設定（ドーナツ・文字の位置・凡例・強調）が、実際の Mermaid で効く
+    tab('pie')
+    wait("document.getElementById('code').value.startsWith('pie') && document.querySelectorAll('#preview svg').length === 1", 30)
+    js("document.getElementById('pHole').value = 50; document.getElementById('pText').value = 40; document.getElementById('pLegend').value = 'bottom'; document.getElementById('pHole').dispatchEvent(new Event('input')); null")
+    wait("document.getElementById('code').value.includes('donutHole')", 20)
+    wait("document.querySelectorAll('#preview svg').length === 1", 20); time.sleep(1)
+    st = state()
+    check("円グラフ: ドーナツ・文字の位置・凡例の位置が、設定の行としてコードに入り、描ける", [st['err'], all(k in st['code'] for k in ('"donutHole": 0.5', '"textPosition": 0.4', '"legendPosition": "bottom"'))], [False, True])
+    js("document.getElementById('pReset').click(); null")
+    wait("!document.getElementById('code').value.includes('init')", 20)
+    check("円グラフ: 既定に戻すと、設定の行が消える", js("document.getElementById('code').value.includes('init')"), False)
+
+    tab('gantt')
+    wait("document.getElementById('code').value.startsWith('gantt') || document.getElementById('code').value.startsWith('%%')", 20)
     # 窓を広げると、図も広がる（縮むだけでなく、広がる）
     wait("document.querySelectorAll('#preview svg').length === 1", 20); time.sleep(1)
     w0 = js("document.querySelector('#preview svg').getBoundingClientRect().width")

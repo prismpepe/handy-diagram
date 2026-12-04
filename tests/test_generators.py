@@ -311,3 +311,26 @@ def test_ガント_終了の欄にマイルストーンと書いてもよい_状
 def test_ガント_マイルストーンでなければ_終了が空の行は従来どおり警告():
     code, warns = G.gantt([["A", "2026-12-01", "", ""]], 0, 1, 2, status=3)
     assert len(warns) == 2 and "終了日（期間）を読めない" in warns[0]
+
+
+def test_円グラフ_既定なら設定の行を出さない():
+    code, _ = G.pie([["A", "10"], ["B", "20"]], 0, 1)
+    assert "init" not in code and code.startswith("pie showData")
+
+
+def test_円グラフ_ドーナツと文字の位置と凡例と強調():
+    code, warns = G.pie([["A", "10"], ["B", "20"]], 0, 1, hole=50, text_pos=60, legend="bottom", highlight="B")
+    assert warns == []
+    assert code.split("\n")[0] == '%%{init: {"pie": {"donutHole": 0.5, "textPosition": 0.6, "legendPosition": "bottom", "highlightSlice": "B"}}}%%'
+    assert code.split("\n")[1] == "pie showData"
+
+
+def test_円グラフ_数値を凡例に出さない():
+    code, _ = G.pie([["A", "10"]], 0, 1, show_data=False, title="T")
+    assert code.split("\n")[0] == "pie title T"
+
+
+def test_円グラフ_範囲外は収め_強調する項目が無ければ警告():
+    code, warns = G.pie([["A", "10"]], 0, 1, hole=500, text_pos=-3, highlight="Z")
+    assert '"donutHole": 0.9' in code and '"textPosition": 0' in code
+    assert any("「Z」" in w for w in warns)

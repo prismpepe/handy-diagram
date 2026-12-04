@@ -30,6 +30,10 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 h2 { margin: 0 0 4px; font-size: 16px; }
 .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+#pstyle { display: none; }
+#pstyle.on { display: block; }
+#pstyle input[type=number] { width: 70px; flex: none; }
+#pstyle .unit { color: var(--muted); font-size: 12px; }
 #gstyle { display: none; }
 #gstyle.on { display: block; }
 #gstyle input[type=number] { width: 70px; flex: none; }
@@ -99,6 +103,14 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
       <label class="row" id="rTitle"><span class="k">表題</span><input type="text" id="title" placeholder="（なくてもよい）"></label>
       <label class="row" id="rDir"><span class="k">向き</span><select id="dir"><option value="LR">左から右へ</option><option value="TD">上から下へ</option></select></label>
       <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示（フォルダーの木）</option><option value="mind">マインドマップ</option><option value="flow">流れ図（親 → 子）</option></select></label>
+      <div id="pstyle">
+        <label class="row"><span class="k">中央の穴</span><input type="number" id="pHole" min="0" max="90" value="0"><span class="unit">%（0 で円、1 以上でドーナツ。最大 90）</span></label>
+        <label class="row"><span class="k">割合の文字の位置</span><input type="number" id="pText" min="0" max="100" value="75"><span class="unit">%（中心 0 〜 外周 100。既定 75）</span></label>
+        <label class="row"><span class="k">凡例の位置</span><select id="pLegend"><option value="right">右</option><option value="bottom">下</option></select></label>
+        <label class="row"><span class="k">数値の表示</span><span><input type="checkbox" id="pShow" checked> 凡例に数値を出す</span></label>
+        <label class="row"><span class="k">強調する項目</span><input type="text" id="pHighlight" placeholder="（なくてもよい。項目の名前）"></label>
+        <div><button id="pReset">円グラフの設定を既定に戻す</button></div>
+      </div>
       <div id="gstyle">
         <label class="row"><span class="k">文字の大きさ</span><input type="number" id="gFont" min="8" max="40" value="11"><span class="unit">px（既定 11）</span></label>
         <label class="row"><span class="k">棒の高さ</span><input type="number" id="gBar" min="10" max="80" value="20"><span class="unit">px（既定 20）</span></label>
@@ -259,13 +271,15 @@ function updateOptionState() {
   $('rDir').title = dirUsed ? '' : 'この図の形では、向きは使いません（向きを選べるのは、流れ図）';
   $('rDecide').style.display = kind === 'flowchart' ? '' : 'none';
   $('gstyle').classList.toggle('on', kind === 'gantt');
+  $('pstyle').classList.toggle('on', kind === 'pie');
   const iconUsed = s === 'tree';
   $('rIcons').style.display = d.shape ? '' : 'none';
   $('icons').disabled = !iconUsed; $('rIcons').classList.toggle('off', !iconUsed);
   $('rIcons').title = iconUsed ? '' : 'アイコンを付けられるのは、ツリー表示だけです';
 }
 function options() {
-  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, icons: $('icons').checked, gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked,
+  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, icons: $('icons').checked, pie_hole: $('pHole').value, pie_text: $('pText').value, pie_legend: $('pLegend').value, pie_show_data: $('pShow').checked, pie_highlight: $('pHighlight').value,
+    gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
     has_header: $('hasHeader').checked, columns: {} };
   document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
@@ -364,7 +378,7 @@ $('txt').addEventListener('input', onText);
 $('hasHeader').addEventListener('change', () => { headerTouched = true; buildCols(analysis || { columns: {} }); });
 $('txtOutline').addEventListener('input', debounce(regenerate, 300));
 $('shape').addEventListener('input', updateOptionState);
-for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons', 'decide', 'gFont', 'gBar', 'gGap']) $(id).addEventListener('input', debounce(regenerate, 200));
+for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons', 'decide', 'gFont', 'gBar', 'gGap', 'pHole', 'pText', 'pLegend', 'pShow', 'pHighlight']) $(id).addEventListener('input', debounce(regenerate, 200));
 $('code').addEventListener('input', debounce(renderCode, 300));
 
 // ---- このアプリについて
@@ -389,6 +403,16 @@ $('gReset').onclick = () => {
   for (const [id, v] of Object.entries(G_DEFAULT)) { $(id).value = v; try { api.set_prefs({ [id]: v }); } catch (e) { } }
   regenerate();
 };
+// 円グラフの設定も覚える（強調する項目は、データごとに違うので、覚えない）
+const P_NUM = { pHole: 0, pText: 75 };
+for (const id of Object.keys(P_NUM)) $(id).addEventListener('change', () => { try { api.set_prefs({ [id]: Number($(id).value) }); } catch (e) { } });
+$('pLegend').addEventListener('change', () => { try { api.set_prefs({ pLegend: $('pLegend').value }); } catch (e) { } });
+$('pShow').addEventListener('change', () => { try { api.set_prefs({ pShow: $('pShow').checked }); } catch (e) { } });
+$('pReset').onclick = () => {
+  $('pHole').value = 0; $('pText').value = 75; $('pLegend').value = 'right'; $('pShow').checked = true; $('pHighlight').value = '';
+  try { api.set_prefs({ pHole: 0, pText: 75, pLegend: 'right', pShow: true }); } catch (e) { }
+  regenerate();
+};
 // 図は、描いたときの枠の幅で作る。枠が広がったら、描き直さないと、広がった分を使えない（狭まったときは縮むだけ）
 let renderedWidth = 0, resizeTimer = null;
 new ResizeObserver(() => {
@@ -406,6 +430,9 @@ async function boot() {
   $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;
   const prefs = await api.get_prefs();
   for (const id of Object.keys(G_DEFAULT)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
+  for (const id of Object.keys(P_NUM)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
+  if (prefs.pLegend === 'right' || prefs.pLegend === 'bottom') $('pLegend').value = prefs.pLegend;
+  if (typeof prefs.pShow === 'boolean') $('pShow').checked = prefs.pShow;
   selectKind(KINDS[prefs.kind] ? prefs.kind : 'gantt');
 }
 window.addEventListener('pywebviewready', () => { api = window.pywebview.api; boot(); });

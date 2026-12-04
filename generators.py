@@ -236,9 +236,31 @@ def gantt(rows, task, start, end, section=None, status=None, title="", font=None
 
 
 # ---------------------------------------------------------------- 円グラフ
-def pie(rows, name, value, title=""):
+def _pct(v, default, lo, hi):
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        n = default
+    return min(hi, max(lo, n))
+
+
+def pie(rows, name, value, title="", show_data=True, hole=0, text_pos=75, legend="right", highlight=""):
+    """円グラフ。hole は中央の穴の大きさ（0〜90 %。0 なら円、それ以上でドーナツ）、text_pos は割合の文字を置く位置
+    （0〜100 %。円の中心 0、外周 100）、legend は凡例の位置（right・bottom）、highlight は強調する項目の名前。
+    既定と違うものだけを、コードの先頭の設定の行（init）に書く（コードだけを貼っても、同じ見た目になる）。"""
     warns = []
-    out = ["pie showData" + ((" title " + plain(title)) if title.strip() else "")]
+    cfg = []
+    h, tp = _pct(hole, 0, 0, 90), _pct(text_pos, 75, 0, 100)
+    if h:
+        cfg.append('"donutHole": %g' % (h / 100))
+    if tp != 75:
+        cfg.append('"textPosition": %g' % (tp / 100))
+    if legend == "bottom":
+        cfg.append('"legendPosition": "bottom"')
+    hl = str(highlight or "").strip()
+    if hl:
+        cfg.append('"highlightSlice": "%s"' % hl.replace("\\", "\\\\").replace('"', "'"))
+    out = (['%%{init: {"pie": {' + ", ".join(cfg) + '}}}%%'] if cfg else []) + [("pie showData" if show_data else "pie") + ((" title " + plain(title)) if title.strip() else "")]
     n = 0
     for no, row in enumerate(rows, 1):
         nm = _cell(row, name)
@@ -255,6 +277,8 @@ def pie(rows, name, value, title=""):
         out.append('    "%s" : %s' % (label(nm), ("%g" % num)))
     if n == 0:
         warns.append("描けるデータがありません")
+    elif hl and not any(l.startswith('    "%s" :' % label(hl)) for l in out):
+        warns.append("強調する項目「%s」が、データの中にありません" % hl)
     return "\n".join(out), warns
 
 
