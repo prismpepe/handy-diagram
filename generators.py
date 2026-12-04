@@ -319,7 +319,7 @@ for _id, _disp, _aliases, _how in FLOW_SHAPES:
 for _id, _disp, _aliases, _how in FLOW_SHAPES:
     _SHAPE_BY_NAME.setdefault(_shape_key(_disp.split("（")[0]), _id)      # かっこの前だけ（「ひし形」「円柱」など）は、あいているものだけ
 _SHAPE_HOW = {sid: how for sid, _d, _a, how in FLOW_SHAPES}
-_TERMINALS = {"開始", "終了", "終わり", "スタート", "ゴール", "start", "end", "begin", "finish"}
+_TERMINALS = {"開始", "終了", "終わり", "おわり", "おしまい", "終点", "始点", "始まり", "はじまり", "完了", "スタート", "ゴール", "start", "end", "begin", "finish"}
 
 
 def shape_of(text):
