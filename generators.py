@@ -1,0 +1,359 @@
+"""表・テキスト・フォルダーから、Mermaid の図のコードを作る。
+
+画面に依存しない（文字列を受け取り、文字列を返す）。試験は tests/test_generators.py と、実際の Mermaid で描けるかの
+画面テスト（tests/gui_check_generate.py）。
+
+どの関数も (コード, 警告の一覧) を返す。**読み取れない行は、黙って捨てず、警告に出す**（図から消えたことに、気づけるように）。
+"""
+import csv
+import io
+import os
+import re
+
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".idea", ".vscode", "dist", "build"}
+
+
+# ---------------------------------------------------------------- 表の読み取り
+def parse_table(text):
+    """タブ区切り（Excel からの貼り付け）またはカンマ区切りの文字列を、行の一覧にする。空行は除く。"""
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+    if not text.strip():
+        return []
+    first = next((ln for ln in text.split("\n") if ln.strip()), "")
+    delim = "\t" if "\t" in first else ","
+    rows = []
+    for row in csv.reader(io.StringIO(text), delimiter=delim):
+        cells = [c.strip() for c in row]
+        if any(cells):
+            rows.append(cells)
+    return rows
+
+
+_NUM = re.compile(r"^[-+]?\d[\d,]*(\.\d+)?%?$")
+_DATE = re.compile(r"^\d{4}[-/.年]\d{1,2}([-/.月]\d{1,2}日?)?$|^\d{1,2}[/月]\d{1,2}日?$")
+
+
+def guess_header(rows):
+    """1 行目が見出しか。1 行目に数値・日付が 1 つも無く、2 行目に有れば、見出しとみなす。"""
+    if len(rows) < 2:
+        return False
+    def has_value(row):
+        return any(_NUM.match(c) or _DATE.match(c) for c in row if c)
+    return not has_value(rows[0]) and has_value(rows[1])
+
+
+def split_header(rows, has_header):
+    if has_header and rows:
+        return rows[0], rows[1:]
+    return None, rows
+
+
+def column_names(rows, has_header):
+    """列の名前（見出しがあれば、それ。なければ「列 1」…）。"""
+    n = max((len(r) for r in rows), default=0)
+    head = rows[0] if has_header and rows else []
+    return [head[i] if i < len(head) and head[i] else "列 %d" % (i + 1) for i in range(n)]
+
+
+# ---------------------------------------------------------------- 文字の扱い
+def label(text):
+    """ノードの文字。引用符・改行・先頭末尾の空白を、Mermaid が読める形にする（#quot; で引用符を表す）。"""
+    s = re.sub(r"\s+", " ", str(text)).strip()
+    return s.replace('"', "#quot;")
+
+
+def plain(text):
+    """ガント・タイムラインの文字（':' ';' '#' が構文になるので、全角にする）。"""
+    s = re.sub(r"\s+", " ", str(text)).strip()
+    return s.replace(":", "：").replace(";", "；").replace("#", "＃")
+
+
+def _cell(row, i):
+    return row[i].strip() if i is not None and 0 <= i < len(row) else ""
+
+
+# ---------------------------------------------------------------- 日付
+def norm_date(s):
+    """2026/12/1・2026-12-01・2026年12月1日 を YYYY-MM-DD にする。読めなければ None。"""
+    m = re.match(r"^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$", s.strip())
+    if not m:
+        return None
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if not (1 <= mo <= 12 and 1 <= d <= 31):
+        return None
+    return "%04d-%02d-%02d" % (y, mo, d)
+
+
+_DURATION = re.compile(r"^\d+\s*[dwhms]$", re.I)
+STATUS = {"完了": "done", "済": "done", "done": "done", "進行中": "active", "着手": "active", "active": "active",
+          "重要": "crit", "遅延": "crit", "crit": "crit"}
+
+
+# ---------------------------------------------------------------- ガントチャート
+def gantt(rows, task, start, end, section=None, status=None, title=""):
+    """rows: 見出しを除いた行。task・start・end・section・status は列の番号（無ければ None）。
+    end は、終了日、または期間（5d・2w など）。"""
+    warns = []
+    out = ["gantt"]
+    if title.strip():
+        out.append("    title " + plain(title))
+    out += ["    dateFormat YYYY-MM-DD", "    axisFormat %m/%d"]
+    last_section = None
+    n = 0
+    for no, row in enumerate(rows, 1):
+        name = _cell(row, task)
+        if not name:
+            warns.append("%d 行目: タスク名が空なので、読み飛ばしました" % no)
+            continue
+        s = norm_date(_cell(row, start))
+        e_raw = _cell(row, end)
+        if s is None:
+            warns.append("%d 行目（%s）: 開始日を読めないので、読み飛ばしました（%s）" % (no, name, _cell(row, start) or "空"))
+            continue
+        if _DURATION.match(e_raw):
+            e = e_raw.replace(" ", "")
+        else:
+            e = norm_date(e_raw)
+            if e is None:
+                warns.append("%d 行目（%s）: 終了日（期間）を読めないので、読み飛ばしました（%s）" % (no, name, e_raw or "空"))
+                continue
+            if e < s:
+                warns.append("%d 行目（%s）: 終了日が開始日より前です（そのまま出します）" % (no, name))
+        sec = _cell(row, section)
+        if section is not None and sec != last_section:
+            out.append("    section " + plain(sec or "（未分類）"))
+            last_section = sec
+        n += 1
+        tags = STATUS.get(_cell(row, status).lower(), "")
+        out.append("    %s :%s%s, %s, %s" % (plain(name), (tags + ", ") if tags else "", "t%d" % n, s, e))
+    if n == 0:
+        warns.append("描けるタスクがありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- 円グラフ
+def pie(rows, name, value, title=""):
+    warns = []
+    out = ["pie showData" + ((" title " + plain(title)) if title.strip() else "")]
+    n = 0
+    for no, row in enumerate(rows, 1):
+        nm = _cell(row, name)
+        v = _cell(row, value).replace(",", "").rstrip("%")
+        try:
+            num = float(v)
+        except ValueError:
+            warns.append("%d 行目（%s）: 数値を読めないので、読み飛ばしました（%s）" % (no, nm or "空", _cell(row, value) or "空"))
+            continue
+        if not nm or num <= 0:
+            warns.append("%d 行目: 名前が空、または 0 以下なので、読み飛ばしました" % no)
+            continue
+        n += 1
+        out.append('    "%s" : %s' % (label(nm), ("%g" % num)))
+    if n == 0:
+        warns.append("描けるデータがありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- フローチャート（辺の一覧）
+def flowchart(rows, src, dst, edge=None, direction="LR"):
+    """各行が 1 本の矢印（元 → 先、ラベルは任意）。同じ名前の箱は 1 つにまとめる。"""
+    warns = []
+    ids = {}
+    nodes = []
+    edges = []
+
+    def node(text):
+        if text not in ids:
+            ids[text] = "n%d" % (len(ids) + 1)
+            nodes.append('    %s["%s"]' % (ids[text], label(text)))
+        return ids[text]
+
+    for no, row in enumerate(rows, 1):
+        a, b = _cell(row, src), _cell(row, dst)
+        if not a or not b:
+            warns.append("%d 行目: 元か先が空なので、読み飛ばしました" % no)
+            continue
+        lab = _cell(row, edge)
+        ia, ib = node(a), node(b)
+        edges.append("    %s -->%s %s" % (ia, ('|"%s"|' % label(lab)) if lab else "", ib))
+    if not edges:
+        warns.append("描ける矢印がありません")
+    d = direction if direction in ("LR", "TD", "RL", "BT") else "LR"
+    return "\n".join(["flowchart " + d] + nodes + edges), warns
+
+
+# ---------------------------------------------------------------- タイムライン
+def timeline(rows, when, what, section=None, title=""):
+    warns = []
+    out = ["timeline"]
+    if title.strip():
+        out.append("    title " + plain(title))
+    last_sec = None
+    last_when = None
+    n = 0
+    for no, row in enumerate(rows, 1):
+        w, t = _cell(row, when), _cell(row, what)
+        if not w or not t:
+            warns.append("%d 行目: 日付か内容が空なので、読み飛ばしました" % no)
+            continue
+        sec = _cell(row, section)
+        if section is not None and sec and sec != last_sec:
+            out.append("    section " + plain(sec))
+            last_sec = sec
+            last_when = None
+        n += 1
+        if w == last_when:
+            out.append("         : " + plain(t))
+        else:
+            out.append("        %s : %s" % (plain(w), plain(t)))
+            last_when = w
+    if n == 0:
+        warns.append("描ける行がありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- 階層（インデントしたテキスト・フォルダー）
+def parse_outline(text):
+    """インデントした箇条書きを (深さ, 文字) の一覧にする。タブ 1 つ、または空白 2 つ（以上）が 1 段。'- ' '* ' '・' は取り除く。"""
+    items = []
+    unit = None
+    for raw in (text or "").replace("\r\n", "\n").split("\n"):
+        if not raw.strip():
+            continue
+        m = re.match(r"^([ \t]*)", raw)
+        indent = m.group(1)
+        body = re.sub(r"^([-*+・●]|\d+[.)])\s+", "", raw[len(indent):].strip())
+        if not body:
+            continue
+        width = len(indent.replace("\t", "    "))
+        if width and unit is None:
+            unit = width
+        items.append((width, body))
+    unit = unit or 1
+    # 幅を段に直す（飛び越えた深さは、1 段だけ深いものとして扱う）
+    out = []
+    stack = []
+    for width, body in items:
+        while stack and stack[-1] >= width:
+            stack.pop()
+        depth = len(stack)
+        stack.append(width)
+        out.append((depth, body))
+    return out
+
+
+def mindmap(items, title="", warn_limit=400):
+    """items: (深さ, 文字) の一覧。最上位が複数あれば、title（無ければ「全体」）を根にする。"""
+    warns = []
+    if not items:
+        return "mindmap\n  root((空))", ["内容がありません"]
+    tops = [i for i in items if i[0] == 0]
+    out = ["mindmap"]
+    if len(tops) == 1 and items[0][0] == 0:
+        out.append('  root(("%s"))' % label(items[0][1]))
+        body, shift = items[1:], 1          # 根の子は、深さ 1 から。インデントは 4 つ
+    else:
+        out.append('  root(("%s"))' % label(title or "全体"))
+        body, shift = items, 2              # 最上位が複数なら、表題を根にして、全部をその下へ
+    for k, (depth, text) in enumerate(body, 1):
+        out.append('%sn%d["%s"]' % ("  " * (depth + shift), k, label(text)))
+    if len(items) > warn_limit:
+        warns.append("%d 個あります。図が大きくなりすぎるので、減らすことをおすすめします" % len(items))
+    return "\n".join(out), warns
+
+
+def tree_flowchart(items, title="", direction="TD"):
+    """(深さ, 文字) の一覧を、親 --> 子 の流れ図にする。"""
+    if not items:
+        return "flowchart TD\n    n1[\"空\"]", ["内容がありません"]
+    d = direction if direction in ("LR", "TD", "RL", "BT") else "TD"
+    out = ["flowchart " + d]
+    stack = []          # (深さ, id)
+    root_needed = len([i for i in items if i[0] == 0]) != 1
+    n = 0
+    if root_needed:
+        n += 1
+        out.append('    n%d["%s"]' % (n, label(title or "全体")))
+        stack.append((-1, "n%d" % n))
+    for depth, text in items:
+        n += 1
+        nid = "n%d" % n
+        out.append('    %s["%s"]' % (nid, label(text)))
+        while stack and stack[-1][0] >= depth:
+            stack.pop()
+        if stack:
+            out.append("    %s --> %s" % (stack[-1][1], nid))
+        stack.append((depth, nid))
+    return "\n".join(out), []
+
+
+def scan_folder(path, depth=3, max_nodes=300, dirs_only=False):
+    """フォルダーを (深さ, 名前) の一覧にする。先頭は、そのフォルダー自身。(一覧, 警告の一覧)。"""
+    warns = []
+    path = os.path.abspath(path)
+    items = [(0, os.path.basename(path.rstrip("\\/")) or path)]
+    count = 1
+
+    def walk(folder, d):
+        nonlocal count
+        if d > depth:
+            return
+        try:
+            entries = sorted(os.scandir(folder), key=lambda e: (not e.is_dir(), e.name.lower()))
+        except OSError as e:
+            warns.append("読めないフォルダー: %s" % folder)
+            return
+        for e in entries:
+            if e.name.startswith(".") or e.name in SKIP_DIRS:
+                continue
+            isd = e.is_dir(follow_symlinks=False)
+            if dirs_only and not isd:
+                continue
+            if count >= max_nodes:
+                if not any("上限" in w for w in warns):
+                    warns.append("%d 個で打ち切りました（上限）。深さを浅くするか、フォルダーだけにしてください" % max_nodes)
+                return
+            count += 1
+            items.append((d, e.name))
+            if isd:
+                walk(e.path, d + 1)
+
+    walk(path, 1)
+    return items, warns
+
+
+# ---------------------------------------------------------------- 列の自動選び
+_COLUMN_HINTS = {
+    "gantt": {"task": r"タスク|作業|名前|項目|task|name", "start": r"開始|着手|start|from",
+              "end": r"終了|完了|期限|期間|end|to|duration", "section": r"セクション|担当|分類|工程|フェーズ|section|phase|group",
+              "status": r"状態|状況|進捗|status"},
+    "pie": {"name": r"名前|項目|分類|ラベル|name|label|category", "value": r"値|数|量|額|売上|件数|割合|value|count|amount"},
+    "flowchart": {"src": r"元|から|前|from|src|source", "dst": r"先|へ|次|to|dst|target", "edge": r"ラベル|条件|内容|label|edge"},
+    "timeline": {"when": r"日付|時期|年月|年|日|when|date|year", "what": r"内容|出来事|イベント|事項|what|event|title", "section": r"期|区分|分類|section|phase"},
+}
+_DEFAULT_ORDER = {
+    "gantt": ["task", "start", "end"], "pie": ["name", "value"], "flowchart": ["src", "dst"], "timeline": ["when", "what"],
+}
+
+
+def default_columns(kind, names):
+    """列の名前から、各役割（task・start など）に当てる列の番号を選ぶ。見つからなければ、先頭から順に当てる（任意の役割は None）。"""
+    hints = _COLUMN_HINTS.get(kind, {})
+    result = {}
+    used = set()
+    for role, pattern in hints.items():
+        for i, n in enumerate(names):
+            if i not in used and re.search(pattern, n, re.I):
+                result[role] = i
+                used.add(i)
+                break
+    for pos, role in enumerate(_DEFAULT_ORDER.get(kind, [])):         # 必須の役割は、見つからなければ、順番どおりに
+        if role not in result:
+            for i in range(len(names)):
+                if i not in used:
+                    result[role] = i
+                    used.add(i)
+                    break
+    for role in hints:
+        result.setdefault(role, None)
+    return result

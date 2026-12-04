@@ -1,0 +1,41 @@
+import handy_diagram as app
+
+
+def test_ガントを作る():
+    r = app.generate("gantt", "タスク\t開始\t終了\n設計\t2026-12-01\t3d\n", {"has_header": True, "columns": {"task": 0, "start": 1, "end": 2}})
+    assert r["error"] == "" and r["code"].startswith("gantt") and "設計" in r["code"]
+
+
+def test_列の選びが足りなければエラー():
+    r = app.generate("gantt", "a\tb\n", {"columns": {"task": 0}})
+    assert "列を選んで" in r["error"]
+
+
+def test_知らない種類と空の入力():
+    assert "知らない" in app.generate("x", "a", {})["error"]
+    assert app.generate("pie", "", {})["error"]
+
+
+def test_大きすぎる入力は断る():
+    assert "大きすぎ" in app.generate("outline", "a" * (app.MAX_INPUT + 1), {})["error"]
+
+
+def test_階層の形を切り替える():
+    assert app.generate("outline", "A\n  B", {"shape": "flow"})["code"].startswith("flowchart")
+    assert app.generate("outline", "A\n  B", {})["code"].startswith("mindmap")
+
+
+def test_フォルダーが無ければエラー(tmp_path):
+    assert app.generate("folder", "", {"folder": str(tmp_path / "none")})["error"]
+    assert app.generate("folder", "", {"folder": str(tmp_path)})["error"] == ""
+
+
+def test_保存は取り消しなら空_書けば内容が入る(tmp_path, monkeypatch):
+    api = app.Api()
+    monkeypatch.setattr(app.dialogs, "pick_save", lambda *a, **k: None)
+    assert api.save_text("mmd", "a.mmd", "x") == {"path": ""}
+    p = tmp_path / "a.mmd"
+    monkeypatch.setattr(app.dialogs, "pick_save", lambda *a, **k: str(p))
+    assert api.save_text("mmd", "a.mmd", "flowchart LR\n")["path"] == str(p)
+    assert p.read_text(encoding="utf-8") == "flowchart LR\n"
+    assert "error" in api.save_text("exe", "a", "x")

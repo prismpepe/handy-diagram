@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__APP_NAME__ v__APP_VERSION__</title>
+<style>
+:root { --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de; --panel: #f6f8fa; --accent: #1f6feb; --accent-fg: #fff;
+  --warn: #9a6700; --warn-bg: #fff8c5; --danger: #cf222e; --link: #0b66c3; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e; --border: #30363d; --panel: #161b22; --accent: #2f81f7; --accent-fg: #fff;
+    --warn: #e3b341; --warn-bg: #3a2f10; --danger: #ff7b72; --link: #58a6ff; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.5 "Yu Gothic UI", "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+button, select, input, textarea { font: inherit; color: var(--fg); }
+button { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button:disabled { opacity: .5; cursor: default; }
+select, input[type=text], input[type=number], textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+#toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+#toolbar .brand { font-weight: 700; margin-right: 10px; }
+#toolbar .tab { border-radius: 16px; padding: 4px 14px; background: transparent; }
+#toolbar .tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+#toolbar .grow { flex: 1; }
+#main { flex: 1; min-height: 0; display: flex; }
+#left { width: 400px; min-width: 300px; border-right: 1px solid var(--border); padding: 12px 14px; overflow: auto; }
+#right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+h2 { margin: 0 0 4px; font-size: 16px; }
+.hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+label.row > span.k { width: 110px; flex: none; color: var(--muted); }
+label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
+#txt { width: 100%; height: 190px; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: vertical; white-space: pre; }
+#warns { margin: 10px 0 0; }
+#warns .w { background: var(--warn-bg); color: var(--warn); border-radius: 6px; padding: 3px 8px; margin: 3px 0; font-size: 12px; }
+#preview { flex: 1; min-height: 120px; overflow: auto; padding: 14px; background: var(--bg); position: relative; }
+#preview svg { max-width: 100%; height: auto; }
+#perr { color: var(--danger); white-space: pre-wrap; font: 12px/1.45 Consolas, monospace; }
+#empty { color: var(--muted); }
+.codebar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+.codebar .grow { flex: 1; }
+.codebar small { color: var(--muted); }
+#code { height: 200px; border: 0; border-top: 1px solid var(--border); border-radius: 0; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: vertical; white-space: pre; }
+#status { padding: 3px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 24px; }
+#cols { margin-top: 6px; }
+.sub { display: none; }
+.sub.on { display: block; }
+#aveil { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; }
+#aveil[hidden] { display: none; }
+#adlg { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; width: min(640px, 94vw); }
+#adlg h3 { margin: 0; font-size: 18px; }
+#adlg .ver { color: var(--muted); margin: 0 0 8px; }
+#adlg dl { margin: 0 0 6px; display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; }
+#adlg dt { color: var(--muted); }
+#adlg dd { margin: 0; }
+#adlg a { color: var(--link); text-decoration: underline; cursor: pointer; }
+#adlg .btns { display: flex; justify-content: flex-end; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <span class="brand">__APP_NAME__</span>
+  <span id="tabs"></span>
+  <span class="grow"></span>
+  <button id="btnAbout" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button>
+</div>
+<div id="main">
+  <section id="left">
+    <h2 id="kTitle"></h2>
+    <p class="hint" id="kHint"></p>
+
+    <div class="sub" id="subTable">
+      <textarea id="txt" spellcheck="false" placeholder="Excel の表を、ここへ貼り付けます（タブ区切り・カンマ区切り）"></textarea>
+      <label class="row"><input type="checkbox" id="hasHeader"> 1 行目は見出し</label>
+      <div id="cols"></div>
+    </div>
+
+    <div class="sub" id="subOutline">
+      <textarea id="txtOutline" spellcheck="false" placeholder="インデント（タブ、または空白 2 つ）で階層を書きます"></textarea>
+    </div>
+
+    <div class="sub" id="subFolder">
+      <label class="row"><span class="k">フォルダー</span><input type="text" id="folder" readonly placeholder="（未選択）"><button id="btnPick">選ぶ…</button></label>
+      <label class="row"><span class="k">深さ</span><select id="depth"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <label class="row"><span class="k"></span><span><input type="checkbox" id="dirsOnly"> フォルダーだけ</span></label>
+    </div>
+
+    <div id="opts">
+      <label class="row" id="rTitle"><span class="k">表題</span><input type="text" id="title" placeholder="（なくてもよい）"></label>
+      <label class="row" id="rDir"><span class="k">向き</span><select id="dir"><option value="LR">左から右へ</option><option value="TD">上から下へ</option></select></label>
+      <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="mind">マインドマップ</option><option value="flow">流れ図（親 → 子）</option></select></label>
+    </div>
+    <div><button id="btnSample">サンプルを入れる</button></div>
+    <div id="warns"></div>
+  </section>
+
+  <section id="right">
+    <div id="preview"><div id="empty">左で入力すると、ここに図が出ます。</div></div>
+    <div class="codebar">
+      <b>Mermaid のコード</b><small>（直せます。左の入力を変えると、作り直されます）</small>
+      <span class="grow"></span>
+      <button id="btnCopy">コードをコピー</button>
+      <button id="btnCopyMd">Markdown 用にコピー</button>
+      <button id="btnSaveMmd">.mmd 保存</button>
+      <button id="btnSaveMd">.md 保存</button>
+      <button id="btnSaveSvg">SVG 保存</button>
+    </div>
+    <textarea id="code" spellcheck="false"></textarea>
+  </section>
+</div>
+<div id="status"></div>
+
+<div id="aveil" hidden>
+  <div id="adlg" role="dialog" aria-label="このアプリについて">
+    <h3>__APP_NAME__</h3>
+    <p class="ver">バージョン __APP_VERSION__</p>
+    <dl>
+      <dt>ライセンス</dt><dd>MIT License</dd>
+      <dt>公開場所</dt><dd><a id="aRepo" class="ext"></a></dd>
+      <dt>図の描画</dt><dd>Mermaid 11（MIT License）</dd>
+    </dl>
+    <p class="hint">開発中の版です。第三者のライセンス表示は、公開の前に整えます。</p>
+    <div class="btns"><button id="aClose" class="primary">閉じる</button></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let api = null;
+
+// ---- 種類ごとの定義
+const KINDS = {
+  gantt: { label: 'ガントチャート', hint: '作業の一覧（タスク・開始・終了）から、ガントチャートを作ります。終了は日付、または 5d・2w のような期間です。',
+    table: true, roles: [['task', 'タスク', 0], ['start', '開始日', 0], ['end', '終了日・期間', 0], ['section', 'セクション', 1], ['status', '状態', 1]], title: true,
+    sample: 'タスク\t開始\t終了\t担当\t状態\n要件定義\t2026/12/01\t2026/12/10\t企画\t完了\n基本設計\t2026/12/11\t2026/12/24\t設計\t進行中\n実装\t2026/12/25\t20d\t開発\t\nテスト\t2027/01/20\t2027/01/31\t開発\t重要' },
+  pie: { label: '円グラフ', hint: '項目と数値から、円グラフを作ります（0 以下と数値でない行は、読み飛ばします）。',
+    table: true, roles: [['name', '項目名', 0], ['value', '数値', 0]], title: true,
+    sample: '項目\t件数\n問い合わせ\t120\n不具合報告\t45\n要望\t30\nその他\t5' },
+  flowchart: { label: '流れ図（矢印の一覧）', hint: '1 行が 1 本の矢印（元 → 先）。同じ名前の箱は、1 つにまとめます。',
+    table: true, roles: [['src', '元', 0], ['dst', '先', 0], ['edge', '矢印の文字', 1]], dir: true,
+    sample: '元\t先\t条件\n受付\t内容確認\t\n内容確認\t承認\t問題なし\n内容確認\t差戻し\t不備あり\n差戻し\t受付\t' },
+  timeline: { label: 'タイムライン', hint: '日付（時期）と出来事から、年表を作ります。同じ日付の行は、まとめて出します。',
+    table: true, roles: [['when', '日付・時期', 0], ['what', '内容', 0], ['section', '区分', 1]], title: true,
+    sample: '時期\t出来事\t区分\n2026-04\t企画開始\t前期\n2026-06\t試作\t前期\n2026-10\t公開\t後期\n2026-10\t利用者向け説明会\t後期' },
+  outline: { label: '階層（箇条書き）', hint: 'インデントした箇条書きから、マインドマップ、または流れ図を作ります。', outline: true, title: true, shape: true,
+    sample: '会社\n  営業部\n    東京\n    大阪\n  開発部\n    基盤\n    アプリ\n  管理部' },
+  folder: { label: 'フォルダー構成', hint: 'フォルダーの中身（名前だけ）から、構成図を作ります。.git などは除きます。', folder: true, title: true, shape: true, dir: true, sample: '' },
+};
+let kind = 'gantt';
+const texts = {};              // 種類ごとの入力（切り替えても、消えないように）
+let analysis = null, headerTouched = false, genSeq = 0, mmSeq = 0;
+
+function status(t, ms) { const s = $('status'); s.textContent = t || ''; if (t && ms) setTimeout(() => { if (s.textContent === t) s.textContent = ''; }, ms); }
+function debounce(fn, ms) { let t = null; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+// ---- 種類の切り替え
+function buildTabs() {
+  $('tabs').innerHTML = '';
+  for (const k of Object.keys(KINDS)) {
+    const b = document.createElement('button');
+    b.className = 'tab'; b.textContent = KINDS[k].label; b.dataset.k = k;
+    b.onclick = () => selectKind(k);
+    $('tabs').appendChild(b);
+  }
+}
+function selectKind(k) {
+  if (kind !== k) saveText();
+  kind = k;
+  const d = KINDS[k];
+  document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  $('kTitle').textContent = d.label; $('kHint').textContent = d.hint;
+  $('subTable').classList.toggle('on', !!d.table);
+  $('subOutline').classList.toggle('on', !!d.outline);
+  $('subFolder').classList.toggle('on', !!d.folder);
+  $('rTitle').style.display = d.title ? '' : 'none';
+  $('rDir').style.display = d.dir ? '' : 'none';
+  $('rShape').style.display = d.shape ? '' : 'none';
+  $('btnSample').style.display = d.folder ? 'none' : '';
+  if (d.dir) {
+    $('dir').innerHTML = k === 'flowchart' ? '<option value="LR">左から右へ</option><option value="TD">上から下へ</option>' : '<option value="TD">上から下へ</option><option value="LR">左から右へ</option>';
+  }
+  if (d.table) { $('txt').value = texts[k] !== undefined ? texts[k] : d.sample; headerTouched = false; refreshTable(); }
+  else if (d.outline) { $('txtOutline').value = texts[k] !== undefined ? texts[k] : d.sample; regenerate(); }
+  else regenerate();
+  try { api && api.set_prefs({ kind: k }); } catch (e) { }
+}
+function saveText() {
+  const d = KINDS[kind];
+  if (d.table) texts[kind] = $('txt').value; else if (d.outline) texts[kind] = $('txtOutline').value;
+}
+
+// ---- 表: 列の選び
+async function refreshTable() {
+  const text = $('txt').value;
+  const seq = ++genSeq;
+  const a = await api.analyze(kind, text);
+  if (seq !== genSeq) return;
+  analysis = a;
+  if (!headerTouched) $('hasHeader').checked = !!a.has_header;
+  buildCols(a);
+  regenerate();
+}
+function buildCols(a) {
+  // 見出しの有無で、列の名前が変わるので、画面の指定を反映した名前で作る
+  api.column_names($('txt').value, $('hasHeader').checked).then(names => {
+    const old = {};
+    document.querySelectorAll('#cols select').forEach(s => old[s.dataset.role] = s.value);
+    const box = $('cols'); box.innerHTML = '';
+    for (const [role, label, optional] of KINDS[kind].roles) {
+      const row = document.createElement('label'); row.className = 'row';
+      row.innerHTML = '<span class="k"></span>'; row.firstChild.textContent = label + (optional ? '（任意）' : '');
+      const sel = document.createElement('select'); sel.dataset.role = role;
+      if (optional) sel.add(new Option('（なし）', ''));
+      names.forEach((n, i) => sel.add(new Option(n, String(i))));
+      const auto = a.columns[role];
+      const keep = old[role] !== undefined && (old[role] === '' ? !!optional : Number(old[role]) < names.length);
+      sel.value = keep ? old[role] : (auto === null || auto === undefined ? '' : String(auto));
+      sel.onchange = regenerate;
+      row.appendChild(sel); box.appendChild(row);
+    }
+    regenerate();
+  });
+}
+
+// ---- 図のコードを作る
+function options() {
+  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value,
+    folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
+    has_header: $('hasHeader').checked, columns: {} };
+  document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
+  return o;
+}
+async function regenerate() {
+  const d = KINDS[kind], seq = ++genSeq;
+  const text = d.table ? $('txt').value : d.outline ? $('txtOutline').value : '';
+  const r = await api.generate(kind, text, options());
+  if (seq !== genSeq) return;
+  const w = $('warns'); w.innerHTML = '';
+  for (const t of r.warnings || []) { const e = document.createElement('div'); e.className = 'w'; e.textContent = t; w.appendChild(e); }
+  if (r.error) { $('code').value = ''; showPreviewMessage(r.error, false); return; }
+  $('code').value = r.code;
+  renderCode();
+}
+
+// ---- Mermaid で描く
+let mermaidReady = null;
+function loadMermaid() {
+  if (!mermaidReady) mermaidReady = api.get_mermaid().then(src => {
+    const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s);
+    initMermaid(false);
+  });
+  return mermaidReady;
+}
+function initMermaid(portable) {
+  const cfg = { startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true,
+    theme: matchMedia('(prefers-color-scheme: dark)').matches && !portable ? 'dark' : 'default',
+    fontFamily: '"Yu Gothic UI", "Segoe UI", sans-serif' };
+  if (portable) { cfg.htmlLabels = false; cfg.flowchart = { htmlLabels: false }; }
+  mermaid.initialize(cfg);
+}
+function showPreviewMessage(msg, isError) {
+  const p = $('preview'); p.innerHTML = '';
+  const d = document.createElement('div'); d.id = isError ? 'perr' : 'empty'; d.textContent = msg; p.appendChild(d);
+}
+async function renderCode() {
+  const code = $('code').value, seq = ++mmSeq;
+  if (!code.trim()) { showPreviewMessage('左で入力すると、ここに図が出ます。', false); return; }
+  await loadMermaid();
+  try {
+    await mermaid.parse(code);
+    const { svg } = await mermaid.render('mm' + seq, code);
+    if (seq !== mmSeq) return;
+    $('preview').innerHTML = svg;
+  } catch (e) {
+    if (seq !== mmSeq) return;
+    showPreviewMessage('図にできません。\n' + String((e && (e.message || e.str)) || e).slice(0, 600), true);
+  }
+}
+async function svgForExport() {
+  await loadMermaid();
+  initMermaid(true);
+  try {
+    const { svg } = await mermaid.render('mx' + (++mmSeq), $('code').value);
+    let s = svg;
+    if (!/xmlns=/.test(s.slice(0, 300))) s = s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + s + '\n';
+  } finally { initMermaid(false); }
+}
+
+// ---- ボタン
+const fence = c => '```mermaid\n' + c + '\n```\n';
+async function save(kindName, name, text) {
+  const r = await api.save_text(kindName, name, text);
+  if (r.error) status(r.error, 8000); else if (r.path) status('保存しました: ' + r.path, 8000);
+}
+$('btnCopy').onclick = async () => { status((await api.copy_text($('code').value)) ? 'コードをコピーしました' : 'コピーできませんでした', 4000); };
+$('btnCopyMd').onclick = async () => { status((await api.copy_text(fence($('code').value))) ? 'Markdown 用にコピーしました（```mermaid で囲んでいます）' : 'コピーできませんでした', 4000); };
+$('btnSaveMmd').onclick = () => save('mmd', 'diagram.mmd', $('code').value + '\n');
+$('btnSaveMd').onclick = () => save('md', 'diagram.md', fence($('code').value));
+$('btnSaveSvg').onclick = async () => {
+  try { await save('svg', 'diagram.svg', await svgForExport()); } catch (e) { status('SVG にできませんでした: ' + ((e && e.message) || e), 8000); }
+};
+$('btnSample').onclick = () => {
+  const d = KINDS[kind];
+  if (d.table) { $('txt').value = d.sample; headerTouched = false; refreshTable(); }
+  else if (d.outline) { $('txtOutline').value = d.sample; regenerate(); }
+};
+$('btnPick').onclick = async () => { const p = await api.pick_folder(); if (p) { $('folder').value = p; regenerate(); } };
+
+// ---- 入力の変化
+const onText = debounce(() => { headerTouched = false; refreshTable(); }, 300);
+$('txt').addEventListener('input', onText);
+$('hasHeader').addEventListener('change', () => { headerTouched = true; buildCols(analysis || { columns: {} }); });
+$('txtOutline').addEventListener('input', debounce(regenerate, 300));
+for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly']) $(id).addEventListener('input', debounce(regenerate, 200));
+$('code').addEventListener('input', debounce(renderCode, 300));
+
+// ---- このアプリについて
+function openAbout() { $('aveil').hidden = false; $('aClose').focus(); }
+function closeAbout() { $('aveil').hidden = true; }
+$('btnAbout').onclick = openAbout;
+$('aClose').onclick = closeAbout;
+$('aveil').addEventListener('mousedown', e => { if (e.target === $('aveil')) closeAbout(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('aveil').hidden) { e.preventDefault(); closeAbout(); } });
+$('aRepo').addEventListener('click', e => { e.preventDefault(); api.open_external($('aRepo').textContent); });
+
+// ---- 起動
+async function boot() {
+  buildTabs();
+  const info = await api.get_info();
+  $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;
+  const prefs = await api.get_prefs();
+  selectKind(KINDS[prefs.kind] ? prefs.kind : 'gantt');
+}
+window.addEventListener('pywebviewready', () => { api = window.pywebview.api; boot(); });
+</script>
+</body>
+</html>

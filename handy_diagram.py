@@ -1,0 +1,190 @@
+"""Handy Diagram（Windows）: 表・箇条書き・フォルダーから、Mermaid の図を作る。
+
+使い方:
+    HandyDiagram.exe
+
+画面は Edge の WebView2。図のコードを作る部分は generators.py（画面に依存しない）。
+Mermaid は、画面が描くときに初めて読み込む。共通部品は handy_core（Handy Core）。
+"""
+import os
+import sys
+
+from handy_core import clipboard, dialogs, runtime
+
+import generators as G
+
+APP_NAME = "Handy Diagram"
+APP_VERSION = "0.1.0"
+APP_TITLE = "%s v%s" % (APP_NAME, APP_VERSION)
+APP_DIR = "HandyDiagram"
+REPO_URL = "https://github.com/prismpepe/handy-diagram"
+
+settings = runtime.Settings(APP_DIR)
+
+TABLE_KINDS = ("gantt", "pie", "flowchart", "timeline")
+KINDS = TABLE_KINDS + ("outline", "folder")
+MAX_INPUT = 2 * 1024 * 1024          # 貼り付けの上限（これ以上は、図にしても読めない）
+
+
+def resource_path(name):
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, name)
+
+
+def _int(v):
+    """画面から来る列の番号（数値・数字の文字列・空）を、整数か None にする。"""
+    if v is None or v == "" or isinstance(v, bool):
+        return None
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def generate(kind, text, opts):
+    """画面から呼ぶ中心の関数。{"code", "warnings", "error"} を返す。"""
+    opts = opts or {}
+    text = text or ""
+    if kind not in KINDS:
+        return {"code": "", "warnings": [], "error": "知らない種類です: %s" % kind}
+    if len(text) > MAX_INPUT:
+        return {"code": "", "warnings": [], "error": "入力が大きすぎます（2MB まで）"}
+    title = str(opts.get("title") or "")
+    try:
+        if kind in TABLE_KINDS:
+            rows = G.parse_table(text)
+            if not rows:
+                return {"code": "", "warnings": [], "error": "表を貼り付けてください"}
+            has_header = bool(opts.get("has_header"))
+            _, body = G.split_header(rows, has_header)
+            c = {k: _int(v) for k, v in (opts.get("columns") or {}).items()}
+            if kind == "gantt":
+                if c.get("task") is None or c.get("start") is None or c.get("end") is None:
+                    return {"code": "", "warnings": [], "error": "タスク・開始・終了の列を選んでください"}
+                code, warns = G.gantt(body, c["task"], c["start"], c["end"], c.get("section"), c.get("status"), title)
+            elif kind == "pie":
+                if c.get("name") is None or c.get("value") is None:
+                    return {"code": "", "warnings": [], "error": "名前と数値の列を選んでください"}
+                code, warns = G.pie(body, c["name"], c["value"], title)
+            elif kind == "flowchart":
+                if c.get("src") is None or c.get("dst") is None:
+                    return {"code": "", "warnings": [], "error": "元と先の列を選んでください"}
+                code, warns = G.flowchart(body, c["src"], c["dst"], c.get("edge"), str(opts.get("direction") or "LR"))
+            else:
+                if c.get("when") is None or c.get("what") is None:
+                    return {"code": "", "warnings": [], "error": "日付と内容の列を選んでください"}
+                code, warns = G.timeline(body, c["when"], c["what"], c.get("section"), title)
+        else:
+            if kind == "outline":
+                items = G.parse_outline(text)
+                warns0 = []
+            else:
+                folder = str(opts.get("folder") or "")
+                if not os.path.isdir(folder):
+                    return {"code": "", "warnings": [], "error": "フォルダーを選んでください"}
+                items, warns0 = G.scan_folder(folder, depth=max(1, min(_int(opts.get("depth")) or 3, 8)),
+                                              dirs_only=bool(opts.get("dirs_only")))
+            if not items:
+                return {"code": "", "warnings": [], "error": "内容がありません"}
+            if opts.get("shape") == "flow":
+                code, warns = G.tree_flowchart(items, title, str(opts.get("direction") or "TD"))
+            else:
+                code, warns = G.mindmap(items, title)
+            warns = warns0 + warns
+        return {"code": code, "warnings": warns, "error": ""}
+    except Exception as e:                         # 想定外の入力でも、画面を止めない
+        return {"code": "", "warnings": [], "error": "図を作れませんでした: %s" % e}
+
+
+class Api:
+    def __init__(self):
+        self._window = None
+        self._mermaid = None
+
+    # ---- 画面に渡すもの
+    def get_info(self):
+        return {"name": APP_NAME, "version": APP_VERSION, "repo": REPO_URL}
+
+    def get_mermaid(self):
+        """Mermaid 本体（3.5MB）。図を描くときに、画面が 1 度だけ取りに来る。"""
+        if self._mermaid is None:
+            with open(resource_path("vendor/mermaid.min.js"), encoding="utf-8") as f:
+                self._mermaid = f.read()
+        return self._mermaid
+
+    def get_prefs(self):
+        return settings.load().get("prefs", {})
+
+    def set_prefs(self, prefs):
+        if isinstance(prefs, dict):
+            data = settings.load()
+            data["prefs"] = {k: v for k, v in prefs.items() if isinstance(k, str) and isinstance(v, (str, int, bool))}
+            settings.save(data)
+        return True
+
+    # ---- 表の読み取り・図のコード
+    def analyze(self, kind, text):
+        """貼り付けた表の、列の名前・見出しの有無の推測・各役割に当てる列を返す。"""
+        rows = G.parse_table(text or "")
+        has_header = G.guess_header(rows)
+        names = G.column_names(rows, has_header)
+        return {"rows": len(rows), "has_header": has_header, "names": names,
+                "columns": G.default_columns(kind, names), "sample": rows[:4]}
+
+    def column_names(self, text, has_header):
+        return G.column_names(G.parse_table(text or ""), bool(has_header))
+
+    def generate(self, kind, text, opts):
+        return generate(kind, text, opts)
+
+    # ---- ファイル・クリップボード
+    def pick_folder(self):
+        return dialogs.pick_folder(None)
+
+    def copy_text(self, text):
+        try:
+            clipboard.set_text(str(text))
+            return True
+        except Exception:
+            return False
+
+    def save_text(self, kind, name, text):
+        """名前を付けて保存。kind は mmd・md・svg。戻り値は、保存したパス（取り消しなら空）。"""
+        if kind not in ("mmd", "md", "svg"):
+            return {"error": "知らない形式です"}
+        path = dialogs.pick_save(None, name or ("diagram." + kind), kind)
+        if not path:
+            return {"path": ""}
+        try:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(str(text))
+        except OSError as e:
+            return {"error": "保存できませんでした: %s" % e}
+        return {"path": path}
+
+    def open_external(self, url):
+        return runtime.open_external(url)
+
+
+def build_html():
+    with open(resource_path("ui.html"), encoding="utf-8") as f:
+        return f.read().replace("__APP_VERSION__", APP_VERSION).replace("__APP_NAME__", APP_NAME)
+
+
+def main():
+    runtime.set_dpi_mode()
+    import webview
+    geo = settings.load().get("window") or {}
+    width = geo.get("width") if isinstance(geo.get("width"), int) and 800 <= geo["width"] <= 4000 else 1280
+    height = geo.get("height") if isinstance(geo.get("height"), int) and 500 <= geo["height"] <= 3000 else 820
+    api = Api()
+    window = webview.create_window(APP_TITLE, html=build_html(), js_api=api, width=width, height=height, min_size=(900, 560))
+    api._window = window
+    keeper = runtime.WindowKeeper(window, width, height, bool(geo.get("maximized")), settings)
+    window.events.loaded += keeper.on_loaded
+    window.events.closing += keeper.on_closing
+    webview.start()
+
+
+if __name__ == "__main__":
+    main()

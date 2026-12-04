@@ -1,0 +1,136 @@
+"""各種類の図が、実際の画面（Edge WebView2 と Mermaid 11）で描けるかを確かめる。
+
+    .venv\\Scripts\\python tests\\gui_check_generate.py
+
+コードを作れても、Mermaid が読めなければ、図にならない。サンプルと、特殊な文字を入れた入力で、実際に描いて確かめる。
+設定の置き場所は一時フォルダーへ向ける（利用者の設定を書き換えない）。
+"""
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+
+sys.path.insert(0, '.')
+sys.path.insert(0, 'tests')
+os.environ['APPDATA'] = tempfile.mkdtemp(prefix='hd_appdata_')
+import webview
+import handy_diagram as app
+import handy_core.nodialog  # noqa: F401  OS のダイアログを出さない
+
+api = app.Api()
+w = webview.create_window('t', html=app.build_html(), js_api=api, width=1280, height=820, x=20, y=20)
+api._window = w
+results = []
+
+
+def js(code):
+    return w.evaluate_js(code)
+
+
+def check(name, got, want):
+    ok = got == want
+    results.append(ok)
+    print(('OK ' if ok else 'NG ') + name + ('' if ok else '\n    実際: %r\n    期待: %r' % (got, want)), flush=True)
+
+
+def wait(code, timeout=40):
+    t = time.time()
+    while time.time() - t < timeout:
+        try:
+            if js(code):
+                return True
+        except Exception:
+            pass
+        time.sleep(.2)
+    return False
+
+
+def tab(k):
+    js("document.querySelector('#tabs .tab[data-k=\"%s\"]').click(); null" % k)
+
+
+def state():
+    return json.loads(js("JSON.stringify({svg: document.querySelectorAll('#preview svg').length, err: !!document.getElementById('perr'),"
+                         " errText: (document.getElementById('perr')||{}).textContent || '', code: document.getElementById('code').value,"
+                         " warns: [...document.querySelectorAll('#warns .w')].map(e => e.textContent)})"))
+
+
+def drive():
+    time.sleep(5)
+    check("起動すると、ガントチャートのサンプルが、図になる", wait("document.querySelectorAll('#preview svg').length === 1 && document.getElementById('code').value.startsWith('gantt')"), True)
+    st = state()
+    check("ガント: 4 つのタスクが、図に出る（セクションと日付の読み取りも）", ['要件定義' in js("document.getElementById('preview').textContent"), st['warns']], [True, []])
+    check("ガント: 見出し行を、自動で判定している", js("document.getElementById('hasHeader').checked"), True)
+    check("ガント: 列の選びが、自動で当たっている", js("[...document.querySelectorAll('#cols select')].map(s => s.dataset.role + '=' + s.value).join(',')"), 'task=0,start=1,end=2,section=3,status=4')
+
+    for k, head in (('pie', 'pie'), ('flowchart', 'flowchart'), ('timeline', 'timeline'), ('outline', 'mindmap')):
+        tab(k)
+        ok = wait("document.getElementById('code').value.startsWith('%s') && document.querySelectorAll('#preview svg').length === 1" % head, 30)
+        st = state()
+        check("%s: サンプルが、実際の Mermaid で描ける" % k, [ok, st['err'], st['errText'][:80]], [True, False, ''])
+
+    # 階層 → 流れ図
+    js("document.getElementById('shape').value = 'flow'; document.getElementById('shape').dispatchEvent(new Event('input')); null")
+    check("階層: 流れ図の形に切り替えても描ける", wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30), True)
+
+    # 特殊な文字（引用符・括弧・コロン・日本語）
+    tab('outline')
+    nasty = 'A "q" (x) [y] {z}\n  B: c; d #e\n  <b>タグ</b>\n    日本語（全角）'
+    js("document.getElementById('shape').value = 'mind'; document.getElementById('txtOutline').value = %s; document.getElementById('txtOutline').dispatchEvent(new Event('input')); null" % json.dumps(nasty))
+    ok = wait("document.getElementById('code').value.includes('#quot;') && document.querySelectorAll('#preview svg').length === 1", 30)
+    st = state()
+    check("特殊な文字（引用符・括弧・コロン・タグ）を含む階層も、図になる", [ok, st['err'], st['errText'][:100]], [True, False, ''])
+
+    tab('flowchart')
+    nasty_tbl = '元\t先\t条件\n"受付"\t(確認)\t[a]: b\n(確認)\t{承認}\t#1\n'
+    js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(nasty_tbl))
+    ok = wait("document.getElementById('code').value.includes('承認') && document.querySelectorAll('#preview svg').length === 1", 30)
+    st = state()
+    check("特殊な文字を含む矢印の一覧も、図になる", [ok, st['err'], st['errText'][:100]], [True, False, ''])
+
+    tab('gantt')
+    bad = 'タスク\t開始\t終了\nOK\t2026-12-01\t3d\n日付なし\tあした\t3d\n'
+    js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(bad))
+    wait("document.querySelectorAll('#warns .w').length >= 1", 20)
+    st = state()
+    check("読めない行は、警告に出て、読めた行だけ図になる", [len(st['warns']), '日付なし' in st['warns'][0], st['svg']], [1, True, 1])
+
+    # フォルダー
+    tmp = tempfile.mkdtemp(prefix='hd_tree_')
+    os.makedirs(os.path.join(tmp, 'src', 'deep'))
+    for p in ('README.md', os.path.join('src', 'a.py')):
+        open(os.path.join(tmp, p), 'w').write('x')
+    tab('folder')
+    js("document.getElementById('folder').value = %s; document.getElementById('depth').dispatchEvent(new Event('input')); null" % json.dumps(tmp))
+    ok = wait("document.getElementById('code').value.startsWith('mindmap') && document.querySelectorAll('#preview svg').length === 1", 30)
+    st = state()
+    check("フォルダー構成が、図になる（フォルダー名・ファイル名が入る）", [ok, 'src' in st['code'], 'README.md' in st['code'], st['err']], [True, True, True, False])
+
+    # 図にできないコードを手で書いた
+    js("document.getElementById('code').value = 'flowchart LR\\n  A --> \\n  B[[['; document.getElementById('code').dispatchEvent(new Event('input')); null")
+    wait("!!document.getElementById('perr')", 20)
+    check("手で直したコードが読めないときは、エラーを出す（図は消える）", [state()['err'], state()['svg']], [True, 0])
+
+    # SVG 書き出し（portable: foreignObject を使わない）
+    tab('flowchart')
+    wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30)
+    js("window.__svg = null; svgForExport().then(s => { window.__svg = s; }); null")
+    wait("window.__svg !== null", 30)
+    svg = js("window.__svg") or ''
+    check("SVG の書き出し: XML 宣言と svg 要素があり、foreignObject を使わない", [svg.startswith('<?xml'), '<svg' in svg, 'foreignObject' not in svg, 'xmlns=' in svg[:400]], [True, True, True, True])
+
+    print("RESULT", sum(results), "/", len(results), flush=True)
+    os._exit(0 if all(results) else 1)
+
+
+def watchdog():
+    time.sleep(300)
+    print('NG 時間切れ（試験が止まったため、終了した）', flush=True)
+    os._exit(1)
+
+
+threading.Thread(target=drive, daemon=True).start()
+threading.Thread(target=watchdog, daemon=True).start()
+webview.start()

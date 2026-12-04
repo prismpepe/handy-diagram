@@ -1,0 +1,192 @@
+import os
+
+import pytest
+
+import generators as G
+
+
+# ---------------------------------------------------------------- 表の読み取り
+def test_Excelの貼り付け_タブ区切り_を読む():
+    rows = G.parse_table("タスク\t開始\t終了\n設計\t2026/12/1\t2026/12/10\n\n実装\t2026/12/11\t5d\n")
+    assert rows == [["タスク", "開始", "終了"], ["設計", "2026/12/1", "2026/12/10"], ["実装", "2026/12/11", "5d"]]
+
+
+def test_カンマ区切りと引用符つきの値を読む():
+    assert G.parse_table('a,b\n"x,y",z') == [["a", "b"], ["x,y", "z"]]
+
+
+def test_空の入力は空():
+    assert G.parse_table("  \n ") == [] and G.parse_table(None) == []
+
+
+def test_見出し行かの推測():
+    assert G.guess_header([["名前", "売上"], ["A", "10"]]) is True
+    assert G.guess_header([["A", "10"], ["B", "20"]]) is False
+    assert G.guess_header([["名前"]]) is False
+
+
+def test_列の名前は見出しが無ければ_列n():
+    assert G.column_names([["a", "b"], ["c", "d"]], False) == ["列 1", "列 2"]
+    assert G.column_names([["名前", "", "z"], ["1", "2", "3"]], True) == ["名前", "列 2", "z"]
+
+
+# ---------------------------------------------------------------- 文字の扱い
+def test_ノードの文字は引用符を逃がし_改行を空白にする():
+    assert G.label('a "b"\nc') == "a #quot;b#quot; c"
+
+
+def test_ガントの文字は_コロン等を全角にする():
+    assert G.plain("設計: 詳細; #1") == "設計： 詳細； ＃1"
+
+
+# ---------------------------------------------------------------- ガント
+def test_ガントチャート():
+    rows = [["設計", "2026/12/1", "2026-12-10", "企画"], ["実装", "2026/12/11", "5d", "開発"], ["試験", "2026年12月20日", "2026/12/25", "開発"]]
+    code, warns = G.gantt(rows, 0, 1, 2, section=3, title="計画")
+    assert warns == []
+    assert code.split("\n") == [
+        "gantt", "    title 計画", "    dateFormat YYYY-MM-DD", "    axisFormat %m/%d",
+        "    section 企画", "    設計 :t1, 2026-12-01, 2026-12-10",
+        "    section 開発", "    実装 :t2, 2026-12-11, 5d", "    試験 :t3, 2026-12-20, 2026-12-25"]
+
+
+def test_ガントの状態():
+    code, _ = G.gantt([["A", "2026-12-01", "3d", "完了"], ["B", "2026-12-04", "3d", "進行中"], ["C", "2026-12-07", "3d", "重要"]], 0, 1, 2, status=3)
+    assert "A :done, t1," in code and "B :active, t2," in code and "C :crit, t3," in code
+
+
+def test_ガントで読めない行は_警告を出して飛ばす():
+    rows = [["", "2026-12-01", "3d"], ["X", "あした", "3d"], ["Y", "2026-12-01", "いつか"], ["Z", "2026-12-05", "2026-12-01"], ["OK", "2026-12-01", "2d"]]
+    code, warns = G.gantt(rows, 0, 1, 2)
+    assert len(warns) == 4
+    assert "1 行目" in warns[0] and "2 行目（X）" in warns[1] and "3 行目（Y）" in warns[2] and "終了日が開始日より前" in warns[3]
+    assert "OK :t" in code and "X :" not in code and "Y :" not in code
+
+
+def test_ガントで描けるものが無ければ警告():
+    assert "描けるタスクがありません" in G.gantt([], 0, 1, 2)[1]
+
+
+def test_ガントのタスク名のコロンは全角になる():
+    code, _ = G.gantt([["設計: 基本", "2026-12-01", "2d"]], 0, 1, 2)
+    assert "設計： 基本 :t1, 2026-12-01, 2d" in code
+
+
+# ---------------------------------------------------------------- 円グラフ
+def test_円グラフ():
+    code, warns = G.pie([["A", "10"], ["B", "2,500"], ["C", "30%"]], 0, 1, title="割合")
+    assert warns == []
+    assert code.split("\n") == ['pie showData title 割合', '    "A" : 10', '    "B" : 2500', '    "C" : 30']
+
+
+def test_円グラフで数値でない行と0以下は_警告して飛ばす():
+    code, warns = G.pie([["A", "x"], ["", "5"], ["B", "0"], ["C", "3"]], 0, 1)
+    assert len(warns) == 3 and '"C" : 3' in code and '"A"' not in code
+
+
+# ---------------------------------------------------------------- フローチャート
+def test_フローチャートは同じ名前の箱を1つにまとめる():
+    code, warns = G.flowchart([["受付", "確認", "届いたら"], ["確認", "承認", ""], ["確認", "差戻し", "不備"]], 0, 1, 2, "TD")
+    assert warns == []
+    assert code.split("\n") == [
+        "flowchart TD", '    n1["受付"]', '    n2["確認"]', '    n3["承認"]', '    n4["差戻し"]',
+        '    n1 -->|"届いたら"| n2', "    n2 --> n3", '    n2 -->|"不備"| n4']
+
+
+def test_フローチャートの空の行は警告():
+    code, warns = G.flowchart([["a", ""], ["", "b"]], 0, 1)
+    assert len(warns) == 3 and "描ける矢印がありません" in warns
+
+
+def test_フローチャートの向きが不正なら_LR():
+    assert G.flowchart([["a", "b"]], 0, 1, direction="x")[0].startswith("flowchart LR")
+
+
+# ---------------------------------------------------------------- タイムライン
+def test_タイムライン_同じ日付は続けて書く():
+    code, warns = G.timeline([["2026-12", "企画", "A期"], ["2026-12", "設計", "A期"], ["2027-01", "開発", "B期"]], 0, 1, section=2, title="年表")
+    assert warns == []
+    assert code.split("\n") == ["timeline", "    title 年表", "    section A期", "        2026-12 : 企画", "         : 設計",
+                                "    section B期", "        2027-01 : 開発"]
+
+
+# ---------------------------------------------------------------- 階層
+def test_インデントした箇条書きを読む():
+    items = G.parse_outline("会社\n  営業部\n    東京\n    大阪\n  開発部\n- 別\n")
+    assert items == [(0, "会社"), (1, "営業部"), (2, "東京"), (2, "大阪"), (1, "開発部"), (0, "別")]
+
+
+def test_タブと箇条書きの記号を読む():
+    assert G.parse_outline("A\n\t- B\n\t\t1. C") == [(0, "A"), (1, "B"), (2, "C")]
+
+
+def test_飛び越えた深さは1段だけ深いものとして扱う():
+    assert G.parse_outline("A\n        B") == [(0, "A"), (1, "B")]
+
+
+def test_マインドマップ_最上位が1つなら根にする():
+    code, _ = G.mindmap([(0, "会社"), (1, "営業"), (2, "東京"), (1, "開発")])
+    assert code.split("\n") == ["mindmap", '  root(("会社"))', '    n1["営業"]', '      n2["東京"]', '    n3["開発"]']
+
+
+def test_マインドマップ_最上位が複数なら_表題を根にする():
+    code, _ = G.mindmap([(0, "A"), (0, "B")], title="全社")
+    assert code.split("\n") == ["mindmap", '  root(("全社"))', '  n1["A"]'.replace("  n1", "    n1"), '    n2["B"]']
+
+
+def test_階層の流れ図():
+    code, _ = G.tree_flowchart([(0, "会社"), (1, "営業"), (2, "東京"), (1, "開発")])
+    assert code.split("\n") == ["flowchart TD", '    n1["会社"]', '    n2["営業"]', "    n1 --> n2", '    n3["東京"]', "    n2 --> n3",
+                                '    n4["開発"]', "    n1 --> n4"]
+
+
+def test_引用符を含む文字も壊れない():
+    code, _ = G.mindmap([(0, 'a"b')])
+    assert 'a#quot;b' in code
+
+
+# ---------------------------------------------------------------- フォルダー
+def test_フォルダーの一覧(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("x")
+    (tmp_path / "src" / "deep").mkdir()
+    (tmp_path / "src" / "deep" / "z.txt").write_text("x")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "README.md").write_text("x")
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "node_modules").mkdir()
+    items, warns = G.scan_folder(str(tmp_path), depth=2)
+    names = [n for _, n in items]
+    assert warns == []
+    assert items[0] == (0, tmp_path.name)
+    assert names[1:] == ["docs", "src", "deep", "a.py", "README.md"]       # フォルダーが先、深さ 2 まで
+    assert ".git" not in names and "node_modules" not in names
+
+
+def test_フォルダーのフォルダーだけ(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "f.txt").write_text("x")
+    assert [n for _, n in G.scan_folder(str(tmp_path), dirs_only=True)[0]][1:] == ["a"]
+
+
+def test_フォルダーの件数の上限で打ち切って警告する(tmp_path):
+    for i in range(30):
+        (tmp_path / ("f%02d.txt" % i)).write_text("x")
+    items, warns = G.scan_folder(str(tmp_path), max_nodes=10)
+    assert len(items) == 10 and any("打ち切り" in w for w in warns)
+
+
+# ---------------------------------------------------------------- 列の自動選び
+def test_列の名前から役割を当てる():
+    names = ["タスク", "開始日", "終了日", "担当", "状態"]
+    assert G.default_columns("gantt", names) == {"task": 0, "start": 1, "end": 2, "section": 3, "status": 4}
+
+
+def test_見出しが無ければ先頭から順に当てる_任意の役割は_None():
+    assert G.default_columns("gantt", ["列 1", "列 2", "列 3"]) == {"task": 0, "start": 1, "end": 2, "section": None, "status": None}
+    assert G.default_columns("pie", ["列 1", "列 2"]) == {"name": 0, "value": 1}
+    assert G.default_columns("flowchart", ["列 1", "列 2", "列 3"]) == {"src": 0, "dst": 1, "edge": None}
+
+
+def test_英語の見出しも当てる():
+    assert G.default_columns("timeline", ["Date", "Event"]) == {"when": 0, "what": 1, "section": None}
