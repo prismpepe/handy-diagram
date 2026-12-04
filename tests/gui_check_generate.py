@@ -202,6 +202,10 @@ def drive():
     js("document.getElementById('gridwrap').style.height = '480px'; null"); time.sleep(0.3)
     check("グリッド: 高さを変えられる（上限で止まらない）・つまみ（resize）がある", [js("Math.round(document.getElementById('gridwrap').getBoundingClientRect().height)"), js("getComputedStyle(document.getElementById('gridwrap')).resize"), js("getComputedStyle(document.getElementById('gridwrap')).maxHeight")], [480, 'vertical', 'none'])
     js("document.getElementById('gridwrap').style.height = ''; null")
+    # ---- 最後に使った種類が、ガント以外でも、ガントを開くとサンプルが入っている（起動時の空の入力を、記憶しない）
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), '_boot_probe.py')], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    check("起動時の種類がガント以外でも、あとでガントを開くと、サンプルが入っている", r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-200:], 'OK')
     # ---- 境界のドラッグで、入力欄の幅が変わる
     w0 = js("document.getElementById('left').getBoundingClientRect().width")
     js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', x + 150); ev('pointerup', x + 150); })(); null")

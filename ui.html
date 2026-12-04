@@ -329,7 +329,7 @@ function readX() {
   return x;
 }
 
-let kind = 'gantt';
+let kind = 'gantt', kindShown = false;    // kindShown: まだ何も表示していない間は、入力を「記憶」しない（空の入力が、ガントの記憶になってしまう）
 const texts = {};              // 種類ごとの入力（切り替えても、消えないように）
 let analysis = null, headerTouched = false, genSeq = 0, mmSeq = 0;
 
@@ -348,7 +348,8 @@ function buildTabs() {
   }
 }
 function selectKind(k) {
-  if (kind !== k) saveText();
+  if (kindShown && kind !== k) saveText();
+  kindShown = true;
   kind = k;
   const d = KINDS[k];
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
