@@ -265,6 +265,9 @@ def drive():
     lab = js("JSON.stringify([...document.querySelectorAll('#preview svg g.bar-plot-1 text')].map(t => [t.textContent, parseFloat(getComputedStyle(t).fontSize)]))")
     big = js("Math.max(0, ...[...document.querySelectorAll('#preview svg g[class^=bar-plot-] text')].map(t => parseFloat(getComputedStyle(t).fontSize)))")
     check("XY チャート: 値ラベルが、系列ごとの値で、大きすぎない（2 本目の棒に 1 本目の値を出さない）", [state()['err'], json.loads(lab)[0][0] if json.loads(lab) else None, big <= 14.5], [False, '30', True])
+    tab('xychart'); time.sleep(1)
+    st = state()
+    check("XY チャート: 項目名の列は選ばせず（1 列目）、2 列目から先が系列になる", [js("document.querySelectorAll('#cols select').length"), '"1月"' in st['code'], 'bar "売上"' in st['code'], 'bar "利益"' in st['code'] or 'line "利益"' in st['code']], [0, True, True, True])
     # ---- シーケンス図: 活性化（サンプル）が、図に出る（11 でも 12 でも）
     tab('sequence'); wait("document.getElementById('code').value.includes('->>+')", 20)
     for ver in ('11', '12'):

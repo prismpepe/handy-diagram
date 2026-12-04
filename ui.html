@@ -369,7 +369,12 @@ for (const d of Object.values(KINDS)) {
   if (!d.table) continue;
   if (!d.fixed) {
     if (!d.roles || !d.roles.length) continue;
-    if (d.roles.length === 1) { d.sampleHeader = true; continue; }
+    if (d.roles.length === 1) {       // 項目名（軸）の列は、いつも 1 列目。2 列目から先は、1 列が 1 つの系列（見出しの行が系列の名前）
+      d.sampleHeader = true; d.fixed = [d.roles[0][0]];
+      d.fixedHeads = [d.roles[0][1].replace('の列', '') + '（1 列目）', '系列 1', '系列 2', '系列 3'];
+      d.fixedText = '列の並び: 1 列目＝' + d.roles[0][1].replace('の列', '') + '／2 列目から先＝数値の列（1 列が 1 つの系列。1 行目の見出しが系列の名前）';
+      continue;
+    }
     d.fixed = d.roles.map(r => r[0]);
     d.fixedHeads = d.roles.map(r => r[1] + (r[2] ? '（省略可）' : ''));
   }
