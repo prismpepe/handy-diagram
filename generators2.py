@@ -627,6 +627,16 @@ def _xy_palette(mode, custom, warns):
     return None
 
 
+def _tint(color, f):
+    """色を白に近づける（f: 0〜1。大きいほど淡い）。#rrggbb 以外は、そのまま。"""
+    m = re.fullmatch(r"#([0-9a-fA-F]{6})", color.strip())
+    if not m:
+        return color
+    v = int(m.group(1), 16)
+    ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255]
+    return "#%02x%02x%02x" % tuple(round(c + (255 - c) * f) for c in ch)
+
+
 def _xy_front_matter(x, warns, order=None):
     """XY チャートの設定（大きさ・データの値・凡例・軸の文字の角度・各部の色・系列の色）。指定したものだけを、コードの先頭（front matter）に書く。"""
     cfg, theme = [], []
@@ -654,11 +664,17 @@ def _xy_front_matter(x, warns, order=None):
         elif c:
             theme += ['      %s: "%s"' % (n, c) for n in names]
     palette = _xy_palette(_opt(x, "colors", ""), _opt(x, "custom_colors", ""), warns)
-    if not palette and order and order != list(range(len(order))):    # 描く順が入れ替わる（積み上げ・棒と折れ線）のに色が既定だと、同じ系列の色がそろわない
-        palette = ",".join(XY_PALETTES["vivid"])
-    if palette and order:                          # 描く順（積み上げは逆順・棒と折れ線は 2 周）に関わらず、同じ系列は同じ色にする
-        cols = palette.split(",")
-        palette = ",".join([cols[i % len(cols)] for i in order] + cols[len(order):])
+    chosen = bool(palette)
+    if order:
+        has_bar, has_line = any(t == "bar" for _, t in order), any(t == "line" for _, t in order)
+        reordered = [k for k, _ in order] != list(range(len(order)))
+        if not chosen and (reordered or (has_bar and has_line)):      # 描く順が入れ替わる・棒と折れ線なのに色が既定だと、同じ系列の色がそろわない
+            palette = ",".join(XY_PALETTES["vivid"])
+        if palette:
+            cols = palette.split(",")
+            # 同じ系列は、同じ色の系統にする。棒と折れ線を重ねるときは、棒を淡くして、折れ線を見えるようにする。既定のままの積み上げも、淡くする
+            pale = (has_bar and has_line) or not chosen
+            palette = ",".join([_tint(cols[k % len(cols)], 0.5 if chosen else 0.7) if (t == "bar" and pale) else cols[k % len(cols)] for k, t in order] + cols[len(order):])
     if palette:
         theme.append('      plotColorPalette: "%s"' % palette)
     if not cfg and not theme:
@@ -709,7 +725,7 @@ def xychart(rows, header, labelcol, title="", x=None):
             cum[k] = list(acc)
         # 棒は大きいほうから、折れ線は、積み上げた高さの上をたどる
         plots = [("bar", nm, cum[k], orig, k) for t, nm, vals, orig, k in plots[:len(series)]][::-1] +                 [("line", nm, cum[k], orig, k) for t, nm, vals, orig, k in plots[len(series):]] if kind == "both" else                 [(t, nm, cum[k] if t == "bar" else vals, orig, k) for t, nm, vals, orig, k in plots][::-1]
-    out = _xy_front_matter(x, warns, [p[4] for p in plots]) + ["xychart-beta" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
+    out = _xy_front_matter(x, warns, [(p[4], p[0]) for p in plots]) + ["xychart-beta" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
     if str(title).strip():
         out.append('  title "%s"' % str(title).replace('"', "'"))
     xt = str(_opt(x, "x_title", "")).replace('"', "'")

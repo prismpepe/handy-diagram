@@ -245,3 +245,14 @@ def test_xychart_縦軸は片方だけ指定しても効く():
     assert "y-axis 100 --> 150" in G2.xychart(rows, h, 0, "", {"y_min": "100"})[0]
     assert "y-axis" not in G2.xychart(rows, h, 0, "", {})[0]                                   # 何も指定しなければ、自動
     assert "plotColorPalette" in G2.xychart(rows, h, 0, "", {"kind": "both"})[0]               # 色もそろえる
+
+
+def test_xychart_棒と折れ線は_棒を淡く折れ線を濃くして重なっても見える():
+    rows, h = [["1月", "120", "30"]], ["月", "売上", "利益"]
+    std = G2.xychart(rows, h, 0, "", {"kind": "both"})[0]
+    vivid = G2.xychart(rows, h, 0, "", {"kind": "both", "colors": "vivid"})[0]
+    pal = lambda c: c.split('plotColorPalette: "')[1].split('"')[0].split(",")
+    p = pal(std)
+    assert p[0] != p[2] and p[1] != p[3]                  # 売上の棒と折れ線は、同じ色にしない
+    assert p[2] == "#e03131" and p[0] == "#f3b1b1".replace("f3b1b1", p[0][1:])
+    assert pal(std)[0] != pal(vivid)[0]                   # 標準とはっきりで、棒の淡さが違う
