@@ -95,3 +95,17 @@ def test_シーケンス図_形は行ごとの列で指定_送信先が空の行
     assert len([l for l in code.split("\n") if l.startswith("  p") and ">>" in l]) == 3
     code, warns = G2.sequence([["A", "ほげ", "B", "x", ""]], 0, 2, 3, 4, shape=1)
     assert any("形" in w for w in warns) and "participant p1 as A" in code
+
+
+def test_円グラフ_単位は項目の名前に入れる_数値の表示は使わない():
+    import generators as G
+    rows = [["営業", "1500"], ["開発", "2500.5"]]
+    code, warns = G.pie(rows, 0, 1, "売上", show_data=True, unit="円", highlight="営業")
+    assert '"営業（1,500円）" : 1500' in code and '"開発（2,500.5円）" : 2500.5' in code
+    assert "showData" not in code                                # 凡例の数値と重複するので出さない
+    assert '"highlightSlice": "営業（1,500円）"' in code           # 強調は、単位つきの名前に合わせる
+    assert warns == []
+    code, _ = G.pie(rows, 0, 1, "売上", show_data=True)
+    assert "showData" in code and "（" not in code               # 単位なしは、これまでどおり
+    _, warns = G.pie(rows, 0, 1, "", unit="円", highlight="無い")
+    assert any("強調する項目" in w for w in warns)

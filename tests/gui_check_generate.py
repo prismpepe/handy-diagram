@@ -203,6 +203,15 @@ def drive():
     import subprocess
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), '_boot_probe.py')], capture_output=True, text=True, encoding='utf-8', timeout=90)
     check("起動時の種類がガント以外でも、あとでガントを開くと、サンプルが入っている", r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-200:], 'OK')
+    # ---- 円グラフの単位: 凡例に「名前（数値＋単位）」が出て、「数値の表示」はグレーになる
+    tab('pie'); time.sleep(1)
+    js("document.getElementById('pUnit').value = '円'; document.getElementById('pUnit').dispatchEvent(new Event('input')); null")
+    wait("document.getElementById('code').value.includes('円）')", 20); time.sleep(1.5)
+    wait("document.querySelectorAll('#preview svg').length === 1", 20)
+    st = state()
+    check("円グラフ: 単位を付けると、凡例に単位つきの数値が出る（数値の表示はグレー）", [st['err'], '円）' in js("document.getElementById('preview').textContent"), 'showData' in st['code'], js("document.getElementById('pShow').disabled")], [False, True, False, True])
+    js("document.getElementById('pUnit').value = ''; document.getElementById('pUnit').dispatchEvent(new Event('input')); null"); time.sleep(1)
+    check("円グラフ: 単位を消すと、数値の表示が使える", js("document.getElementById('pShow').disabled"), False)
     # ---- 境界のドラッグで、入力欄の幅が変わる
     w0 = js("document.getElementById('left').getBoundingClientRect().width")
     js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', x + 150); ev('pointerup', x + 150); })(); null")
