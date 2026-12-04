@@ -157,3 +157,17 @@ def test_XYチャート_その他の設定():
     assert 'xAxisLabelColor: "#00f"' in code and 'yAxisLabelColor: "#00f"' in code and "plotColorPalette" in code
     assert any("ほげ" in w for w in warns) and "xAxisLineColor" not in code
     assert G2.xychart(rows, None, 0, "", {"width": "", "label_rotation": "0"})[0].startswith("xychart-beta")        # 何も指定しなければ、設定を書かない
+
+
+def test_シーケンス図_活性化():
+    rows = [["利用者", "", "画面", "注文", "", "開始"], ["画面", "", "在庫", "確認", "", "開始"], ["在庫", "", "画面", "あり", "応答", "終了"], ["画面", "", "利用者", "完了", "応答", "終了"]]
+    code, warns = G2.sequence(rows, 0, 2, 3, 4, False, 1, 5)
+    assert "p1->>+p2: 注文" in code and "p2->>+p3: 確認" in code and "p3-->>-p2: あり" in code and "p2-->>-p1: 完了" in code and warns == []
+    code, warns = G2.sequence([["A", "", "B", "x", "", "終了"]], 0, 2, 3, 4, False, 1, 5)      # 活性化していない参加者の終了は、Mermaid がエラーにするので、無視する
+    assert "->>-" not in code and any("活性化していない" in w for w in warns)
+    code, warns = G2.sequence([["A", "", "B", "x", "", "ほげ"]], 0, 2, 3, 4, False, 1, 5)
+    assert any("ほげ" in w for w in warns)
+    rows = [["A", "", "B", "call", "", ""], ["B", "", "A", "ret", "応答", ""], ["B", "", "A", "ret2", "応答", ""]]
+    code, warns = G2.sequence(rows, 0, 2, 3, 4, False, 1, 5, auto_activate=True)
+    assert "A->>+B" in code.replace("p1", "A").replace("p2", "B") and "B-->>-A: ret" in code.replace("p1", "A").replace("p2", "B")
+    assert code.count("-->>-") == 1 and warns == []                                           # 2 回目の応答は、活性化していないので、何もしない

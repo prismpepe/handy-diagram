@@ -260,6 +260,13 @@ def drive():
     wait("document.querySelectorAll('#preview svg').length >= 1", 30)
     dims = js("(function(){ const v = document.querySelector('#preview svg').viewBox.baseVal; return [Math.round(v.width), Math.round(v.height), document.getElementById('preview').innerHTML.toLowerCase().includes('#fff8e1')]; })()")
     check("XY チャート: 幅・高さ・背景色の設定が、図に反映される", [state()['err'], dims[2], abs(dims[0] - 500) <= 40, abs(dims[1] - 320) <= 40], [False, True, True, True])
+    # ---- シーケンス図: 活性化（サンプル）が、図に出る（11 でも 12 でも）
+    tab('sequence'); wait("document.getElementById('code').value.includes('->>+')", 20)
+    for ver in ('11', '12'):
+        js("document.getElementById('mmVer').value = '%s'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null" % ver)
+        time.sleep(2.5); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+        check("シーケンス図: 活性化（細長い箱）が、Mermaid %s の図に出る" % ver, [state()['err'], state()['warns'], js("document.querySelectorAll('#preview svg .activation0, #preview svg .activation1').length") >= 2], [False, [], True])
+    js("document.getElementById('mmVer').value = 'auto'; document.getElementById('mmVer').dispatchEvent(new Event('change')); null")
     # ---- 境界のドラッグで、入力欄の幅が変わる
     w0 = js("document.getElementById('left').getBoundingClientRect().width")
     js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', x + 150); ev('pointerup', x + 150); })(); null")

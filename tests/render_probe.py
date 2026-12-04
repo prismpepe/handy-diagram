@@ -25,7 +25,7 @@ w = webview.create_window("probe", url=path, width=900, height=600)
 def drive():
     time.sleep(4)
     w.evaluate_js("window.__res = null; (async () => { mermaid.initialize({startOnLoad:false, securityLevel:'strict', suppressErrorRendering:true}); const cases = %s; const res = {}; let i = 0;"
-                  " for (const [k, v] of Object.entries(cases)) { try { await mermaid.parse(v); const r = await mermaid.render('p' + (++i), v); res[k] = 'OK ' + (r.svg.length); } catch (e) { res[k] = 'NG ' + String((e && (e.message || e.str)) || e).split(String.fromCharCode(10))[0].slice(0, 160); } } window.__res = res; })(); null" % json.dumps(cases))
+                  " for (const [k, v] of Object.entries(cases)) { try { await mermaid.parse(v); const r = await mermaid.render('p' + (++i), v); res[k] = 'OK ' + (r.svg.length) + ' activation=' + ((r.svg.match(/activation/g) || []).length); } catch (e) { res[k] = 'NG ' + String((e && (e.message || e.str)) || e).split(String.fromCharCode(10))[0].slice(0, 160); } } window.__res = res; })(); null" % json.dumps(cases))
     for _ in range(120):
         r = w.evaluate_js("JSON.stringify(window.__res)")
         if r and r != "null":

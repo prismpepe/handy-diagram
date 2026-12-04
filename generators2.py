@@ -141,17 +141,22 @@ SEQ_SHAPES = {"四角": "participant", "箱": "participant", "participant": "par
               "コレクション": "collections", "collections": "collections", "キュー": "queue", "queue": "queue"}
 
 
+SEQ_ACTIVATE = {"開始": "+", "活性化": "+", "オン": "+", "+": "+", "＋": "+", "activate": "+", "on": "+",
+                "終了": "-", "非活性化": "-", "オフ": "-", "-": "-", "－": "-", "deactivate": "-", "off": "-"}
+
+
 def seq_shape(text):
     t = unicodedata.normalize("NFKC", str(text)).strip()
     return SEQ_SHAPES.get(_norm(t)) if t else "participant"
 
 
-def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None):
+def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activation=None, auto_activate=False):
     """各行が 1 本のメッセージ。参加者は、出てきた順に並べる。kind は矢印の種類（同期・応答・非同期・失敗 など）。
 
     shape は、その行の送信元の形（四角・人・境界・制御・エンティティ・データベース・コレクション・キュー）。同じ参加者は、最初に書いた形を使う。
     送信先が空の行は、メッセージを引かずに、参加者だけを置く。"""
     warns, ids, parts, lines, shapes = [], {}, [], [], {}
+    active = {}                                             # 参加者 → 活性化の深さ
     for no, row in enumerate(rows, 1):                      # 先に、形を集める（最初に書いたものを使う）
         a, spec = _cell(row, src), _cell(row, shape)
         if a and spec:
@@ -183,7 +188,27 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None):
         if arrow is None:
             warns.append("%d 行目: 矢印の種類「%s」を読めないので、同期（->>）にしました" % (no, _cell(row, kind)))
             arrow = "->>"
-        lines.append("  %s%s%s: %s" % (pid(a), arrow, pid(b), plain(m).replace('"', "'") or "　"))
+        mark = ""
+        act = SEQ_ACTIVATE.get(_norm(_cell(row, activation))) if _cell(row, activation) else None
+        if _cell(row, activation) and act is None:
+            warns.append("%d 行目: 活性化「%s」を読めないので、無視しました（開始・終了）" % (no, _cell(row, activation)))
+        if act is None and auto_activate and not _cell(row, activation):
+            act = "+" if arrow in ("->>", "->", "-)") else ("-" if arrow in ("-->>", "-->", "--)") else None)
+            if act == "-" and not active.get(a):
+                act = None                                  # 自動のときは、活性化していない送信元の応答は、黙って何もしない
+        if act and arrow in ("-x", "--x"):
+            warns.append("%d 行目: 失敗の矢印（%s）には、活性化を付けられないので、無視しました" % (no, arrow))
+            act = None
+        if act == "-" and not active.get(a):
+            warns.append("%d 行目: 「%s」は活性化していないので、終了を無視しました（先に、開始が必要です）" % (no, a))
+            act = None
+        if act == "+":
+            active[b] = active.get(b, 0) + 1
+            mark = "+"
+        elif act == "-":
+            active[a] -= 1
+            mark = "-"
+        lines.append("  %s%s%s%s: %s" % (pid(a), arrow, mark, pid(b), plain(m).replace('"', "'") or "　"))
     if not lines:
         warns.append("描けるメッセージがありません")
     return "\n".join(["sequenceDiagram"] + (["  autonumber"] if autonumber else []) + parts + lines), warns
