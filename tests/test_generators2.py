@@ -237,11 +237,11 @@ def test_xychart_凡例を外すと_showLegend_false_を書く():
     assert "showLegend: true" in on
 
 
-def test_xychart_棒は縦軸を0から始める():
+def test_xychart_縦軸は片方だけ指定しても効く():
     rows, h = [["1月", "120", "30"], ["2月", "150", "45"]], ["月", "売上", "利益"]
-    code, _ = G2.xychart(rows, h, 0, "", {"stack": True})
-    assert "y-axis 0 --> 200" in code                       # 積み上げた高さ 195 を含む
-    assert "y-axis 0 --> 150" in G2.xychart(rows, h, 0, "", {})[0]
-    assert "y-axis" not in G2.xychart(rows, h, 0, "", {"kind": "line"})[0]      # 折れ線だけなら、自動のまま
+    assert "y-axis 0 --> 200" in G2.xychart(rows, h, 0, "", {"y_min": "0", "stack": True})[0]    # 積み上げた高さ 195 を含む
+    assert "y-axis 0 --> 150" in G2.xychart(rows, h, 0, "", {"y_min": "0"})[0]
+    assert "y-axis 0 --> 300" in G2.xychart(rows, h, 0, "", {"y_max": "300"})[0]
     assert "y-axis 100 --> 150" in G2.xychart(rows, h, 0, "", {"y_min": "100"})[0]
-    assert "plotColorPalette" in G2.xychart(rows, h, 0, "", {"kind": "both"})[0]      # 色もそろえる
+    assert "y-axis" not in G2.xychart(rows, h, 0, "", {})[0]                                   # 何も指定しなければ、自動
+    assert "plotColorPalette" in G2.xychart(rows, h, 0, "", {"kind": "both"})[0]               # 色もそろえる
