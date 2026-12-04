@@ -290,6 +290,11 @@ def drive():
         wait("document.getElementById('code').value.includes('showLegend: %s')" % ('true' if want else 'false'), 20); time.sleep(2.5)
         wait("document.querySelectorAll('#preview svg').length >= 1", 30)
         check("XY チャート: 凡例のチェック %s で、凡例が %s" % ('オン' if want else 'オフ', '出る' if want else '消える'), [state()['err'], legend_n() > 0], [False, want])
+    order = js("JSON.stringify([...document.querySelectorAll('#tabs .tab')].map(b => b.dataset.k))")
+    ks = json.loads(order)
+    check("メニュー: Mermaid 12 でだけ描ける図は、末尾に並ぶ", ks[-2:], ['usecase', 'agentflow'])
+    hs = js("JSON.stringify([...document.querySelectorAll('#tabs .tab')].map(b => Math.round(b.getBoundingClientRect().height)))")
+    check("メニュー: どの項目も、文字の途中で折り返さない（高さがそろう）", len(set(json.loads(hs))), 1)
     # ---- シーケンス図: 活性化（サンプル）が、図に出る（11 でも 12 でも）
     tab('sequence'); wait("document.getElementById('code').value.includes('->>+')", 20)
     for ver in ('11', '12'):

@@ -20,10 +20,12 @@ button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 button:disabled { opacity: .5; cursor: default; }
 select, input[type=text], input[type=number], textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
-#toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
-#toolbar .brand { font-weight: 700; margin-right: 10px; }
-#toolbar .tab { border-radius: 16px; padding: 3px 10px; background: transparent; }
-#tabs { display: inline-flex; flex-wrap: wrap; gap: 2px 3px; flex: 1; }
+#toolbar { display: flex; align-items: flex-start; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+#toolbar .brand { font-weight: 700; margin-right: 10px; padding-top: 4px; white-space: nowrap; }
+#toolbar .tab { border-radius: 16px; padding: 3px 10px; background: transparent; white-space: nowrap; }
+#toolbar .tab.v12 { border-style: dashed; }
+#toolbar .tab.first12 { margin-left: 10px; }
+#tabs { display: inline-flex; flex-wrap: wrap; gap: 4px 3px; flex: 1; min-width: 0; }
 #toolbar .tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #toolbar .grow { flex: 1; }
 #main { flex: 1; min-height: 0; display: flex; }
@@ -370,10 +372,12 @@ function debounce(fn, ms) { let t = null; return (...a) => { clearTimeout(t); t 
 // ---- 種類の切り替え
 function buildTabs() {
   $('tabs').innerHTML = '';
-  for (const k of Object.keys(KINDS)) {
+  // Mermaid 12 でだけ描ける図は、並びの末尾に置く（点線の枠で、ほかと区別する）
+  const keys = Object.keys(KINDS), order = keys.filter(k => !KINDS[k].needs12).concat(keys.filter(k => KINDS[k].needs12));
+  for (const k of order) {
     const b = document.createElement('button');
     b.className = 'tab'; b.textContent = KINDS[k].label + (KINDS[k].needs12 ? '（12）' : ''); b.dataset.k = k;
-    if (KINDS[k].needs12) b.title = 'Mermaid 12 で描く図です';
+    if (KINDS[k].needs12) { b.title = 'Mermaid 12 で描く図です'; b.classList.add('v12'); if (k === order.find(q => KINDS[q].needs12)) b.classList.add('first12'); }
     b.onclick = () => selectKind(k);
     $('tabs').appendChild(b);
   }
