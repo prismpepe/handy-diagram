@@ -212,6 +212,10 @@ def drive():
     check("円グラフ: 単位を付けると、凡例に単位つきの数値が出る（数値の表示はグレー）", [st['err'], '円）' in js("document.getElementById('preview').textContent"), 'showData' in st['code'], js("document.getElementById('pShow').disabled")], [False, True, False, True])
     js("document.getElementById('pUnit').value = ''; document.getElementById('pUnit').dispatchEvent(new Event('input')); null"); time.sleep(1)
     check("円グラフ: 単位を消すと、数値の表示が使える", js("document.getElementById('pShow').disabled"), False)
+    # ---- 階層・マインドマップ・石川図の入力欄は、幅いっぱい・十分な高さ
+    tab('mindmap'); time.sleep(1)
+    dims = js("(function(){ const t = document.getElementById('txtOutline').getBoundingClientRect(), p = document.getElementById('subOutline').getBoundingClientRect(); return [Math.round(t.width), Math.round(p.width), Math.round(t.height)]; })()")
+    check("階層系の入力欄: 幅いっぱいで、高さは 240px 以上", [abs(dims[0] - dims[1]) <= 2, dims[2] >= 240], [True, True])
     # ---- 境界のドラッグで、入力欄の幅が変わる
     w0 = js("document.getElementById('left').getBoundingClientRect().width")
     js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', x + 150); ev('pointerup', x + 150); })(); null")
