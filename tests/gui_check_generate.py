@@ -198,6 +198,10 @@ def drive():
     time.sleep(0.5)
     check("グリッド: セルを直接書き換えると、元の文字も変わる", js("document.getElementById('txt').value.split(String.fromCharCode(10))[0].split(String.fromCharCode(9))[0]"), 'Z')
     check("グリッド: 流れ図は、列の見出しが固定（箱の内容・形・次の箱・矢印の上の文字）", js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 4).map(t => t.textContent).join('|')"), '箱の内容|形（種類）|次の箱（省略可）|矢印の上の文字（省略可）')
+    # ---- 表の入力欄は、縦にも伸ばせる（ドラッグで高さが変わるのは、上限（max-height）が無いときだけ）
+    js("document.getElementById('gridwrap').style.height = '480px'; null"); time.sleep(0.3)
+    check("グリッド: 高さを変えられる（上限で止まらない）・つまみ（resize）がある", [js("Math.round(document.getElementById('gridwrap').getBoundingClientRect().height)"), js("getComputedStyle(document.getElementById('gridwrap')).resize"), js("getComputedStyle(document.getElementById('gridwrap')).maxHeight")], [480, 'vertical', 'none'])
+    js("document.getElementById('gridwrap').style.height = ''; null")
     # ---- 境界のドラッグで、入力欄の幅が変わる
     w0 = js("document.getElementById('left').getBoundingClientRect().width")
     js("(function(){ const sp = document.getElementById('splitter'), x = sp.getBoundingClientRect().left; const ev = (t, cx) => sp.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: cx, clientY: 200, bubbles: true })); ev('pointerdown', x); ev('pointermove', x + 150); ev('pointerup', x + 150); })(); null")
