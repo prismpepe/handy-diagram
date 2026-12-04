@@ -79,8 +79,8 @@ def drive():
     wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30)
     check("流れ図: 分かれる箱がひし形になる（チェックで切り替えられる）", [js("document.getElementById('code').value.includes('{\"内容確認\"}')"), js("document.getElementById('rDecide').style.display")], [True, ''])
     js("document.getElementById('decide').click(); null")
-    wait("!document.getElementById('code').value.includes('{')", 20)
-    check("流れ図: ひし形をやめると、四角になる", js("document.getElementById('code').value.includes('{')"), False)
+    wait("!/n\d+\{/.test(document.getElementById('code').value)", 20)
+    check("流れ図: ひし形をやめると、四角になる", js("/n\d+\{/.test(document.getElementById('code').value)"), False)
     js("document.getElementById('decide').click(); null")
 
     # ガントの大きさの設定: 文字が大きくなり、コードに設定が入り、Mermaid で描ける
@@ -138,6 +138,24 @@ def drive():
     # 図の大きさ: 枠の幅いっぱいで作られ、縮小されていない（縮むと文字が小さくなる）
     ratio = js("(() => { const s = document.querySelector('#preview svg'); const vb = s.viewBox.baseVal.width; return Math.round(s.getBoundingClientRect().width / vb * 100) / 100; })()")
     check("ガント: 図が縮小されずに表示される（倍率 1）", ratio, 1.0)
+
+    # 流れ図の、すべての箱の種類が、実際の Mermaid で描ける（引用符・括弧を含む名前でも）
+    import generators as _G
+    tab('flowchart')
+    wait("document.getElementById('code').value.startsWith('flowchart')", 20)
+    lines = ['元' + chr(9) + '先' + chr(9) + '元の形' + chr(9) + '先の形']
+    names = [disp for _i, disp, _a, _h in _G.FLOW_SHAPES]
+    for k, disp in enumerate(names):
+        lines.append('中心' + chr(9) + ('箱%d "引用" (括弧) %s' % (k, disp)) + chr(9) + '四角' + chr(9) + disp)
+    js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(chr(10).join(lines)))
+    wait("document.getElementById('code').value.includes('bow-rect')", 30)
+    wait("document.querySelectorAll('#preview svg').length === 1", 30); time.sleep(1)
+    st = state()
+    check("流れ図: 19 種類すべての箱が、実際の Mermaid で描ける（引用符・括弧を含む名前でも）", [st['err'], st['errText'][:80], st['warns'], js("document.querySelectorAll('#preview .node').length")], [False, '', [], len(names) + 1])
+    js("document.getElementById('btnSample').click(); null")
+    wait("document.getElementById('code').value.includes('doc')", 20); time.sleep(1)
+    st = state()
+    check("流れ図: サンプル（端子・ひし形・書類・データベース）が描ける", [st['err'], st['warns'], all(k in st['code'] for k in ('([', '{', '@{ shape: doc', '[('))], [False, [], True])
 
     # 階層 → 流れ図
     tab('outline')

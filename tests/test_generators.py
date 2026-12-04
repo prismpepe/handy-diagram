@@ -185,7 +185,7 @@ def test_列の名前から役割を当てる():
 def test_見出しが無ければ先頭から順に当てる_任意の役割は_None():
     assert G.default_columns("gantt", ["列 1", "列 2", "列 3"]) == {"task": 0, "start": 1, "end": 2, "section": None, "status": None}
     assert G.default_columns("pie", ["列 1", "列 2"]) == {"name": 0, "value": 1}
-    assert G.default_columns("flowchart", ["列 1", "列 2", "列 3"]) == {"src": 0, "dst": 1, "edge": None}
+    assert G.default_columns("flowchart", ["列 1", "列 2", "列 3"]) == {"src": 0, "dst": 1, "edge": None, "src_shape": None, "dst_shape": None}
 
 
 def test_英語の見出しも当てる():
@@ -334,3 +334,42 @@ def test_円グラフ_範囲外は収め_強調する項目が無ければ警告
     code, warns = G.pie([["A", "10"]], 0, 1, hole=500, text_pos=-3, highlight="Z")
     assert '"donutHole": 0.9' in code and '"textPosition": 0' in code
     assert any("「Z」" in w for w in warns)
+
+
+def test_流れ図_箱の種類を列で指定できる():
+    rows = [["開始", "受付", "", "", ""], ["受付", "台帳", "", "", "データベース"], ["台帳", "見積書", "", "", "書類"], ["見積書", "終了", "", "", ""]]
+    code, warns = G.flowchart(rows, 0, 1, 2, "TD", src_shape=3, dst_shape=4)
+    assert warns == []
+    lines = code.split("\n")
+    assert 'n1(["開始"])' in code                                   # 開始は、指定が無くても端子
+    assert 'n3[("台帳")]' in code
+    assert 'n4@{ shape: doc, label: "見積書" }' in code
+    assert 'n5(["終了"])' in code and lines[0] == "flowchart TD"
+
+
+def test_流れ図_指定は自動の判定より優先し_最初の指定を使う():
+    rows = [["確認", "A", "OK", "四角", ""], ["確認", "B", "NG", "ひし形", ""], ["C", "確認", "", "", "円"]]
+    code, warns = G.flowchart(rows, 0, 1, 2, "LR", src_shape=3, dst_shape=4)
+    assert 'n1["確認"]' in code                                    # ラベル付きで分かれるが、四角と指定した
+    assert any("前の指定と違う" in w for w in warns)
+
+
+def test_流れ図_読めない箱の種類は警告して無視する():
+    code, warns = G.flowchart([["A", "B", "", "ほげ", ""]], 0, 1, 2, src_shape=3, dst_shape=4)
+    assert 'n1["A"]' in code and any("「ほげ」" in w for w in warns)
+
+
+def test_流れ図_箱の種類の名前は_全角半角_別名_英語でも読める():
+    for s, want in [("ＤＢ", "cylinder"), ("データベース", "cylinder"), ("Document", "doc"), ("ひし形", "diamond"), ("平行四辺形（逆向き）", "parallel_alt"),
+                    ("入出力", "parallel"), ("端子", "stadium"), ("二重丸", "doublecircle"), ("手作業", "trapezoid_alt"), ("決まってない", None)]:
+        assert G.shape_of(s) == want, s
+
+
+def test_流れ図_端子の自動判定はやめられる():
+    code, _ = G.flowchart([["開始", "A", ""]], 0, 1, 2, terminals=False)
+    assert 'n1["開始"]' in code
+
+
+def test_流れ図_箱の種類の列を名前から選ぶ():
+    cols = G.default_columns("flowchart", ["元", "先", "条件", "元の形", "先の形"])
+    assert cols == {"src": 0, "dst": 1, "edge": 2, "src_shape": 3, "dst_shape": 4}

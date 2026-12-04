@@ -73,7 +73,9 @@ def generate(kind, text, opts):
                 if c.get("src") is None or c.get("dst") is None:
                     return {"code": "", "warnings": [], "error": "元と先の列を選んでください"}
                 code, warns = G.flowchart(body, c["src"], c["dst"], c.get("edge"), str(opts.get("direction") or "LR"),
-                                          decisions=opts.get("decisions", True) is not False)
+                                          decisions=opts.get("decisions", True) is not False,
+                                          src_shape=c.get("src_shape"), dst_shape=c.get("dst_shape"),
+                                          terminals=opts.get("terminals", True) is not False)
             else:
                 if c.get("when") is None or c.get("what") is None:
                     return {"code": "", "warnings": [], "error": "日付と内容の列を選んでください"}
@@ -150,6 +152,10 @@ class Api:
 
     def column_types(self, text, has_header):
         return G.column_types(G.parse_table(text or ""), bool(has_header))
+
+    def flowchart_shapes(self):
+        """流れ図で選べる箱の種類（表示名と別名）。画面の一覧に使う。"""
+        return [list(x) for x in G.flow_shape_list()]
 
     def column_names(self, text, has_header):
         return G.column_names(G.parse_table(text or ""), bool(has_header))

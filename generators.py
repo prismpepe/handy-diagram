@@ -283,11 +283,69 @@ def pie(rows, name, value, title="", show_data=True, hole=0, text_pos=75, legend
 
 
 # ---------------------------------------------------------------- フローチャート（辺の一覧）
-def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True):
+# 流れ図の箱の種類: (識別名, 表示名, 別名の一覧, 書き方)。書き方は、("[", "]") のような括りか、("@", 図形の名前)。
+# 「@」は、Mermaid 11.3 以降の書き方（n1@{ shape: doc, label: "…" }）。11 と 12 のどちらでも描ける
+FLOW_SHAPES = [
+    ("rect", "四角", ["長方形", "箱", "処理", "rect", "box", "process"], ("[", "]")),
+    ("round", "角丸", ["丸角", "round", "rounded"], ("(", ")")),
+    ("stadium", "端子（開始・終了）", ["端子", "開始終了", "楕円", "stadium", "terminal"], ("([", "])")),
+    ("subroutine", "サブルーチン", ["定義済み処理", "subroutine"], ("[[", "]]")),
+    ("cylinder", "円柱（データベース）", ["円柱", "データベース", "db", "database", "cylinder"], ("[(", ")]")),
+    ("circle", "円", ["丸", "circle"], ("((", "))")),
+    ("doublecircle", "二重丸", ["二重円", "doublecircle"], ("(((", ")))")),
+    ("diamond", "ひし形（判定）", ["ひし形", "菱形", "判定", "条件", "分岐", "diamond", "decision"], ("{", "}")),
+    ("hexagon", "六角形（準備）", ["六角形", "準備", "hexagon", "prepare"], ("{{", "}}")),
+    ("parallel", "平行四辺形（入出力）", ["平行四辺形", "入出力", "データ", "parallelogram", "io"], ("[/", "/]")),
+    ("parallel_alt", "平行四辺形（逆向き）", ["平行四辺形逆", "入出力逆", "parallelogramalt"], ("[\\", "\\]")),
+    ("trapezoid", "台形", ["trapezoid"], ("[/", "\\]")),
+    ("trapezoid_alt", "逆台形（手作業）", ["逆台形", "手作業", "trapezoidalt"], ("[\\", "/]")),
+    ("doc", "書類", ["文書", "帳票", "document", "doc"], ("@", "doc")),
+    ("docs", "複数書類", ["複数文書", "複数帳票", "documents", "docs"], ("@", "docs")),
+    ("delay", "遅延（待ち）", ["遅延", "待ち", "保留", "delay"], ("@", "delay")),
+    ("manual_input", "手入力", ["手入力", "キー入力", "manualinput"], ("@", "sl-rect")),
+    ("display", "表示", ["画面", "表示", "display"], ("@", "curv-trap")),
+    ("stored", "保存データ", ["保存", "ストレージ", "storeddata", "stored"], ("@", "bow-rect")),
+]
+
+
+def _shape_key(text):
+    return re.sub(r"[\s・_\-（）()　]+", "", unicodedata.normalize("NFKC", str(text)).strip().lower())
+
+
+_SHAPE_BY_NAME = {}
+for _id, _disp, _aliases, _how in FLOW_SHAPES:
+    for _n in [_id, _disp] + _aliases:                  # 表示名そのもの（かっこつき）も、名前として読める
+        _SHAPE_BY_NAME.setdefault(_shape_key(_n), _id)
+for _id, _disp, _aliases, _how in FLOW_SHAPES:
+    _SHAPE_BY_NAME.setdefault(_shape_key(_disp.split("（")[0]), _id)      # かっこの前だけ（「ひし形」「円柱」など）は、あいているものだけ
+_SHAPE_HOW = {sid: how for sid, _d, _a, how in FLOW_SHAPES}
+_TERMINALS = {"開始", "終了", "終わり", "スタート", "ゴール", "start", "end", "begin", "finish"}
+
+
+def shape_of(text):
+    """箱の種類を表す文字（四角・ひし形・円柱・書類 など）から、識別名を返す。読めなければ None。"""
+    return _SHAPE_BY_NAME.get(_shape_key(text))
+
+
+def flow_shape_list():
+    """画面に見せる、箱の種類の一覧: [(表示名, 別名をまとめた文字)]。"""
+    return [(disp, "、".join(a for a in aliases if not re.fullmatch(r"[A-Za-z_ ]+", a))) for _i, disp, aliases, _h in FLOW_SHAPES]
+
+
+def _node_text(nid, shape, text):
+    how = _SHAPE_HOW[shape]
+    t = label(text)
+    if how[0] == "@":
+        return '    %s@{ shape: %s, label: "%s" }' % (nid, how[1], t)
+    return '    %s%s"%s"%s' % (nid, how[0], t, how[1])
+
+
+def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True, src_shape=None, dst_shape=None, terminals=True):
     """各行が 1 本の矢印（元 → 先、ラベルは任意）。同じ名前の箱は 1 つにまとめる。
 
-    decisions なら、条件判定の箱をひし形にする。判定とみなすのは、名前が ？ で終わる箱、または、ラベルつきの矢印が
-    2 本以上出ていく箱（「はい」「いいえ」に分かれる箱）。
+    箱の種類は、src_shape・dst_shape の列（四角・ひし形・円柱・書類 など）で指定する。同じ名前の箱は、最初に書いた種類を使う。
+    指定の無い箱は、次の順で決める。decisions なら、名前が ？ で終わる箱、または、ラベルつきの矢印が 2 本以上出ていく
+    箱（「はい」「いいえ」に分かれる箱）を、ひし形にする。terminals なら、「開始」「終了」などを端子（角丸）にする。それ以外は四角。
     """
     warns = []
     ids = {}
@@ -305,11 +363,37 @@ def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True):
             labeled[a] = labeled.get(a, 0) + 1
     decision = {a for a, n in labeled.items() if n >= 2} | {a for a, _ in pairs if str(a).endswith(("?", "？"))} if decisions else set()
 
+    explicit = {}                                   # 名前 → 指定された箱の種類（最初に書いたもの）
+
+    def note(no, name, spec):
+        if not spec:
+            return
+        sh = shape_of(spec)
+        if sh is None:
+            warns.append("%d 行目（%s）: 箱の種類「%s」を読めないので、無視しました" % (no, name, spec))
+        elif name not in explicit:
+            explicit[name] = sh
+        elif explicit[name] != sh:
+            warns.append("%d 行目（%s）: 箱の種類「%s」は、前の指定と違うので、前の指定を使います" % (no, name, spec))
+    for no, row in enumerate(rows, 1):
+        a, b = _cell(row, src), _cell(row, dst)
+        if a and b:
+            note(no, a, _cell(row, src_shape))
+            note(no, b, _cell(row, dst_shape))
+
+    def pick(text):
+        if text in explicit:
+            return explicit[text]
+        if text in decision:
+            return "diamond"
+        if terminals and unicodedata.normalize("NFKC", text).strip().lower() in _TERMINALS:
+            return "stadium"
+        return "rect"
+
     def node(text):
         if text not in ids:
             ids[text] = "n%d" % (len(ids) + 1)
-            shape = '{"%s"}' if text in decision else '["%s"]'
-            nodes.append("    %s%s" % (ids[text], shape % label(text)))
+            nodes.append(_node_text(ids[text], pick(text), text))
         return ids[text]
 
     for no, row in enumerate(rows, 1):
@@ -498,7 +582,7 @@ _COLUMN_HINTS = {
               "end": r"終了|完了|期限|期間|end|to|duration", "section": r"セクション|担当|分類|工程|フェーズ|section|phase|group",
               "status": r"状態|状況|進捗|status"},
     "pie": {"name": r"名前|項目|分類|ラベル|name|label|category", "value": r"値|数|量|額|売上|件数|割合|value|count|amount"},
-    "flowchart": {"src": r"元|から|前|from|src|source", "dst": r"先|へ|次|to|dst|target", "edge": r"ラベル|条件|内容|label|edge"},
+    "flowchart": {"src_shape": r"元の?(形|種類|箱|図形)|(from|src|source).?shape", "dst_shape": r"先の?(形|種類|箱|図形)|(to|dst|target).?shape", "src": r"元|から|前|from|src|source", "dst": r"先|へ|次|to|dst|target", "edge": r"ラベル|条件|内容|label|edge"},
     "timeline": {"when": r"日付|時期|年月|年|日|when|date|year", "what": r"内容|出来事|イベント|事項|what|event|title", "section": r"期|区分|分類|section|phase"},
 }
 _DEFAULT_ORDER = {

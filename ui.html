@@ -30,6 +30,7 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 h2 { margin: 0 0 4px; font-size: 16px; }
 .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+#shapeTable td { padding: 1px 12px 1px 0; font-size: 12px; }
 #pstyle { display: none; }
 #pstyle.on { display: block; }
 #pstyle input[type=number] { width: 70px; flex: none; }
@@ -117,9 +118,14 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
         <label class="row"><span class="k">棒の間隔</span><input type="number" id="gGap" min="0" max="30" value="4"><span class="unit">px（既定 4）</span></label>
         <div><button id="gReset">大きさを既定に戻す</button></div>
       </div>
+      <label class="row" id="rTerm"><span class="k">開始・終了</span><span><input type="checkbox" id="term" checked> 「開始」「終了」などを端子（角丸）にする</span></label>
       <label class="row" id="rDecide"><span class="k">条件判定</span><span><input type="checkbox" id="decide" checked> 分かれる箱をひし形にする</span></label>
       <label class="row" id="rIcons"><span class="k">アイコン</span><span><input type="checkbox" id="icons"> フォルダーとファイルの絵を付ける</span></label>
     </div>
+    <details id="shapeHelp" style="display:none"><summary>選べる箱の種類（「元の箱の種類」「先の箱の種類」の列に書く）</summary>
+      <table id="shapeTable"></table>
+      <p class="hint">同じ名前の箱は 1 つにまとめるので、種類は、最初に書いた行のものを使います。指定しない箱は、分かれる箱がひし形、「開始」「終了」が端子、ほかは四角になります。</p>
+    </details>
     <div><button id="btnSample">サンプルを入れる</button></div>
     <div id="warns"></div>
   </section>
@@ -168,8 +174,8 @@ const KINDS = {
     table: true, roles: [['name', '項目名', 0], ['value', '数値', 0]], title: true,
     sample: '項目\t件数\n問い合わせ\t120\n不具合報告\t45\n要望\t30\nその他\t5' },
   flowchart: { label: '流れ図（矢印の一覧）', hint: '1 行が 1 本の矢印（元 → 先）。同じ名前の箱は、1 つにまとめます。',
-    table: true, roles: [['src', '元', 0], ['dst', '先', 0], ['edge', '矢印の文字', 1]], dir: true,
-    sample: '元\t先\t条件\n受付\t内容確認\t\n内容確認\t承認\t問題なし\n内容確認\t差戻し\t不備あり\n差戻し\t受付\t' },
+    table: true, roles: [['src', '元', 0], ['dst', '先', 0], ['edge', '矢印の文字', 1], ['src_shape', '元の箱の種類', 1], ['dst_shape', '先の箱の種類', 1]], dir: true, shapes: true,
+    sample: '元\t先\t条件\t元の形\t先の形\n開始\t受付\t\t\t\n受付\t内容確認\t\t\t\n内容確認\t承認\t問題なし\t\t\n内容確認\t差戻し\t不備あり\t\t書類\n差戻し\t受付\t\t\t\n承認\t台帳\t\t\tデータベース\n台帳\t終了\t\t\t' },
   timeline: { label: 'タイムライン', hint: '日付（時期）と出来事から、年表を作ります。同じ日付の行は、まとめて出します。',
     table: true, roles: [['when', '日付・時期', 0], ['what', '内容', 0], ['section', '区分', 1]], title: true,
     sample: '時期\t出来事\t区分\n2026-04\t企画開始\t前期\n2026-06\t試作\t前期\n2026-10\t公開\t後期\n2026-10\t利用者向け説明会\t後期' },
@@ -233,11 +239,15 @@ async function refreshTable() {
   buildCols(a);
   regenerate();
 }
+let lastColsKey = '';
 function buildCols(a) {
   // 見出しの有無で、列の名前が変わるので、画面の指定を反映した名前で作る
   Promise.all([api.column_names($('txt').value, $('hasHeader').checked), api.column_types($('txt').value, $('hasHeader').checked)]).then(([names, types]) => {
     const old = {};
-    document.querySelectorAll('#cols select').forEach(s => old[s.dataset.role] = s.value);
+    // 見出し（列の名前）が前と同じなら、選んだ列を残す。違う表を貼ったときは、選び直さず、自動で選ぶ
+    const key = kind + JSON.stringify(names);
+    if (key === lastColsKey) document.querySelectorAll('#cols select').forEach(s => old[s.dataset.role] = s.value);
+    lastColsKey = key;
     const box = $('cols'); box.innerHTML = '';
     for (const [role, label, optional, need] of KINDS[kind].roles) {
       const row = document.createElement('label'); row.className = 'row';
@@ -270,6 +280,8 @@ function updateOptionState() {
   $('dir').disabled = !dirUsed; $('rDir').classList.toggle('off', !dirUsed);
   $('rDir').title = dirUsed ? '' : 'この図の形では、向きは使いません（向きを選べるのは、流れ図）';
   $('rDecide').style.display = kind === 'flowchart' ? '' : 'none';
+  $('rTerm').style.display = kind === 'flowchart' ? '' : 'none';
+  $('shapeHelp').style.display = kind === 'flowchart' ? '' : 'none';
   $('gstyle').classList.toggle('on', kind === 'gantt');
   $('pstyle').classList.toggle('on', kind === 'pie');
   const iconUsed = s === 'tree';
@@ -279,7 +291,7 @@ function updateOptionState() {
 }
 function options() {
   const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, icons: $('icons').checked, pie_hole: $('pHole').value, pie_text: $('pText').value, pie_legend: $('pLegend').value, pie_show_data: $('pShow').checked, pie_highlight: $('pHighlight').value,
-    gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked,
+    gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked, terminals: $('term').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
     has_header: $('hasHeader').checked, columns: {} };
   document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
@@ -378,7 +390,7 @@ $('txt').addEventListener('input', onText);
 $('hasHeader').addEventListener('change', () => { headerTouched = true; buildCols(analysis || { columns: {} }); });
 $('txtOutline').addEventListener('input', debounce(regenerate, 300));
 $('shape').addEventListener('input', updateOptionState);
-for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons', 'decide', 'gFont', 'gBar', 'gGap', 'pHole', 'pText', 'pLegend', 'pShow', 'pHighlight']) $(id).addEventListener('input', debounce(regenerate, 200));
+for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons', 'decide', 'term', 'gFont', 'gBar', 'gGap', 'pHole', 'pText', 'pLegend', 'pShow', 'pHighlight']) $(id).addEventListener('input', debounce(regenerate, 200));
 $('code').addEventListener('input', debounce(renderCode, 300));
 
 // ---- このアプリについて
@@ -423,8 +435,17 @@ new ResizeObserver(() => {
   }, 150);
 }).observe($('preview'));
 
+async function fillShapeHelp() {
+  const rows = await api.flowchart_shapes();
+  const t = $('shapeTable'); t.innerHTML = '';
+  for (const [name, aliases] of rows) {
+    const tr = t.insertRow(); tr.insertCell().textContent = name; const c = tr.insertCell(); c.textContent = aliases; c.style.color = 'var(--muted)';
+  }
+}
+
 // ---- 起動
 async function boot() {
+  fillShapeHelp();
   buildTabs();
   const info = await api.get_info();
   $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;
