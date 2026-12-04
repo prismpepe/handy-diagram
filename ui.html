@@ -229,10 +229,10 @@ Object.assign(KINDS, {
     options: [] },
   sequence: { label: 'シーケンス図', hint: '1 行が 1 本のメッセージです。参加者は、出てきた順に左から並べます。形の列には、その行の送信元の形（四角・人・境界・制御・エンティティ・データベース・コレクション・キュー）を書きます（空なら四角）。送信先が空の行は、メッセージなしで、参加者だけを置きます。矢印の種類は、同期・応答・非同期・失敗（空なら同期）。活性化の列は、開始（送信先を活性化）・終了（送信元を非活性化）で、空ならそのままです。特殊な行の列に、ループ・分岐・それ以外・並行・並行の次・任意・重要・失敗時・中断・背景・終わり、または 注釈（右）・注釈（左）・注釈（上）と書くと、その行はメッセージではなく、囲み（条件や繰り返しの名前は、メッセージの列）や注釈（付ける参加者は、送信元の列。複数にまたがる注釈（上）は、送信先も）になります。',
     table: true, roles: [['src', '送信元', 0], ['shape', '送信元の形（空なら四角）', 1], ['dst', '送信先', 0], ['msg', 'メッセージ', 1], ['kind', '矢印の種類', 1], ['activation', '活性化（開始・終了）', 1], ['special', '特殊な行（ループ・分岐・並行・注釈など）', 1]],
-    sample: '送信元\t形\t送信先\tメッセージ\t矢印の種類\t活性化\t特殊な行\n利用者\t人\t画面\t注文する\t\t開始\t\n\t\t\t在庫があるか\t\t\t分岐\n画面\t\t在庫\t在庫を確認\t\t開始\t\n在庫\tデータベース\t画面\t在庫あり\t応答\t終了\t\n\t\t\t在庫なし\t\t\tそれ以外\n画面\t\t利用者\t売り切れです\t応答\t\t\n\t\t\t\t\t\t終わり\n利用者\t\t\t決済は、注文の確定後\t\t\t注釈（右）\n画面\t\t利用者\t注文を受け付けました\t応答\t終了\t',
+    sample: '送信元\t形\t送信先\tメッセージ\t矢印の種類\t活性化\t特殊な行\n利用者\t人\t画面\t注文する\t\t\t\n\t\t\t在庫があるか\t\t\t分岐\n画面\t\t在庫\t在庫を確認\t\t\t\n在庫\tデータベース\t画面\t在庫あり\t応答\t\t\n\t\t\t在庫なし\t\t\tそれ以外\n画面\t\t利用者\t売り切れです\t応答\t\t\n\t\t\t\t\t\t終わり\n利用者\t\t\t決済は、注文の確定後\t\t\t注釈（右）\n画面\t\t利用者\t注文を受け付けました\t応答\t\t',
     options: [
       { id: 'autonumber', label: '番号', type: 'check', value: false, text: 'メッセージに番号を付ける' },
-      { id: 'auto_activate', label: '活性化', type: 'check', value: false, text: '自動で付ける（呼び出しで開始、応答で終了。活性化の列が空の行だけ）' }] },
+      { id: 'auto_activate', label: '活性化', type: 'check', value: true, text: '自動で付ける（呼び出しで開始、応答で終了。活性化の列が空の行だけ。複雑なときだけ、列に書く）' }] },
   class: { label: 'クラス図', hint: '各行は、クラスの属性・操作（メンバー）、または関係です。関係は、「関係」（継承・実現・関連・依存・集約・コンポジション・リンク）と「関係の先」を書きます。継承は「元が先を継ぐ」です。',
     table: true, roles: [['cls', 'クラス', 0], ['member', 'メンバー', 1], ['rel', '関係', 1], ['target', '関係の先', 1], ['label', '関係のラベル', 1]],
     sample: 'クラス\tメンバー\t関係\t関係の先\t関係のラベル\n動物\t+名前: String\t\t\t\n動物\t+鳴く()\t\t\t\n犬\t+芸: String\t継承\t動物\t\n猫\t\t継承\t動物\t\n飼い主\t+名前: String\t関連\t犬\t飼う',
@@ -546,6 +546,28 @@ function mermaidOrderFor(code) {
   if (mmMode === '11') return [11];
   return MERMAID_V12_ONLY.test(code) ? [12] : [11, 12];
 }
+// XY チャートの値ラベルの直し。Mermaid は、2 本目以降の棒にも 1 本目の値を出し、文字の大きさも棒の幅で決めて大きくなりすぎる。
+// 描いたあとの SVG で、系列ごとの値に直し、文字の大きさを 14px までにする
+function fixXyDataLabels(code, r) {
+  if (!/xychart/.test(code) || !/showDataLabel\s*:\s*true/.test(code)) return r;
+  const vals = [];
+  code.split('\n').forEach(l => {
+    const m = l.match(/^\s*(bar|line)\b[^\[]*\[(.*)\]\s*$/);
+    if (m) vals.push(m[2].split(',').map(s => s.trim()));
+  });
+  const doc = new DOMParser().parseFromString(r.svg, 'image/svg+xml');
+  if (doc.querySelector('parsererror')) return r;
+  doc.querySelectorAll('g[class^="bar-plot-"]').forEach(g => {
+    const idx = Number(g.getAttribute('class').replace('bar-plot-', ''));
+    g.querySelectorAll('text').forEach((t, i) => {
+      if (vals[idx] && vals[idx][i] !== undefined) t.textContent = vals[idx][i];
+      const fs = parseFloat(t.getAttribute('font-size'));
+      if (!(fs <= 14)) t.setAttribute('font-size', '14px');
+      t.style.fontSize = '14px';
+    });
+  });
+  return Object.assign({}, r, { svg: new XMLSerializer().serializeToString(doc.documentElement) });
+}
 // 描く。自動のときは、11 が図の種類を知らなければ、12 で描き直す。使った版を、画面に出す
 async function mermaidRender(id, code, host) {
   const order = mermaidOrderFor(code);
@@ -557,7 +579,7 @@ async function mermaidRender(id, code, host) {
       await m.parse(code);
       const r = await m.render(id, code, host);
       $('mmUsed').textContent = 'Mermaid ' + order[i] + ' で描きました';
-      return r;
+      return fixXyDataLabels(code, r);
     } catch (e) {
       if (i < order.length - 1 && /No diagram type detected|Unknown layout algorithm/i.test(String((e && (e.message || e.str)) || e))) {
         first = e;

@@ -260,6 +260,11 @@ def drive():
     wait("document.querySelectorAll('#preview svg').length >= 1", 30)
     dims = js("(function(){ const v = document.querySelector('#preview svg').viewBox.baseVal; return [Math.round(v.width), Math.round(v.height), document.getElementById('preview').innerHTML.toLowerCase().includes('#fff8e1')]; })()")
     check("XY チャート: 幅・高さ・背景色の設定が、図に反映される", [state()['err'], dims[2], abs(dims[0] - 500) <= 40, abs(dims[1] - 320) <= 40], [False, True, True, True])
+    js("(function(){ const el = document.querySelector('[data-xid=kind]'); el.value = 'bar'; el.dispatchEvent(new Event('input')); })(); null")
+    time.sleep(2.5); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    lab = js("JSON.stringify([...document.querySelectorAll('#preview svg g.bar-plot-1 text')].map(t => [t.textContent, parseFloat(getComputedStyle(t).fontSize)]))")
+    big = js("Math.max(0, ...[...document.querySelectorAll('#preview svg g[class^=bar-plot-] text')].map(t => parseFloat(getComputedStyle(t).fontSize)))")
+    check("XY チャート: 値ラベルが、系列ごとの値で、大きすぎない（2 本目の棒に 1 本目の値を出さない）", [state()['err'], json.loads(lab)[0][0] if json.loads(lab) else None, big <= 14.5], [False, '30', True])
     # ---- シーケンス図: 活性化（サンプル）が、図に出る（11 でも 12 でも）
     tab('sequence'); wait("document.getElementById('code').value.includes('->>+')", 20)
     for ver in ('11', '12'):
