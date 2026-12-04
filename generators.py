@@ -340,10 +340,10 @@ def _node_text(nid, shape, text):
     return '    %s%s"%s"%s' % (nid, how[0], t, how[1])
 
 
-def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True, src_shape=None, dst_shape=None, terminals=True, node_shapes=None):
+def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True, src_shape=None, dst_shape=None, terminals=True):
     """各行が 1 本の矢印（元 → 先、ラベルは任意）。同じ名前の箱は 1 つにまとめる。
 
-    箱の種類は、src_shape・dst_shape の列（四角・ひし形・円柱・書類 など）で指定する。同じ名前の箱は、最初に書いた種類を使う。
+    箱の形は、src_shape の列（四角・ひし形・円柱・書類 など）で指定する。その行の「元」の箱の形。先が空の行は、矢印なしで、形だけを決める。同じ名前の箱は、最初に書いた形を使う。
     指定の無い箱は、次の順で決める。decisions なら、名前が ？ で終わる箱、または、ラベルつきの矢印が 2 本以上出ていく
     箱（「はい」「いいえ」に分かれる箱）を、ひし形にする。terminals なら、「開始」「終了」などを端子（角丸）にする。それ以外は四角。
     """
@@ -377,14 +377,10 @@ def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True, src_sha
             warns.append("%d 行目（%s）: 箱の種類「%s」は、前の指定と違うので、前の指定を使います" % (no, name, spec))
     for no, row in enumerate(rows, 1):
         a, b = _cell(row, src), _cell(row, dst)
-        if a and b:
-            note(no, a, _cell(row, src_shape))
+        if a:
+            note(no, a, _cell(row, src_shape))          # 形（種類）の列は、その行の「元」の箱の形
+        if b:
             note(no, b, _cell(row, dst_shape))
-
-    for name, spec in (node_shapes or {}).items():   # 画面で箱ごとに選んだ種類は、列の指定より優先する
-        sh = shape_of(spec) if spec else None
-        if sh is not None:
-            explicit[name] = sh
 
     def pick(text):
         if text in explicit:
@@ -403,6 +399,9 @@ def flowchart(rows, src, dst, edge=None, direction="LR", decisions=True, src_sha
 
     for no, row in enumerate(rows, 1):
         a, b = _cell(row, src), _cell(row, dst)
+        if a and not b and _cell(row, src_shape):
+            node(a)                                     # 先が空で形だけ書いた行は、矢印なしで、箱の形だけを決める
+            continue
         if not a or not b:
             warns.append("%d 行目: 元か先が空なので、読み飛ばしました" % no)
             continue
@@ -587,7 +586,7 @@ _COLUMN_HINTS = {
               "end": r"終了|完了|期限|期間|end|to|duration", "section": r"セクション|担当|分類|工程|フェーズ|section|phase|group",
               "status": r"状態|状況|進捗|status"},
     "pie": {"name": r"名前|項目|分類|ラベル|name|label|category", "value": r"値|数|量|額|売上|件数|割合|value|count|amount"},
-    "flowchart": {"src_shape": r"元の?(形|種類|箱|図形)|(from|src|source).?shape", "dst_shape": r"先の?(形|種類|箱|図形)|(to|dst|target).?shape", "src": r"元|から|前|from|src|source", "dst": r"先|へ|次|to|dst|target", "edge": r"ラベル|条件|内容|label|edge"},
+    "flowchart": {"src_shape": r"元の?(形|種類|箱|図形)|形|種類|図形|shape", "dst_shape": r"先の(形|種類|箱|図形)|(to|dst|target).?shape", "src": r"元|から|前|from|src|source", "dst": r"先|へ|次|to|dst|target", "edge": r"ラベル|条件|内容|label|edge"},
     "timeline": {"when": r"日付|時期|年月|年|日|when|date|year", "what": r"内容|出来事|イベント|事項|what|event|title", "section": r"期|区分|分類|section|phase"},
 }
 _DEFAULT_ORDER = {
@@ -640,33 +639,6 @@ def default_columns(kind, names):
     for role in hints:
         result.setdefault(role, None)
     return result
-
-
-def flowchart_boxes(rows, src, dst, edge=None, decisions=True, terminals=True):
-    """流れ図に出る箱の名前と、自動で決まる種類の識別名: [(名前, 識別名)]。画面の「箱ごとの種類」の一覧に使う。"""
-    seen, pairs = [], []
-    for row in rows:
-        a, b = _cell(row, src), _cell(row, dst)
-        if a and b:
-            pairs.append((a, _cell(row, edge)))
-            for t in (a, b):
-                if t not in seen:
-                    seen.append(t)
-    labeled = {}
-    for a, lab in pairs:
-        if lab:
-            labeled[a] = labeled.get(a, 0) + 1
-    decision = ({a for a, n in labeled.items() if n >= 2} | {a for a, _ in pairs if str(a).endswith(("?", "？"))}) if decisions else set()
-    out = []
-    for t in seen:
-        if t in decision:
-            k = "diamond"
-        elif terminals and unicodedata.normalize("NFKC", t).strip().lower() in _TERMINALS:
-            k = "stadium"
-        else:
-            k = "rect"
-        out.append((t, k))
-    return out
 
 
 def flow_shape_choices():

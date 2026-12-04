@@ -73,18 +73,9 @@ def test_Mermaid12を取得できる():
     assert a and b and a != b
 
 
-def test_箱ごとの種類を指定できる_自動より優先():
+def test_流れ図_形の列は元の箱の形_先が空の行は形だけを決める():
     import generators as G
-    rows = [["受付", "確認", ""], ["確認", "承認", "OK"], ["確認", "差戻し", "NG"]]
-    code, _ = G.flowchart(rows, 0, 1, 2, node_shapes={"受付": "cylinder", "確認": "rect", "承認": "ほげ"})
-    assert 'n1[("受付")]' in code and 'n2["確認"]' in code      # 確認は自動ならひし形だが、選んだ四角を使う
-    assert 'n3["承認"]' in code                                   # 読めない種類は無視
-
-
-def test_箱の一覧と自動の種類():
-    api = app.Api()
-    r = api.flowchart_boxes("元\t先\t条件\n開始\t確認\t\n確認\t承認\tOK\n確認\t差戻し\tNG\n", True, {"src": "0", "dst": "1", "edge": "2"})
-    assert [n for n, _ in r["boxes"]] == ["開始", "確認", "承認", "差戻し"]
-    assert dict(r["boxes"])["確認"] == "diamond" and dict(r["boxes"])["開始"] == "stadium"
-    assert ["doc", "書類"] in r["choices"]
-    assert api.flowchart_boxes("a\tb\n", True, {})["boxes"] == []
+    rows = [["受付", "確認", "", ""], ["確認", "承認", "OK", ""], ["確認", "差戻し", "NG", ""], ["承認", "", "", "データベース"]]
+    code, warns = G.flowchart(rows, 0, 1, 2, src_shape=3)
+    assert 'n3[("承認")]' in code and warns == []
+    assert code.count("-->") == 3

@@ -118,7 +118,6 @@ def generate(kind, text, opts):
                 code, warns = G.flowchart(body, c["src"], c["dst"], c.get("edge"), str(opts.get("direction") or "LR"),
                                           decisions=opts.get("decisions", True) is not False,
                                           src_shape=c.get("src_shape"), dst_shape=c.get("dst_shape"),
-                                          node_shapes=opts.get("node_shapes") if isinstance(opts.get("node_shapes"), dict) else None,
                                           terminals=opts.get("terminals", True) is not False)
             else:
                 if c.get("when") is None or c.get("what") is None:
@@ -201,15 +200,6 @@ class Api:
     def flowchart_shapes(self):
         """流れ図で選べる箱の種類（表示名と別名）。画面の一覧に使う。"""
         return [list(x) for x in G.flow_shape_list()]
-
-    def flowchart_boxes(self, text, has_header, columns, decisions=True, terminals=True):
-        """流れ図に出る箱の一覧と、自動で決まる種類。{"boxes": [[名前, 識別名]], "choices": [[識別名, 表示名]]}"""
-        _, body = G.split_header(G.parse_table(text or ""), bool(has_header))
-        c = {k: _int(v) for k, v in (columns or {}).items()}
-        if c.get("src") is None or c.get("dst") is None:
-            return {"boxes": [], "choices": [list(x) for x in G.flow_shape_choices()]}
-        return {"boxes": [list(x) for x in G.flowchart_boxes(body, c["src"], c["dst"], c.get("edge"), decisions is not False, terminals is not False)],
-                "choices": [list(x) for x in G.flow_shape_choices()]}
 
     def column_names(self, text, has_header):
         return G.column_names(G.parse_table(text or ""), bool(has_header))
