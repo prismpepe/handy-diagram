@@ -92,6 +92,6 @@ def test_シーケンス図_形は行ごとの列で指定_送信先が空の行
     code, warns = G2.sequence(rows, 0, 2, 3, 4, shape=1)
     assert warns == []
     assert "actor p1 as 利用者" in code and 'participant p3@{ "type": "database" } as 在庫' in code
-    assert code.count("->>") + code.count("-->>") == 3
+    assert code.count(": ") == 3
     code, warns = G2.sequence([["A", "ほげ", "B", "x", ""]], 0, 2, 3, 4, shape=1)
     assert any("形" in w for w in warns) and "participant p1 as A" in code
