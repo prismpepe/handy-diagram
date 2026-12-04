@@ -139,7 +139,7 @@ let api = null;
 
 // ---- 種類ごとの定義
 const KINDS = {
-  gantt: { label: 'ガントチャート', hint: '作業の一覧（タスク・開始・終了）から、ガントチャートを作ります。終了は日付、または 5d・2w のような期間です。',
+  gantt: { label: 'ガントチャート', hint: '作業の一覧（タスク・開始・終了）から、ガントチャートを作ります。終了は日付、または期間です（5d・2w・3日・2週間・3ヶ月 など）。日付は 2026/12/1・2026年12月1日・令和8年12月1日 などが読めます。',
     table: true, roles: [['task', 'タスク', 0], ['start', '開始日', 0, 'date'], ['end', '終了日・期間', 0, 'datedur'], ['section', 'セクション', 1], ['status', '状態', 1]], title: true,
     sample: 'タスク\t開始\t終了\t担当\t状態\n要件定義\t2026/12/01\t2026/12/10\t企画\t完了\n基本設計\t2026/12/11\t2026/12/24\t設計\t進行中\n実装\t2026/12/25\t20d\t開発\t\nテスト\t2027/01/20\t2027/01/31\t開発\t重要' },
   pie: { label: '円グラフ', hint: '項目と数値から、円グラフを作ります（0 以下と数値でない行は、読み飛ばします）。',
@@ -292,13 +292,22 @@ function showPreviewMessage(msg, isError) {
   const p = $('preview'); p.innerHTML = '';
   const d = document.createElement('div'); d.id = isError ? 'perr' : 'empty'; d.textContent = msg; p.appendChild(d);
 }
+// 描く場所の幅を、表示する枠の幅に合わせる。幅を渡さないと、Mermaid は画面全体の幅で図を作り（ガントは特に）、
+// それを枠に縮めて表示するので、文字が小さくなる
+async function renderSized(id, code) {
+  const p = $('preview');
+  const box = document.createElement('div');
+  box.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;width:' + Math.max(600, p.clientWidth - 28) + 'px';
+  document.body.appendChild(box);
+  try { return await mermaid.render(id, code, box); } finally { box.remove(); }
+}
 async function renderCode() {
   const code = $('code').value, seq = ++mmSeq;
   if (!code.trim()) { showPreviewMessage('左で入力すると、ここに図が出ます。', false); return; }
   await loadMermaid();
   try {
     await mermaid.parse(code);
-    const { svg } = await mermaid.render('mm' + seq, code);
+    const { svg } = await renderSized('mm' + seq, code);
     if (seq !== mmSeq) return;
     $('preview').innerHTML = svg;
   } catch (e) {
@@ -310,7 +319,7 @@ async function svgForExport() {
   await loadMermaid();
   initMermaid(true);
   try {
-    const { svg } = await mermaid.render('mx' + (++mmSeq), $('code').value);
+    const { svg } = await renderSized('mx' + (++mmSeq), $('code').value);
     let s = svg;
     if (!/xmlns=/.test(s.slice(0, 300))) s = s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + s + '\n';

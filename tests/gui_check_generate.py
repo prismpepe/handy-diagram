@@ -83,7 +83,21 @@ def drive():
     check("流れ図: ひし形をやめると、四角になる", js("document.getElementById('code').value.includes('{')"), False)
     js("document.getElementById('decide').click(); null")
 
+    # 日本語の日付・期間のガント（月・年の期間も、実際の Mermaid で描ける）
+    tab('gantt')
+    jp = 'タスク\t開始\t終了\n設計\t令和8年12月1日\t2週間\n実装\t２０２６年１２月１５日（火）\t3ヶ月\n運用\t2027/03/20\t1年\n'
+    js("document.getElementById('txt').value = %s; document.getElementById('txt').dispatchEvent(new Event('input')); null" % json.dumps(jp))
+    wait("document.getElementById('code').value.includes('3M')", 20)
+    wait("document.querySelectorAll('#preview svg').length === 1", 20)
+    st = state()
+    check("ガント: 日本語の日付・期間（週・月・年）が、実際の Mermaid で描ける", [st['warns'], st['err'], st['svg']], [[], False, 1])
+    # 図の大きさ: 枠の幅いっぱいで作られ、縮小されていない（縮むと文字が小さくなる）
+    ratio = js("(() => { const s = document.querySelector('#preview svg'); const vb = s.viewBox.baseVal.width; return Math.round(s.getBoundingClientRect().width / vb * 100) / 100; })()")
+    check("ガント: 図が縮小されずに表示される（倍率 1）", ratio, 1.0)
+
     # 階層 → 流れ図
+    tab('outline')
+    wait("document.getElementById('code').value.startsWith('mindmap')", 20)
     js("document.getElementById('shape').value = 'flow'; document.getElementById('shape').dispatchEvent(new Event('input')); null")
     check("階層: 流れ図の形に切り替えても描ける", wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30), True)
 

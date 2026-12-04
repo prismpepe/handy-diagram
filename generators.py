@@ -9,6 +9,7 @@ import csv
 import io
 import os
 import re
+import unicodedata
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".idea", ".vscode", "dist", "build"}
 
@@ -64,7 +65,7 @@ def column_types(rows, has_header):
         vals = [v for v in vals if v]
         out.append({"filled": len(vals),
                     "date": sum(1 for v in vals if norm_date(v) is not None),
-                    "duration": sum(1 for v in vals if _DURATION.match(v)),
+                    "duration": sum(1 for v in vals if norm_duration(v)),
                     "number": sum(1 for v in vals if _NUM.match(v))})
     return out
 
@@ -100,18 +101,49 @@ def _cell(row, i):
 
 
 # ---------------------------------------------------------------- 日付
+_ERA = {"令和": 2018, "平成": 1988, "昭和": 1925, "R": 2018, "H": 1988, "S": 1925}
+
+
 def norm_date(s):
-    """2026/12/1・2026-12-01・2026年12月1日 を YYYY-MM-DD にする。読めなければ None。"""
-    m = re.match(r"^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$", s.strip())
-    if not m:
-        return None
-    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    """日付を YYYY-MM-DD にする。読めなければ None。
+
+    2026/12/1・2026-12-01・2026.12.1・2026年12月1日（全角の数字も、曜日の（月）つきも可）、令和8年12月1日・R8.12.1 など。
+    """
+    t = unicodedata.normalize("NFKC", str(s)).strip()
+    t = re.sub(r"[(（][^)）]*[)）]$", "", t).strip()                 # 末尾の（月）などの曜日
+    m = re.match(r"^(令和|平成|昭和|[RHS])\s*(\d{1,2}|元)[-/.年]\s*(\d{1,2})[-/.月]\s*(\d{1,2})日?$", t)
+    if m:
+        y = _ERA[m.group(1)] + (1 if m.group(2) == "元" else int(m.group(2)))
+        mo, d = int(m.group(3)), int(m.group(4))
+    else:
+        m = re.match(r"^(\d{4})[-/.年]\s*(\d{1,2})[-/.月]\s*(\d{1,2})日?$", t)
+        if not m:
+            return None
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
     if not (1 <= mo <= 12 and 1 <= d <= 31):
         return None
     return "%04d-%02d-%02d" % (y, mo, d)
 
 
-_DURATION = re.compile(r"^\d+\s*[dwhms]$", re.I)
+# 期間: 5d・2w のような Mermaid の書き方と、5日・2週間・3ヶ月 のような日本語の書き方
+_DUR_UNITS = {"日": "d", "週": "w", "時間": "h", "分": "m", "秒": "s", "年": "y",
+              "ヶ月": "M", "か月": "M", "カ月": "M", "ヵ月": "M", "ケ月": "M", "ヵ月": "M", "箇月": "M", "ヶ月": "M"}
+_DUR_JA = re.compile(r"^(\d+)\s*(日|週|時間|分|秒|年|[ヶかカヵケ箇]月)間?$")
+_DURATION = re.compile(r"^\d+\s*[dwhmsMy]$")
+
+
+def norm_duration(s):
+    """期間を Mermaid の書き方（5d・2w・3M など）にする。期間として読めなければ None。"""
+    t = unicodedata.normalize("NFKC", str(s)).strip()
+    if _DURATION.match(t):
+        return t.replace(" ", "")
+    m = _DUR_JA.match(t)
+    if m:
+        unit = m.group(2)
+        return m.group(1) + _DUR_UNITS.get(unit, _DUR_UNITS.get(unit[-2:] if len(unit) > 1 else unit, "d"))
+    return None
+
+
 STATUS = {"完了": "done", "済": "done", "done": "done", "進行中": "active", "着手": "active", "active": "active",
           "重要": "crit", "遅延": "crit", "crit": "crit"}
 
@@ -137,8 +169,9 @@ def gantt(rows, task, start, end, section=None, status=None, title=""):
         if s is None:
             warns.append("%d 行目（%s）: 開始日を読めないので、読み飛ばしました（%s）" % (no, name, _cell(row, start) or "空"))
             continue
-        if _DURATION.match(e_raw):
-            e = e_raw.replace(" ", "")
+        dur = norm_duration(e_raw)
+        if dur:
+            e = dur
         else:
             e = norm_date(e_raw)
             if e is None:

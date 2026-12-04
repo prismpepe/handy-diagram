@@ -251,3 +251,23 @@ def test_列の型を数える():
     t = G.column_types(rows, True)
     assert [c["filled"] for c in t] == [3, 2, 2, 2]
     assert (t[1]["date"], t[2]["date"], t[2]["duration"], t[3]["date"], t[3]["duration"]) == (2, 1, 1, 0, 0)
+
+
+def test_日本語の日付():
+    for s in ["2026年12月1日（火）", "２０２６／１２／１", "令和8年12月1日", "R8.12.1"]:
+        assert G.norm_date(s) == "2026-12-01", s
+    assert G.norm_date("令和元年5月1日") == "2019-05-01" and G.norm_date("平成31年4月30日") == "2019-04-30"
+    assert G.norm_date("来週") is None and G.norm_date("令和8年13月1日") is None
+
+
+def test_日本語の期間():
+    expect = {"5d": "5d", "3日": "3d", "3日間": "3d", "2週間": "2w", "2週": "2w", "3ヶ月": "3M", "3か月間": "3M", "4カ月": "4M",
+              "8時間": "8h", "1年": "1y", "30分": "30m", "５日": "5d"}
+    for s, want in expect.items():
+        assert G.norm_duration(s) == want, s
+    assert G.norm_duration("来週") is None and G.norm_duration("日") is None
+
+
+def test_ガント_日本語の日付と期間を読む():
+    code, warns = G.gantt([["設計", "令和8年12月1日", "2週間"], ["実装", "2026年12月15日（火）", "3ヶ月"]], 0, 1, 2)
+    assert warns == [] and "設計 :t1, 2026-12-01, 2w" in code and "実装 :t2, 2026-12-15, 3M" in code
