@@ -75,7 +75,8 @@ table.grid th.role { color: var(--fg, inherit); background: rgba(139, 92, 246, .
 input.gc { width: 100%; min-width: 84px; box-sizing: border-box; border: 0; border-radius: 0; padding: 4px 6px; background: transparent; font-family: inherit; font-size: 13px; line-height: 1.3; outline: none; }
 input.gc:focus { background: rgba(139, 92, 246, .1); box-shadow: inset 0 0 0 2px #8b5cf6; }
 tr.hd input.gc { font-weight: 700; background: var(--panel); }
-.gridbar { display: flex; gap: 6px; margin: 4px 0; }
+.gridbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.gridbar button { white-space: nowrap; }
 #cols { margin-top: 6px; }
 .sub { display: none; }
 .sub.on { display: block; }

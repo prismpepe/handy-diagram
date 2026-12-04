@@ -1,0 +1,64 @@
+// README・取扱説明書用の画面写真を撮る（dist/HandyDiagram.exe を、一時の設定フォルダーで動かす）。
+//   node tools/make_screenshots.mjs        → docs/images/HandyDiagram-*.png
+// WebView2 の遠隔デバッグ（CDP）で、図の種類を切り替えて撮る。利用者自身の設定には触れない。
+import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 9371, W = 1400, H = 1000;
+const tmp = mkdtempSync(join(tmpdir(), 'hdshot_'));
+const env = { ...process.env, APPDATA: tmp, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` };
+const proc = spawn(join(root, 'dist', 'HandyDiagram.exe'), [], { env, stdio: 'ignore' });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let page = null;
+for (let i = 0; i < 60 && !page; i++) {
+  await sleep(500);
+  try { page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find(p => p.type === 'page'); } catch { }
+}
+if (!page) { proc.kill(); throw new Error('アプリに接続できません'); }
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise(r => ws.addEventListener('open', r));
+let id = 0; const wait = new Map();
+ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } });
+const send = (method, params = {}) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async expr => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.result.value;
+const until = async (expr, s = 20) => { for (let i = 0; i < s * 4; i++) { if (await ev(expr)) return true; await sleep(250); } return false; };
+const shot = async name => {
+  const r = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(root, 'docs', 'images', `HandyDiagram-${name}.png`), Buffer.from(r.result.data, 'base64'));
+  console.log('撮影:', name);
+};
+const pick = async (k) => {
+  await ev(`document.querySelector('#tabs .tab[data-k=${k}]').click(); null`);
+  await sleep(600);
+  await until(`!!document.querySelector('#preview svg')`, 25);
+  await sleep(1500);
+};
+
+try {
+  if (process.argv[2] === 'kinds') { console.log(await ev(`JSON.stringify(Object.entries(KINDS).map(([k,d]) => ({k, label:d.label, table:!!d.table, outline:!!d.outline, heads:d.fixedHeads||null, roles:(d.roles||[]).map(r=>r[1]), opts:(d.options||[]).map(o=>o.label)})))`)); throw 0; }
+  await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+  await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);
+  await pick('gantt'); await shot('gantt');
+  await pick('mindmap'); await shot('mindmap');
+  await pick('er'); await shot('er');
+  // SQL の取り込み
+  await ev(`document.getElementById('sqlBox').open = true; null`);
+  const sql = ['CREATE TABLE customers (', '  id INT PRIMARY KEY,', '  name VARCHAR(100) NOT NULL,', '  email VARCHAR(200) UNIQUE', ');',
+    'CREATE TABLE orders (', '  id INT PRIMARY KEY,', '  customer_id INT NOT NULL REFERENCES customers(id),', '  ordered_at DATE', ');',
+    'CREATE TABLE order_items (', '  order_id INT NOT NULL REFERENCES orders(id),', '  product VARCHAR(100),', '  qty INT,', '  PRIMARY KEY (order_id, product)', ');'].join('\n');
+  await ev(`document.getElementById('sqlText').value = ${JSON.stringify(sql)}; document.getElementById('btnSqlReplace').click(); null`);
+  await sleep(2500); await shot("er-sql");
+  await pick('xychart'); await shot('xychart');
+  await pick('radar'); await shot('radar');
+  await pick('flowchart'); await shot('flowchart');
+  await ev(`document.getElementById('btnAbout').click(); null`);
+  await sleep(800); await shot('about');
+} catch (e) { if (e !== 0) throw e; } finally {
+  try { ws.close(); } catch { }
+  spawn('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+}
