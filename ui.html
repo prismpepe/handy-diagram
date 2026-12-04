@@ -30,6 +30,8 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 h2 { margin: 0 0 4px; font-size: 16px; }
 .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+label.row.off { opacity: .45; }
+label.row.off * { cursor: not-allowed; }
 label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 label.row > span.k { width: 110px; flex: none; color: var(--muted); }
 label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
@@ -93,6 +95,7 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
       <label class="row" id="rTitle"><span class="k">表題</span><input type="text" id="title" placeholder="（なくてもよい）"></label>
       <label class="row" id="rDir"><span class="k">向き</span><select id="dir"><option value="LR">左から右へ</option><option value="TD">上から下へ</option></select></label>
       <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示（フォルダーの木）</option><option value="mind">マインドマップ</option><option value="flow">流れ図（親 → 子）</option></select></label>
+      <label class="row" id="rIcons"><span class="k">アイコン</span><span><input type="checkbox" id="icons"> フォルダーとファイルの絵を付ける</span></label>
     </div>
     <div><button id="btnSample">サンプルを入れる</button></div>
     <div id="warns"></div>
@@ -181,6 +184,7 @@ function selectKind(k) {
   $('rDir').style.display = d.dir ? '' : 'none';
   $('rShape').style.display = d.shape ? '' : 'none';
   if (d.shape) $('shape').value = d.folder ? 'tree' : 'mind';
+  updateOptionState();
   $('btnSample').style.display = d.folder ? 'none' : '';
   if (d.dir) {
     $('dir').innerHTML = k === 'flowchart' ? '<option value="LR">左から右へ</option><option value="TD">上から下へ</option>' : '<option value="TD">上から下へ</option><option value="LR">左から右へ</option>';
@@ -229,8 +233,19 @@ function buildCols(a) {
 }
 
 // ---- 図のコードを作る
+// その図の形で、使わない設定は、グレーにして触れなくする（向きは、流れ図だけ。アイコンは、ツリー表示だけ）
+function updateOptionState() {
+  const d = KINDS[kind], s = $('shape').value;
+  const dirUsed = !(d.outline || d.folder) || s === 'flow';
+  $('dir').disabled = !dirUsed; $('rDir').classList.toggle('off', !dirUsed);
+  $('rDir').title = dirUsed ? '' : 'この図の形では、向きは使いません（向きを選べるのは、流れ図）';
+  const iconUsed = s === 'tree';
+  $('rIcons').style.display = d.shape ? '' : 'none';
+  $('icons').disabled = !iconUsed; $('rIcons').classList.toggle('off', !iconUsed);
+  $('rIcons').title = iconUsed ? '' : 'アイコンを付けられるのは、ツリー表示だけです';
+}
 function options() {
-  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value,
+  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, icons: $('icons').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
     has_header: $('hasHeader').checked, columns: {} };
   document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
@@ -318,7 +333,8 @@ const onText = debounce(() => { headerTouched = false; refreshTable(); }, 300);
 $('txt').addEventListener('input', onText);
 $('hasHeader').addEventListener('change', () => { headerTouched = true; buildCols(analysis || { columns: {} }); });
 $('txtOutline').addEventListener('input', debounce(regenerate, 300));
-for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly']) $(id).addEventListener('input', debounce(regenerate, 200));
+$('shape').addEventListener('input', updateOptionState);
+for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons']) $(id).addEventListener('input', debounce(regenerate, 200));
 $('code').addEventListener('input', debounce(renderCode, 300));
 
 // ---- このアプリについて

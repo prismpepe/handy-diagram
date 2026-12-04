@@ -262,17 +262,23 @@ def mindmap(items, title="", warn_limit=400):
     return "\n".join(out), warns
 
 
-def tree_view(items, title="", warn_limit=400):
+def tree_view(items, title="", warn_limit=400, icons=False):
     """(深さ, 文字) の一覧を、Mermaid の treeView-beta（フォルダーの木の表示）にする。
 
+    フォルダーは、名前の末尾の / で見分ける。/ が無くても、下に子がある項目はフォルダーにする。icons なら、
+    アイコンを付ける設定を、コードの先頭に書く（コードだけを貼っても、同じ見た目になる）。
     名前は引用符で囲む。treeView は引用符を逃がせないので、引用符は ' にする。最上位が複数でもそのまま並べる。
     """
     if not items:
         return 'treeView-beta\n    "（空）"', ["内容がありません"]
     out = ["treeView-beta"]
-    for depth, text in items:
-        s = re.sub(r"\s+", " ", str(text)).strip().replace('"', "'")
-        out.append('%s"%s"' % ("    " * (depth + 1), s))
+    if icons:
+        out.insert(0, '%%{init: {"treeView": {"showIcons": true}}}%%')
+    for k, (depth, text) in enumerate(items):
+        s = re.sub(r"\s+", " ", str(text)).strip().replace('"', "'").rstrip("/")
+        has_child = k + 1 < len(items) and items[k + 1][0] > depth
+        isdir = has_child or str(text).strip().endswith("/")
+        out.append('%s"%s%s"' % ("    " * (depth + 1), s, "/" if isdir else ""))
     warns = []
     if len(items) > warn_limit:
         warns.append("%d 個あります。図が大きくなりすぎるので、減らすことをおすすめします" % len(items))
@@ -304,11 +310,14 @@ def tree_flowchart(items, title="", direction="TD"):
     return "\n".join(out), []
 
 
-def scan_folder(path, depth=3, max_nodes=300, dirs_only=False):
-    """フォルダーを (深さ, 名前) の一覧にする。先頭は、そのフォルダー自身。(一覧, 警告の一覧)。"""
+def scan_folder(path, depth=3, max_nodes=300, dirs_only=False, mark_dirs=False):
+    """フォルダーを (深さ, 名前) の一覧にする。先頭は、そのフォルダー自身。(一覧, 警告の一覧)。
+
+    mark_dirs なら、フォルダーの名前の末尾に / を付ける（treeView が、フォルダーと見分けるため）。
+    """
     warns = []
     path = os.path.abspath(path)
-    items = [(0, os.path.basename(path.rstrip("\\/")) or path)]
+    items = [(0, (os.path.basename(path.rstrip("\\/")) or path) + ("/" if mark_dirs else ""))]
     count = 1
 
     def walk(folder, d):
@@ -331,7 +340,7 @@ def scan_folder(path, depth=3, max_nodes=300, dirs_only=False):
                     warns.append("%d 個で打ち切りました（上限）。深さを浅くするか、フォルダーだけにしてください" % max_nodes)
                 return
             count += 1
-            items.append((d, e.name))
+            items.append((d, e.name + ("/" if mark_dirs and isd else "")))
             if isd:
                 walk(e.path, d + 1)
 

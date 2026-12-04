@@ -192,7 +192,25 @@ def test_英語の見出しも当てる():
     assert G.default_columns("timeline", ["Date", "Event"]) == {"when": 0, "what": 1, "section": None}
 
 
-def test_ツリー表示():
+def test_ツリー表示_子のある項目はフォルダー(): 
     code, warns = G.tree_view([(0, "会社"), (1, 'a"b'), (2, "東京"), (0, "別")])
     assert warns == []
-    assert code.split("\n") == ["treeView-beta", '    "会社"', "        \"a'b\"", '            "東京"', '    "別"']
+    assert code.split("\n") == ["treeView-beta", '    "会社/"', "        \"a'b/\"", '            "東京"', '    "別"']
+
+
+def test_ツリー表示_末尾のスラッシュは空のフォルダーを表す():
+    code, _ = G.tree_view([(0, "root/"), (1, "empty/"), (1, "f.txt")])
+    assert code.split("\n")[1:] == ['    "root/"', '        "empty/"', '        "f.txt"']
+
+
+def test_ツリー表示_アイコンの設定は_コードの先頭に書く():
+    code, _ = G.tree_view([(0, "a")], icons=True)
+    assert code.split("\n")[:2] == ['%%{init: {"treeView": {"showIcons": true}}}%%', "treeView-beta"]
+    assert "init" not in G.tree_view([(0, "a")])[0]
+
+
+def test_フォルダーの一覧_mark_dirs_でフォルダーに_スラッシュ(tmp_path):
+    (tmp_path / "d").mkdir()
+    (tmp_path / "f.txt").write_text("x")
+    names = [n for _, n in G.scan_folder(str(tmp_path), mark_dirs=True)[0]]
+    assert names == [tmp_path.name + "/", "d/", "f.txt"]

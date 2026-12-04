@@ -115,6 +115,19 @@ def drive():
     st = state()
     check("階層: ツリー表示でも、特殊な文字・複数の最上位が描ける", [ok, st['err'], st['errText'][:100]], [True, False, ''])
 
+    # アイコンと向き: 使えない設定は、グレーで触れない
+    tab('folder')
+    js("document.getElementById('shape').value = 'tree'; document.getElementById('shape').dispatchEvent(new Event('input')); null")
+    check("ツリー表示では、向きがグレーで触れず、アイコンは選べる", js("[document.getElementById('dir').disabled, document.getElementById('rDir').classList.contains('off'), document.getElementById('icons').disabled]"), [True, True, False])
+    js("document.getElementById('icons').click(); null")
+    ok = wait("document.getElementById('code').value.includes('showIcons') && document.querySelectorAll('#preview > svg').length === 1 && document.querySelectorAll('#preview .treeView-node-icon').length > 0", 30)
+    check("アイコンを付けると、図にアイコンが出る", [ok, state()['err']], [True, False])
+    js("document.getElementById('shape').value = 'flow'; document.getElementById('shape').dispatchEvent(new Event('input')); null")
+    check("流れ図では、向きが選べ、アイコンはグレー", js("[document.getElementById('dir').disabled, document.getElementById('icons').disabled]"), [False, True])
+    wait("document.getElementById('code').value.startsWith('flowchart') && document.querySelectorAll('#preview svg').length === 1", 30)
+    tab('gantt')
+    check("表の図では、アイコンの行を出さない", js("document.getElementById('rIcons').style.display"), 'none')
+
     # 図にできないコードを手で書いた
     js("document.getElementById('code').value = 'flowchart LR\\n  A --> \\n  B[[['; document.getElementById('code').dispatchEvent(new Event('input')); null")
     wait("!!document.getElementById('perr')", 20)

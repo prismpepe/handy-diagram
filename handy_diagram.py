@@ -83,11 +83,12 @@ def generate(kind, text, opts):
                 if not os.path.isdir(folder):
                     return {"code": "", "warnings": [], "error": "フォルダーを選んでください"}
                 items, warns0 = G.scan_folder(folder, depth=max(1, min(_int(opts.get("depth")) or 3, 8)),
-                                              dirs_only=bool(opts.get("dirs_only")))
+                                              dirs_only=bool(opts.get("dirs_only")),
+                                              mark_dirs=opts.get("shape") == "tree")
             if not items:
                 return {"code": "", "warnings": [], "error": "内容がありません"}
             if opts.get("shape") == "tree":
-                code, warns = G.tree_view(items, title)
+                code, warns = G.tree_view(items, title, icons=bool(opts.get("icons")))
             elif opts.get("shape") == "flow":
                 code, warns = G.tree_flowchart(items, title, str(opts.get("direction") or "TD"))
             else:
