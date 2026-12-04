@@ -235,3 +235,13 @@ def test_xychart_凡例を外すと_showLegend_false_を書く():
     assert "showLegend: false" in off
     on, _ = G2.xychart(rows, h, 0, "", {"legend": True})
     assert "showLegend: true" in on
+
+
+def test_xychart_棒は縦軸を0から始める():
+    rows, h = [["1月", "120", "30"], ["2月", "150", "45"]], ["月", "売上", "利益"]
+    code, _ = G2.xychart(rows, h, 0, "", {"stack": True})
+    assert "y-axis 0 --> 200" in code                       # 積み上げた高さ 195 を含む
+    assert "y-axis 0 --> 150" in G2.xychart(rows, h, 0, "", {})[0]
+    assert "y-axis" not in G2.xychart(rows, h, 0, "", {"kind": "line"})[0]      # 折れ線だけなら、自動のまま
+    assert "y-axis 100 --> 150" in G2.xychart(rows, h, 0, "", {"y_min": "100"})[0]
+    assert "plotColorPalette" in G2.xychart(rows, h, 0, "", {"kind": "both"})[0]      # 色もそろえる

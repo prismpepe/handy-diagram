@@ -654,6 +654,8 @@ def _xy_front_matter(x, warns, order=None):
         elif c:
             theme += ['      %s: "%s"' % (n, c) for n in names]
     palette = _xy_palette(_opt(x, "colors", ""), _opt(x, "custom_colors", ""), warns)
+    if not palette and order and order != list(range(len(order))):    # 描く順が入れ替わる（積み上げ・棒と折れ線）のに色が既定だと、同じ系列の色がそろわない
+        palette = ",".join(XY_PALETTES["vivid"])
     if palette and order:                          # 描く順（積み上げは逆順・棒と折れ線は 2 周）に関わらず、同じ系列は同じ色にする
         cols = palette.split(",")
         palette = ",".join([cols[i % len(cols)] for i in order] + cols[len(order):])
@@ -714,6 +716,15 @@ def xychart(rows, header, labelcol, title="", x=None):
     out.append("  x-axis%s [%s]" % ((' "%s"' % xt) if xt else "", ", ".join('"%s"' % c.replace('"', "'") for c in cats)))
     yt = str(_opt(x, "y_title", "")).replace('"', "'")
     ymin, ymax = _num(_opt(x, "y_min", "")), _num(_opt(x, "y_max", ""))
+    allv = [v for p in plots for v in p[2]]
+    if any(p[0] == "bar" for p in plots) and allv and min(allv) >= 0:
+        # 棒は、縦軸が 0 から始まらないと、長さの比が実際と違って見える（Mermaid は、データの最小〜最大に合わせてしまう）。両方を書かないと効かない
+        if ymin is None:
+            ymin = 0
+        if ymax is None:
+            top = max(allv)
+            step = 10 ** (len(str(int(top))) - 1) / 2 if top >= 1 else 0
+            ymax = (-(-top // step) * step) if step else None
     rng = (" %s --> %s" % (_fmt(ymin), _fmt(ymax))) if ymin is not None and ymax is not None else ""
     if rng or yt:
         out.append("  y-axis%s%s" % ((' "%s"' % yt) if yt else "", rng))
