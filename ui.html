@@ -938,12 +938,16 @@ $('code').addEventListener('input', debounce(renderCode, 300));
 
 // ---- このアプリについて
 function openAbout() { $('aveil').hidden = false; $('aClose').focus(); }
-function closeAbout() { $('aveil').hidden = true; $('aNotices').hidden = true; }
+function showNotices(on) {                              // ライセンス表示を開くと、ボタンは「戻る」になる（同じ名前のままでは、閉じるボタンと分からない）
+  $('aNotices').hidden = !on;
+  $('aThird').textContent = on ? '← 戻る（ライセンス表示を閉じる）' : '第三者ライブラリのライセンス';
+}
+function closeAbout() { $('aveil').hidden = true; showNotices(false); }
 $('aThird').onclick = async () => {
   const box = $('aNotices');
-  if (!box.hidden) { box.hidden = true; return; }
+  if (!box.hidden) { showNotices(false); return; }
   if (!box.textContent) box.textContent = await api.get_notices();
-  box.hidden = false;
+  showNotices(true);
 };
 $('btnAbout').onclick = openAbout;
 $('aClose').onclick = closeAbout;
