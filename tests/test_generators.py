@@ -244,3 +244,10 @@ def test_文字だけの表でも_見出しの語があれば_見出し行とみ
 def test_文字だけの表で_1行目の語が下にも出てくれば_データ行():
     assert G.guess_header([["受付", "確認"], ["確認", "承認"]]) is False
     assert G.guess_header([["前処理", "確認"], ["確認", "承認"]]) is False
+
+
+def test_列の型を数える():
+    rows = [["タスク", "開始", "終了", "担当"], ["A", "2026-12-01", "5d", "田中"], ["B", "2026/12/03", "2026-12-09", "鈴木"], ["C", "", "", ""]]
+    t = G.column_types(rows, True)
+    assert [c["filled"] for c in t] == [3, 2, 2, 2]
+    assert (t[1]["date"], t[2]["date"], t[2]["duration"], t[3]["date"], t[3]["duration"]) == (2, 1, 1, 0, 0)

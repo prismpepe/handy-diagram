@@ -65,6 +65,10 @@ def drive():
     check("ガント: 見出し行を、自動で判定している", js("document.getElementById('hasHeader').checked"), True)
     check("ガント: 列の選びが、自動で当たっている", js("[...document.querySelectorAll('#cols select')].map(s => s.dataset.role + '=' + s.value).join(',')"), 'task=0,start=1,end=2,section=3,status=4')
 
+    check("ガント: 開始日・終了日の選択肢から、日付として読めない列（タスク・担当・状態）が選べなくなっている",
+          js("[...document.querySelectorAll('#cols select')].filter(s => s.dataset.role === 'start' || s.dataset.role === 'end').map(s => [...s.options].filter(o => o.disabled).map(o => o.textContent.split('（')[0]).join('/')).join(' | ')"),
+          'タスク/担当/状態 | タスク/担当/状態')
+
     for k, head in (('pie', 'pie'), ('flowchart', 'flowchart'), ('timeline', 'timeline'), ('outline', 'mindmap')):
         tab(k)
         ok = wait("document.getElementById('code').value.startsWith('%s') && document.querySelectorAll('#preview svg').length === 1" % head, 30)

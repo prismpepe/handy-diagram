@@ -140,7 +140,7 @@ let api = null;
 // ---- 種類ごとの定義
 const KINDS = {
   gantt: { label: 'ガントチャート', hint: '作業の一覧（タスク・開始・終了）から、ガントチャートを作ります。終了は日付、または 5d・2w のような期間です。',
-    table: true, roles: [['task', 'タスク', 0], ['start', '開始日', 0], ['end', '終了日・期間', 0], ['section', 'セクション', 1], ['status', '状態', 1]], title: true,
+    table: true, roles: [['task', 'タスク', 0], ['start', '開始日', 0, 'date'], ['end', '終了日・期間', 0, 'datedur'], ['section', 'セクション', 1], ['status', '状態', 1]], title: true,
     sample: 'タスク\t開始\t終了\t担当\t状態\n要件定義\t2026/12/01\t2026/12/10\t企画\t完了\n基本設計\t2026/12/11\t2026/12/24\t設計\t進行中\n実装\t2026/12/25\t20d\t開発\t\nテスト\t2027/01/20\t2027/01/31\t開発\t重要' },
   pie: { label: '円グラフ', hint: '項目と数値から、円グラフを作ります（0 以下と数値でない行は、読み飛ばします）。',
     table: true, roles: [['name', '項目名', 0], ['value', '数値', 0]], title: true,
@@ -213,18 +213,25 @@ async function refreshTable() {
 }
 function buildCols(a) {
   // 見出しの有無で、列の名前が変わるので、画面の指定を反映した名前で作る
-  api.column_names($('txt').value, $('hasHeader').checked).then(names => {
+  Promise.all([api.column_names($('txt').value, $('hasHeader').checked), api.column_types($('txt').value, $('hasHeader').checked)]).then(([names, types]) => {
     const old = {};
     document.querySelectorAll('#cols select').forEach(s => old[s.dataset.role] = s.value);
     const box = $('cols'); box.innerHTML = '';
-    for (const [role, label, optional] of KINDS[kind].roles) {
+    for (const [role, label, optional, need] of KINDS[kind].roles) {
       const row = document.createElement('label'); row.className = 'row';
       row.innerHTML = '<span class="k"></span>'; row.firstChild.textContent = label + (optional ? '（任意）' : '');
       const sel = document.createElement('select'); sel.dataset.role = role;
       if (optional) sel.add(new Option('（なし）', ''));
-      names.forEach((n, i) => sel.add(new Option(n, String(i))));
-      const auto = a.columns[role];
-      const keep = old[role] !== undefined && (old[role] === '' ? !!optional : Number(old[role]) < names.length);
+      // その役割に使えない列（日付として読める値が 1 つも無い列など）は、選べなくする
+      const usable = i => {
+        const t = types[i]; if (!need || !t || !t.filled) return true;
+        return need === 'date' ? t.date > 0 : (t.date + t.duration) > 0;
+      };
+      names.forEach((n, i) => { const o = new Option(usable(i) ? n : n + '（' + (need === 'date' ? '日付として読めません' : '日付・期間として読めません') + '）', String(i)); o.disabled = !usable(i); sel.add(o); });
+      let auto = a.columns[role];
+      if (need && auto !== null && auto !== undefined && !usable(Number(auto))) auto = names.findIndex((n, i) => usable(i));
+      if (auto === -1) auto = null;
+      const keep = old[role] !== undefined && (old[role] === '' ? !!optional : (Number(old[role]) < names.length && usable(Number(old[role]))));
       sel.value = keep ? old[role] : (auto === null || auto === undefined ? '' : String(auto));
       sel.onchange = regenerate;
       row.appendChild(sel); box.appendChild(row);

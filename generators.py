@@ -51,6 +51,24 @@ def guess_header(rows):
     return bool(cells) and any(len(c) <= 8 and hints.search(c) for c in cells) and not any(c in below for c in cells)
 
 
+def column_types(rows, has_header):
+    """列ごとに、本文の値のうち、日付・期間・数値として読めるものの数を返す（列の選びで、使えない列を外すため）。
+
+    [{"filled": 空でない値の数, "date": ..., "duration": ..., "number": ...}, ...]
+    """
+    body = rows[1:] if has_header else rows
+    n = max((len(r) for r in rows), default=0)
+    out = []
+    for i in range(n):
+        vals = [_cell(r, i) for r in body]
+        vals = [v for v in vals if v]
+        out.append({"filled": len(vals),
+                    "date": sum(1 for v in vals if norm_date(v) is not None),
+                    "duration": sum(1 for v in vals if _DURATION.match(v)),
+                    "number": sum(1 for v in vals if _NUM.match(v))})
+    return out
+
+
 def split_header(rows, has_header):
     if has_header and rows:
         return rows[0], rows[1:]

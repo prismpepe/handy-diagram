@@ -143,6 +143,9 @@ class Api:
         return {"rows": len(rows), "has_header": has_header, "names": names,
                 "columns": G.default_columns(kind, names), "sample": rows[:4]}
 
+    def column_types(self, text, has_header):
+        return G.column_types(G.parse_table(text or ""), bool(has_header))
+
     def column_names(self, text, has_header):
         return G.column_names(G.parse_table(text or ""), bool(has_header))
 
