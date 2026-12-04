@@ -273,3 +273,14 @@ def test_er図_読めない行は警告して読み飛ばす():
             ["顧客", "int", "ID", "鍵", "", "", "", ""]]
     code, warns = G2.er_diagram(rows, 0, 1, 2, 3, 4, 5, 6, 7)
     assert len(warns) == 4 and any("鍵" in w for w in warns)
+
+
+def test_全角の字下げも段になる():
+    from generators import parse_outline
+    assert parse_outline("A\n\u3000B\n\u3000\u3000C\n\u3000D") == [(0, "A"), (1, "B"), (2, "C"), (1, "D")]
+
+
+def test_マインドマップの3段目と4段目以降の形():
+    code, _ = G2.mindmap([(0, "根"), (1, "a"), (2, "b"), (3, "c"), (4, "d")], "", {"l3_shape": "square", "l4_shape": "hexagon"})
+    assert 'n1("a")' in code and 'n2("b")' in code
+    assert 'n3["c"]' in code and 'n4{{"d"}}' in code

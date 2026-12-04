@@ -467,12 +467,12 @@ def parse_outline(text):
     for raw in (text or "").replace("\r\n", "\n").split("\n"):
         if not raw.strip():
             continue
-        m = re.match(r"^([ \t]*)", raw)
+        m = re.match(r"^([ \t　]*)", raw)          # 全角の空白も字下げ（見た目の幅が半角の 2 つぶん）
         indent = m.group(1)
-        body = re.sub(r"^([-*+・●]|\d+[.)])\s+", "", raw[len(indent):].strip())
+        body = re.sub(r"^([-*+・●]|\d+[.)])[\s　]+", "", raw[len(indent):].strip())
         if not body:
             continue
-        width = len(indent.replace("\t", "    "))
+        width = len(indent.replace("\t", "    ").replace("　", "  "))
         if width and unit is None:
             unit = width
         items.append((width, body))

@@ -225,7 +225,9 @@ Object.assign(KINDS, {
     options: [
       { id: 'root_shape', label: '根の形', type: 'select', value: 'circle', choices: [['circle', '円'], ['round', '角丸'], ['square', '四角'], ['hexagon', '六角形'], ['cloud', '雲'], ['bang', '爆発（ぎざぎざ）']] },
       { id: 'l1_shape', label: '1 段目の形', type: 'select', value: 'round', choices: SHAPE_CHOICES },
-      { id: 'shape', label: '2 段目以降の形', type: 'select', value: 'round', choices: SHAPE_CHOICES },
+      { id: 'shape', label: '2 段目の形', type: 'select', value: 'round', choices: SHAPE_CHOICES },
+      { id: 'l3_shape', label: '3 段目の形', type: 'select', value: '', choices: [['', '2 段目と同じ']].concat(SHAPE_CHOICES) },
+      { id: 'l4_shape', label: '4 段目以降の形', type: 'select', value: '', choices: [['', '3 段目と同じ']].concat(SHAPE_CHOICES) },
       { id: 'color_by', label: '色分け', type: 'select', value: '', choices: [['', '枝ごと（標準）'], ['depth', '深さごと（Mermaid 12 で描きます）']] },
       { id: 'layout', label: '配置', type: 'select', value: '', choices: [['', '標準'], ['tidy-tree', '整列した木（Mermaid 12 で描きます）']] },
       { id: 'max_width', label: '文字の最大の幅', type: 'number', value: 200, min: 50, max: 800, unit: 'px（既定 200。超えると折り返します）' },
@@ -842,13 +844,23 @@ function ensureGrid(r, c) {
   for (const row of grid) while (row.length <= c) row.push('');
 }
 const gridEl = $('grid');
+// 行・列が足りなくなったら、表を作り直す。ただし日本語の変換中に作り直すと、入力欄が入れ替わって変換が壊れる
+// （「人件費」が「ｊいｎｎｋ…」になる）。変換中は値だけ覚え、確定したときに作り直す
+function growGridIfNeeded(el) {
+  const r = Number(el.dataset.r), c = Number(el.dataset.c);
+  const t = gridEl.querySelector('table'), shownRows = t.tBodies[0].rows.length, shownCols = t.tHead.rows[0].cells.length - 1;
+  if (r + 1 + SPARE_ROWS > shownRows || (c + 1 >= shownCols && el.value)) { renderGrid(); focusCaret(r, c); }
+}
 gridEl.addEventListener('input', e => {
   const el = e.target; if (!el.classList.contains('gc')) return;
   const r = Number(el.dataset.r), c = Number(el.dataset.c);
   ensureGrid(r, c); grid[r][c] = el.value;
-  const t = gridEl.querySelector('table'), shownRows = t.tBodies[0].rows.length, shownCols = t.tHead.rows[0].cells.length - 1;
   syncGrid();
-  if (r + 1 + SPARE_ROWS > shownRows || (c + 1 >= shownCols && el.value)) { renderGrid(); focusCaret(r, c); }
+  if (!e.isComposing) growGridIfNeeded(el);
+});
+gridEl.addEventListener('compositionend', e => {
+  const el = e.target; if (!el.classList.contains('gc')) return;
+  setTimeout(() => { if (document.body.contains(el)) growGridIfNeeded(el); }, 0);
 });
 function focusCaret(r, c) {
   const el = document.querySelector('#grid input[data-r="' + r + '"][data-c="' + c + '"]');

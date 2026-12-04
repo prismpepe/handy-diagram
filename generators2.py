@@ -63,7 +63,9 @@ def mindmap(items, title="", x=None):
     rs = _opt(x, "root_shape", "circle")
     l1 = _opt(x, "l1_shape", "round")
     sh = _opt(x, "shape", "round")
-    shapes = {k: MM_SHAPES.get(v, MM_SHAPES["round"]) for k, v in (("root", rs), ("l1", l1), ("n", sh))}
+    l3 = _opt(x, "l3_shape", "") or sh                  # 3 段目（空なら 2 段目と同じ）
+    l4 = _opt(x, "l4_shape", "") or l3                  # 4 段目以降（空なら 3 段目と同じ）
+    shapes = {k: MM_SHAPES.get(v, MM_SHAPES["round"]) for k, v in (("l1", l1), ("n", sh), ("l3", l3), ("l4", l4))}
     shapes["root"] = MM_SHAPES.get(rs, MM_SHAPES["circle"])
     cfg = []
     layout = _opt(x, "layout", "")
@@ -90,7 +92,7 @@ def mindmap(items, title="", x=None):
     out.append("  root%s%s%s" % (a, _q(root), b))
     for k, (depth, text) in enumerate(body, 1):
         level = depth + shift - 1                        # 根の子 = 1 段目
-        a, b = shapes["l1"] if level <= 1 else shapes["n"]
+        a, b = shapes["l1"] if level <= 1 else shapes["n"] if level == 2 else shapes["l3"] if level == 3 else shapes["l4"]
         out.append("%sn%d%s%s%s" % ("  " * (depth + shift), k, a, _q(text), b))
     warns = []
     if len(items) > 400:
