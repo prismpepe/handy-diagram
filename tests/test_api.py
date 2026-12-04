@@ -51,3 +51,17 @@ def test_ui_のidが重複していない():
     html = app.build_html().split("<script>")[0]
     ids = re.findall(r'\sid="([^"]+)"', html)
     assert len(ids) == len(set(ids))
+
+
+def test_設定の保存は_送った項目だけ更新し_ほかを消さない(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "settings", app.runtime.Settings.__new__(app.runtime.Settings))
+    app.settings.path = lambda: str(tmp_path / "s.json")
+    import json
+    s = app.settings
+    store = {}
+    s.load = lambda: store
+    s.save = lambda d: store.update(d)
+    api = app.Api()
+    api.set_prefs({"gFont": 16, "kind": "gantt"})
+    api.set_prefs({"kind": "pie"})
+    assert api.get_prefs() == {"gFont": 16, "kind": "pie"}

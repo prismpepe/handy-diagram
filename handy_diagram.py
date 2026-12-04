@@ -61,7 +61,8 @@ def generate(kind, text, opts):
             if kind == "gantt":
                 if c.get("task") is None or c.get("start") is None or c.get("end") is None:
                     return {"code": "", "warnings": [], "error": "タスク・開始・終了の列を選んでください"}
-                code, warns = G.gantt(body, c["task"], c["start"], c["end"], c.get("section"), c.get("status"), title)
+                code, warns = G.gantt(body, c["task"], c["start"], c["end"], c.get("section"), c.get("status"), title,
+                                      opts.get("gantt_font"), opts.get("gantt_bar"), opts.get("gantt_gap"))
             elif kind == "pie":
                 if c.get("name") is None or c.get("value") is None:
                     return {"code": "", "warnings": [], "error": "名前と数値の列を選んでください"}
@@ -130,7 +131,9 @@ class Api:
     def set_prefs(self, prefs):
         if isinstance(prefs, dict):
             data = settings.load()
-            data["prefs"] = {k: v for k, v in prefs.items() if isinstance(k, str) and isinstance(v, (str, int, bool))}
+            merged = dict(data.get("prefs", {}))                      # 送られた項目だけ上書きし、ほかの設定は残す
+            merged.update({k: v for k, v in prefs.items() if isinstance(k, str) and isinstance(v, (str, int, bool))})
+            data["prefs"] = merged
             settings.save(data)
         return True
 

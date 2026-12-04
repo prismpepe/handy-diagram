@@ -83,6 +83,29 @@ def drive():
     check("流れ図: ひし形をやめると、四角になる", js("document.getElementById('code').value.includes('{')"), False)
     js("document.getElementById('decide').click(); null")
 
+    # ガントの大きさの設定: 文字が大きくなり、コードに設定が入り、Mermaid で描ける
+    tab('gantt')
+    wait("document.getElementById('code').value.startsWith('gantt') && document.querySelectorAll('#preview svg').length === 1", 30)
+    before = js("parseFloat(getComputedStyle(document.querySelector('#preview svg text')).fontSize)")
+    js("document.getElementById('gFont').value = 18; document.getElementById('gFont').dispatchEvent(new Event('input')); null")
+    wait("document.getElementById('code').value.includes('\"fontSize\": 18')", 20)
+    wait("document.querySelectorAll('#preview svg').length === 1", 20); time.sleep(1)
+    st = state()
+    after = js("Math.max(...[...document.querySelectorAll('#preview svg text')].map(t => parseFloat(getComputedStyle(t).fontSize)))")
+    check("ガント: 文字の大きさを変えると、コードに設定が入り、図の文字が大きくなる", [st['code'].startswith('%%{init'), st['err'], after > before], [True, False, True])
+    js("document.getElementById('gReset').click(); null")
+    wait("!document.getElementById('code').value.includes('init')", 20)
+    check("ガント: 既定に戻すと、設定の行が消える", js("document.getElementById('code').value.includes('init')"), False)
+
+    # 窓を広げると、図も広がる（縮むだけでなく、広がる）
+    wait("document.querySelectorAll('#preview svg').length === 1", 20); time.sleep(1)
+    w0 = js("document.querySelector('#preview svg').getBoundingClientRect().width")
+    w.resize(1700, 900)
+    wait("document.querySelector('#preview svg').getBoundingClientRect().width > %s + 200" % w0, 20)
+    w1 = js("document.querySelector('#preview svg').getBoundingClientRect().width")
+    check("窓を広げると、ガントも広がる", w1 > w0 + 200, True)
+    w.resize(1280, 820); time.sleep(1.5)
+
     # 日本語の日付・期間のガント（月・年の期間も、実際の Mermaid で描ける）
     tab('gantt')
     jp = 'タスク\t開始\t終了\n設計\t令和8年12月1日\t2週間\n実装\t２０２６年１２月１５日（火）\t3ヶ月\n運用\t2027/03/20\t1年\n'

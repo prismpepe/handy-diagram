@@ -30,6 +30,10 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 h2 { margin: 0 0 4px; font-size: 16px; }
 .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+#gstyle { display: none; }
+#gstyle.on { display: block; }
+#gstyle input[type=number] { width: 70px; flex: none; }
+#gstyle .unit { color: var(--muted); font-size: 12px; }
 label.row.off { opacity: .45; }
 label.row.off * { cursor: not-allowed; }
 label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
@@ -95,6 +99,12 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
       <label class="row" id="rTitle"><span class="k">表題</span><input type="text" id="title" placeholder="（なくてもよい）"></label>
       <label class="row" id="rDir"><span class="k">向き</span><select id="dir"><option value="LR">左から右へ</option><option value="TD">上から下へ</option></select></label>
       <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示（フォルダーの木）</option><option value="mind">マインドマップ</option><option value="flow">流れ図（親 → 子）</option></select></label>
+      <div id="gstyle">
+        <label class="row"><span class="k">文字の大きさ</span><input type="number" id="gFont" min="8" max="40" value="11"><span class="unit">px（既定 11）</span></label>
+        <label class="row"><span class="k">棒の高さ</span><input type="number" id="gBar" min="10" max="80" value="20"><span class="unit">px（既定 20）</span></label>
+        <label class="row"><span class="k">棒の間隔</span><input type="number" id="gGap" min="0" max="30" value="4"><span class="unit">px（既定 4）</span></label>
+        <div><button id="gReset">大きさを既定に戻す</button></div>
+      </div>
       <label class="row" id="rDecide"><span class="k">条件判定</span><span><input type="checkbox" id="decide" checked> 分かれる箱をひし形にする</span></label>
       <label class="row" id="rIcons"><span class="k">アイコン</span><span><input type="checkbox" id="icons"> フォルダーとファイルの絵を付ける</span></label>
     </div>
@@ -248,13 +258,14 @@ function updateOptionState() {
   $('dir').disabled = !dirUsed; $('rDir').classList.toggle('off', !dirUsed);
   $('rDir').title = dirUsed ? '' : 'この図の形では、向きは使いません（向きを選べるのは、流れ図）';
   $('rDecide').style.display = kind === 'flowchart' ? '' : 'none';
+  $('gstyle').classList.toggle('on', kind === 'gantt');
   const iconUsed = s === 'tree';
   $('rIcons').style.display = d.shape ? '' : 'none';
   $('icons').disabled = !iconUsed; $('rIcons').classList.toggle('off', !iconUsed);
   $('rIcons').title = iconUsed ? '' : 'アイコンを付けられるのは、ツリー表示だけです';
 }
 function options() {
-  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, icons: $('icons').checked, decisions: $('decide').checked,
+  const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, icons: $('icons').checked, gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
     has_header: $('hasHeader').checked, columns: {} };
   document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
@@ -303,6 +314,7 @@ async function renderSized(id, code) {
 }
 async function renderCode() {
   const code = $('code').value, seq = ++mmSeq;
+  renderedWidth = $('preview').clientWidth;
   if (!code.trim()) { showPreviewMessage('左で入力すると、ここに図が出ます。', false); return; }
   await loadMermaid();
   try {
@@ -352,7 +364,7 @@ $('txt').addEventListener('input', onText);
 $('hasHeader').addEventListener('change', () => { headerTouched = true; buildCols(analysis || { columns: {} }); });
 $('txtOutline').addEventListener('input', debounce(regenerate, 300));
 $('shape').addEventListener('input', updateOptionState);
-for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons', 'decide']) $(id).addEventListener('input', debounce(regenerate, 200));
+for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons', 'decide', 'gFont', 'gBar', 'gGap']) $(id).addEventListener('input', debounce(regenerate, 200));
 $('code').addEventListener('input', debounce(renderCode, 300));
 
 // ---- このアプリについて
@@ -370,12 +382,30 @@ $('aveil').addEventListener('mousedown', e => { if (e.target === $('aveil')) clo
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('aveil').hidden) { e.preventDefault(); closeAbout(); } });
 $('aRepo').addEventListener('click', e => { e.preventDefault(); api.open_external($('aRepo').textContent); });
 
+// ---- ガントの大きさ（覚えておく）と、枠の大きさが変わったときの描き直し
+const G_DEFAULT = { gFont: 11, gBar: 20, gGap: 4 };
+for (const id of Object.keys(G_DEFAULT)) $(id).addEventListener('change', () => { try { api.set_prefs({ [id]: Number($(id).value) || G_DEFAULT[id] }); } catch (e) { } });
+$('gReset').onclick = () => {
+  for (const [id, v] of Object.entries(G_DEFAULT)) { $(id).value = v; try { api.set_prefs({ [id]: v }); } catch (e) { } }
+  regenerate();
+};
+// 図は、描いたときの枠の幅で作る。枠が広がったら、描き直さないと、広がった分を使えない（狭まったときは縮むだけ）
+let renderedWidth = 0, resizeTimer = null;
+new ResizeObserver(() => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const w = $('preview').clientWidth;
+    if (Math.abs(w - renderedWidth) >= 8 && $('code').value.trim()) renderCode();
+  }, 150);
+}).observe($('preview'));
+
 // ---- 起動
 async function boot() {
   buildTabs();
   const info = await api.get_info();
   $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;
   const prefs = await api.get_prefs();
+  for (const id of Object.keys(G_DEFAULT)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
   selectKind(KINDS[prefs.kind] ? prefs.kind : 'gantt');
 }
 window.addEventListener('pywebviewready', () => { api = window.pywebview.api; boot(); });

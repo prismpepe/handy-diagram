@@ -149,11 +149,36 @@ STATUS = {"完了": "done", "済": "done", "done": "done", "進行中": "active"
 
 
 # ---------------------------------------------------------------- ガントチャート
-def gantt(rows, task, start, end, section=None, status=None, title=""):
+GANTT_DEFAULT = {"font": 11, "bar": 20, "gap": 4}          # Mermaid の既定（Handy Markdown Editor の表示と同じ）
+GANTT_RANGE = {"font": (8, 40), "bar": (10, 80), "gap": (0, 30)}
+
+
+def gantt_style(font=None, bar=None, gap=None):
+    """ガントの文字・棒の大きさを、範囲に収めて返す。既定と同じなら、設定の行（init）は要らない。"""
+    given = {"font": font, "bar": bar, "gap": gap}
+    v = {}
+    for k, d in GANTT_DEFAULT.items():
+        lo, hi = GANTT_RANGE[k]
+        try:
+            n = int(given[k])
+        except (TypeError, ValueError):
+            n = d
+        v[k] = min(hi, max(lo, n))
+    return v
+
+
+def gantt(rows, task, start, end, section=None, status=None, title="", font=None, bar=None, gap=None):
     """rows: 見出しを除いた行。task・start・end・section・status は列の番号（無ければ None）。
     end は、終了日、または期間（5d・2w など）。"""
     warns = []
     out = ["gantt"]
+    st = gantt_style(font, bar, gap)
+    if st != GANTT_DEFAULT:
+        # 設定は、コードの先頭に書く。コードだけを貼っても（Handy Markdown Editor でも）、同じ大きさで描ける。
+        # 左側の幅（セクション名の欄）は、文字の大きさに合わせて広げる
+        pad = round(75 * st["font"] / GANTT_DEFAULT["font"])
+        out.insert(0, '%%{init: {"gantt": {"fontSize": ' + str(st["font"]) + ', "sectionFontSize": ' + str(st["font"]) + ', "barHeight": ' + str(st["bar"])
+                   + ', "barGap": ' + str(st["gap"]) + ', "leftPadding": ' + str(pad) + '}}}%%')
     if title.strip():
         out.append("    title " + plain(title))
     out += ["    dateFormat YYYY-MM-DD", "    axisFormat %m/%d"]

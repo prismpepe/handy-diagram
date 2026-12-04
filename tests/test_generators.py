@@ -271,3 +271,21 @@ def test_日本語の期間():
 def test_ガント_日本語の日付と期間を読む():
     code, warns = G.gantt([["設計", "令和8年12月1日", "2週間"], ["実装", "2026年12月15日（火）", "3ヶ月"]], 0, 1, 2)
     assert warns == [] and "設計 :t1, 2026-12-01, 2w" in code and "実装 :t2, 2026-12-15, 3M" in code
+
+
+def test_ガントの大きさ_既定なら設定の行を出さない():
+    code, _ = G.gantt([["A", "2026-12-01", "3d"]], 0, 1, 2)
+    assert "init" not in code
+    code, _ = G.gantt([["A", "2026-12-01", "3d"]], 0, 1, 2, font=11, bar=20, gap=4)
+    assert "init" not in code
+
+
+def test_ガントの大きさ_指定すると_コードの先頭に設定が入る():
+    code, _ = G.gantt([["A", "2026-12-01", "3d"]], 0, 1, 2, font=16, bar=30, gap=8)
+    first = code.split("\n")[0]
+    assert first == '%%{init: {"gantt": {"fontSize": 16, "sectionFontSize": 16, "barHeight": 30, "barGap": 8, "leftPadding": 109}}}%%'
+    assert code.split("\n")[1] == "gantt"
+
+
+def test_ガントの大きさ_範囲外や数でない値は収める():
+    assert G.gantt_style(1000, -5, "x") == {"font": 40, "bar": 10, "gap": 4}
