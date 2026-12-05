@@ -53,6 +53,31 @@ try {
   if (process.argv[2] === 'kinds') { console.log(await ev(`JSON.stringify(Object.entries(KINDS).map(([k,d]) => ({k, label:d.label, table:!!d.table, outline:!!d.outline, heads:d.fixedHeads||null, roles:(d.roles||[]).map(r=>r[1]), opts:(d.options||[]).map(o=>o.label)})))`)); throw 0; }
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);
+  if (process.argv[2] === 'layout') {
+    await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+    await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);
+    for (const k of ['quadrant', 'mindmap', 'xychart', 'sequence', 'gantt', 'pie', 'radar', 'venn']) {
+      await pick(k);
+      await ev(`document.getElementById('left').scrollTop = 99999`); await sleep(300);
+      const r = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(process.argv[3], `layout-${k}.png`), Buffer.from(r.result.data, 'base64'));
+      console.log('撮影', k);
+    }
+    throw 0;
+  }
+  if (process.argv[2] === 'vsplit') {
+    await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+    await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);
+    await pick('pie');
+    const rc = JSON.parse(await ev(`JSON.stringify(document.getElementById('vsplit').getBoundingClientRect())`));
+    const x = rc.x + 100, y = rc.y + rc.height / 2;
+    const h0 = await ev(`document.getElementById('code').getBoundingClientRect().height`);
+    const m = (type, yy) => send('Input.dispatchMouseEvent', { type, x, y: yy, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    await m('mousePressed', y); await m('mouseMoved', y - 80); await m('mouseMoved', y - 150); await m('mouseReleased', y - 150);
+    await sleep(300);
+    console.log('高さ:', h0, '->', await ev(`document.getElementById('code').getBoundingClientRect().height`), '保存:', await ev(`JSON.stringify(await pywebview.api.get_prefs())`));
+    throw 0;
+  }
   if (process.argv[2] === 'cols') { await pick('sequence'); console.log('幅:', await ev(`[...document.querySelectorAll('#grid thead th[data-c]')].map(t=>Math.round(t.getBoundingClientRect().width)).join(',')`)); console.log('列数:', await ev(`document.querySelectorAll('#grid thead th[data-c]').length`), '見出し:', await ev(`[...document.querySelectorAll('#grid thead th[data-c]')].map(t=>t.textContent).join('|')`)); await pick('xychart'); console.log('xy列数:', await ev(`document.querySelectorAll('#grid thead th[data-c]').length`)); throw 0; }
   if (process.argv[2] === 'pop') {
     await pick('sequence');

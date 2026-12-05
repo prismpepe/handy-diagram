@@ -47,6 +47,24 @@ h2 { margin: 0 0 4px; font-size: 16px; }
 #gstyle.on { display: block; }
 #gstyle input[type=number] { width: 70px; flex: none; }
 #gstyle .unit { color: var(--muted); font-size: 12px; }
+.optgrp { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; align-items: flex-end; }
+.optgrp.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-items: end; }
+.gcap { color: var(--muted); font-size: 11px; margin: 10px 0 -4px; }
+label.cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+label.cell > .k { color: var(--muted); font-size: 11px; white-space: nowrap; }
+label.cell.chk { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 4px; }
+label.cell.grow { flex: 1 1 180px; }
+label.cell .num { display: flex; align-items: center; gap: 4px; }
+label.cell .num input { width: 64px; flex: none; }
+label.cell .unit { color: var(--muted); font-size: 12px; }
+label.cell select, label.cell input[type=text] { min-width: 0; box-sizing: border-box; }
+.optgrp.cols2 label.cell select, .optgrp.cols2 label.cell input[type=text] { width: 100%; }
+.optgrp:not(.cols2) label.cell input[type=text] { width: 140px; }
+#vsplit { flex: none; height: 7px; margin: -3px 0; cursor: row-resize; position: relative; z-index: 5; touch-action: none; }
+#vsplit::after { content: ''; position: absolute; top: 3px; left: 0; right: 0; height: 1px; background: var(--border); }
+#vsplit:hover::after, #vsplit.drag::after { height: 3px; top: 2px; background: var(--accent); }
+#kHintList { margin: 14px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
+#kHintList li { margin: 2px 0; }
 label.row.off { opacity: .45; }
 label.row.off * { cursor: not-allowed; }
 label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
@@ -62,7 +80,7 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
 .codebar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
 .codebar .grow { flex: 1; }
 .codebar small { color: var(--muted); }
-#code { height: 200px; border: 0; border-top: 1px solid var(--border); border-radius: 0; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: vertical; white-space: pre; }
+#code { height: 200px; border: 0; border-top: 1px solid var(--border); border-radius: 0; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: none; flex: none; white-space: pre; }
 #status { padding: 3px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 24px; }
 #txt { display: none; }
 #txtOutline { display: block; width: 100%; box-sizing: border-box; height: clamp(240px, 45vh, 560px); min-height: 120px; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: vertical; white-space: pre; tab-size: 2; }
@@ -140,19 +158,26 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
       <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示（フォルダーの木）</option><option value="flow">流れ図（親 → 子）</option></select></label>
       <div id="xopts"></div>
       <div id="pstyle">
-        <label class="row"><span class="k">中央の穴</span><input type="number" id="pHole" min="0" max="90" value="0"><span class="unit">%（0 で円、1 以上でドーナツ。最大 90）</span></label>
-        <label class="row"><span class="k">割合の文字の位置</span><input type="number" id="pText" min="0" max="100" value="75"><span class="unit">%（中心 0 〜 外周 100。既定 75）</span></label>
-        <label class="row"><span class="k">凡例の位置</span><select id="pLegend"><option value="right">右</option><option value="bottom">下</option></select></label>
-        <label class="row"><span class="k">単位</span><input type="text" id="pUnit" placeholder="（なくてもよい。円・個・¥ など）" style="max-width:200px"><select id="pUnitPos" title="単位を、数値の後ろ（1,500円）と前（¥1,500）のどちらに付けるか"><option value="after">数値の後ろ（1,500円）</option><option value="before">数値の前（¥1,500）</option></select></label>
-        <label class="row" id="rPShow"><span class="k">数値の表示</span><span><input type="checkbox" id="pShow" checked> 凡例に数値を出す</span></label>
-        <label class="row"><span class="k">強調する項目</span><input type="text" id="pHighlight" placeholder="（なくてもよい。項目の名前）"></label>
-        <div><button id="pReset">円グラフの設定を既定に戻す</button></div>
+        <div class="optgrp">
+          <label class="cell" title="0 で円、1 以上でドーナツ（最大 90）"><span class="k">中央の穴</span><span class="num"><input type="number" id="pHole" min="0" max="90" value="0"><span class="unit">%</span></span></label>
+          <label class="cell" title="中心 0 〜 外周 100（既定 75）"><span class="k">割合の文字の位置</span><span class="num"><input type="number" id="pText" min="0" max="100" value="75"><span class="unit">%</span></span></label>
+          <label class="cell"><span class="k">凡例の位置</span><select id="pLegend"><option value="right">右</option><option value="bottom">下</option></select></label>
+        </div>
+        <div class="optgrp">
+          <label class="cell"><span class="k">単位</span><input type="text" id="pUnit" placeholder="円・個・¥ など" style="width:110px"></label>
+          <label class="cell"><span class="k">単位の位置</span><select id="pUnitPos" style="width:11.5em" title="単位を、数値の後ろ（1,500円）と前（¥1,500）のどちらに付けるか"><option value="after">数値の後ろ（1,500円）</option><option value="before">数値の前（¥1,500）</option></select></label>
+          <label class="cell"><span class="k">強調する項目</span><input type="text" id="pHighlight" placeholder="項目の名前" style="width:110px"></label>
+          <label class="cell chk" id="rPShow"><input type="checkbox" id="pShow" checked> 凡例に数値を出す</label>
+          <button id="pReset" title="円グラフの設定を既定に戻します">既定に戻す</button>
+        </div>
       </div>
       <div id="gstyle">
-        <label class="row"><span class="k">文字の大きさ</span><input type="number" id="gFont" min="8" max="40" value="11"><span class="unit">px（既定 11）</span></label>
-        <label class="row"><span class="k">棒の高さ</span><input type="number" id="gBar" min="10" max="80" value="20"><span class="unit">px（既定 20）</span></label>
-        <label class="row"><span class="k">棒の間隔</span><input type="number" id="gGap" min="0" max="30" value="4"><span class="unit">px（既定 4）</span></label>
-        <div><button id="gReset">大きさを既定に戻す</button></div>
+        <div class="optgrp">
+          <label class="cell" title="既定 11"><span class="k">文字の大きさ</span><span class="num"><input type="number" id="gFont" min="8" max="40" value="11"><span class="unit">px</span></span></label>
+          <label class="cell" title="既定 20"><span class="k">棒の高さ</span><span class="num"><input type="number" id="gBar" min="10" max="80" value="20"><span class="unit">px</span></span></label>
+          <label class="cell" title="既定 4"><span class="k">棒の間隔</span><span class="num"><input type="number" id="gGap" min="0" max="30" value="4"><span class="unit">px</span></span></label>
+          <button id="gReset" title="大きさを既定に戻します">既定に戻す</button>
+        </div>
       </div>
       <label class="row" id="rTerm"><span class="k">開始・終了</span><span><input type="checkbox" id="term" checked> 「開始」「終了」などを端子（角丸）にする</span></label>
       <label class="row" id="rDecide"><span class="k">条件判定</span><span><input type="checkbox" id="decide" checked> 分かれる箱をひし形にする</span></label>
@@ -169,11 +194,13 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     </details>
     <div><button id="btnSample">サンプルを入れる</button></div>
     <div id="warns"></div>
+    <ul id="kHintList" hidden></ul>
   </section>
 
   <div id="splitter" role="separator" aria-orientation="vertical" title="ドラッグして、入力欄とチャートの幅を変えます（ダブルクリックで元の幅）"></div>
   <section id="right">
     <div id="preview"><div id="empty">左で入力すると、ここに図が出ます。</div></div>
+    <div id="vsplit" role="separator" aria-orientation="horizontal" title="ドラッグして、チャートとコードの高さを変えます（ダブルクリックで元の高さ）"></div>
     <div class="codebar">
       <label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
       <span class="grow"></span>
@@ -246,13 +273,24 @@ Object.assign(KINDS, {
   ishikawa: { label: '石川図', hint: '特性要因図（フィッシュボーン）です。最上位に結果（問題）を 1 つ、その下に要因の分類、さらにその下に原因を、インデントで書きます。', outline: true, title: true,
     sample: '品質不良\n  人\n    教育不足\n    疲労\n  機械\n    摩耗\n    点検不足\n  方法\n    手順が不明確\n  材料\n    ばらつき\n  環境\n    温度',
     options: [] },
-  sequence: { label: 'シーケンス図', hint: '1 行が 1 本のメッセージです。参加者は、出てきた順に左から並べます。形の列には、その行の送信元の形（四角・人・境界・制御・エンティティ・データベース・コレクション・キュー）を書きます（空なら四角）。送信先が空の行は、メッセージなしで、参加者だけを置きます。矢印の種類は、同期・応答・非同期・失敗（空なら同期）。行の指定の列に、活性化/開始（送信先を活性化）・活性化/終了（送信元を非活性化）と書くと、その行のメッセージを活性化します（空なら、下の「活性化」の設定に従います）。また、ループ・分岐・並行・任意・重要・中断・背景（それぞれ、終わりは「ループ/終わり」のように「/」で続けます。分岐の「分岐/それ以外」、並行の「並行/次」、重要の「重要/失敗時」もあります）、または 注釈（右）・注釈（左）・注釈（上）と書くと、その行はメッセージではなく、囲み（条件や繰り返しの名前は、メッセージの列）や注釈（付ける参加者は、送信元の列。複数にまたがる注釈（上）は、送信先も）になります。背景は、メッセージの列に色（薄黄・#ff0000 など。空なら薄青）を書き、「背景/終わり」までの行を塗ります。',
-    table: true, roles: [['src', '送信元', 0], ['dst', '送信先', 0], ['msg', 'メッセージ', 1], ['kind', '矢印の種類（空なら同期）', 1], ['special', '行の指定（活性化・ループ・分岐・注釈など）', 1], ['shape', '送信元の形（空なら四角）', 1]],
+  sequence: { label: 'シーケンス図', hint: '',
+    hintList: [
+      '1 行が 1 本のメッセージ。参加者は、出てきた順に左から並びます。',
+      '送信先が空の行は、メッセージなしで、参加者だけを置きます。',
+      '矢印の種類: 同期・応答・非同期・失敗（空なら同期）。',
+      '行の指定（メッセージ以外の行、または活性化）:',
+      '　・活性化/開始（送信先を活性化）、活性化/終了（送信元を非活性化）。空なら、上の「活性化」の設定に従います。',
+      '　・囲み: ループ・分岐・並行・任意・重要・中断・背景。条件や繰り返しの名前は、メッセージの列に書きます。',
+      '　・囲みの区切りと終わりは「/」で続けます: 分岐/それ以外、並行/次、重要/失敗時、ループ/終わり など。',
+      '　・背景は、メッセージの列に色（薄黄・#ff0000 など。空なら薄青）を書きます。',
+      '　・注釈（右）・注釈（左）・注釈（上）: 付ける参加者は送信元の列。複数にまたがる注釈（上）は、送信先も書きます。',
+      '送信元の形: 四角・人・境界・制御・エンティティ・データベース・コレクション・キュー（空なら四角）。'
+    ],    table: true, roles: [['src', '送信元', 0], ['dst', '送信先', 0], ['msg', 'メッセージ', 1], ['kind', '矢印の種類（空なら同期）', 1], ['special', '行の指定（活性化・ループ・分岐・注釈など）', 1], ['shape', '送信元の形（空なら四角）', 1]],
     sample: '送信元\t送信先\tメッセージ\t矢印の種類\t行の指定\t形\n利用者\t画面\t注文する\t\t\t人\n\t\t在庫があるか\t\t分岐\t\n画面\t在庫\t在庫を確認\t\t\t\n在庫\t画面\t在庫あり\t応答\t\tデータベース\n\t\t在庫なし\t\t分岐/それ以外\t\n画面\t利用者\t売り切れです\t応答\t\t\n\t\t\t\t分岐/終わり\t\n利用者\t\t決済は、注文の確定後\t\t注釈（右）\t\n画面\t利用者\t注文を受け付けました\t応答\t\t',
 
     options: [
-      { id: 'autonumber', label: '番号', type: 'check', value: false, text: 'メッセージに番号を付ける' },
-      { id: 'auto_activate', label: '活性化', type: 'check', value: true, text: '自動で付ける（呼び出しで開始、応答で終了。行の指定が空の行だけ。複雑なときだけ、行の指定に書く）' }] },
+      { id: 'autonumber', label: '番号', type: 'check', value: false, text: 'メッセージに番号を付ける', short: '番号を付ける' },
+      { id: 'auto_activate', label: '活性化', type: 'check', value: true, text: '自動で付ける（呼び出しで開始、応答で終了。行の指定が空の行だけ。複雑なときだけ、行の指定に書く）', short: '活性化を自動で付ける', tip: '呼び出しで開始、応答で終了。行の指定が空の行だけ。複雑なときだけ、行の指定に書きます' }] },
   class: { label: 'クラス図', hint: '各行は、クラスの属性・操作（メンバー）、または関係です。関係は、「関係」（継承・実現・関連・依存・集約・コンポジション・リンク）と「関係の先」を書きます。継承は「元が先を継ぐ」です。',
     table: true, roles: [['cls', 'クラス', 0], ['member', 'メンバー', 1], ['rel', '関係', 1], ['target', '関係の先', 1], ['label', '関係のラベル', 1]],
     sample: 'クラス\tメンバー\t関係\t関係の先\t関係のラベル\n動物\t+名前: String\t\t\t\n動物\t+鳴く()\t\t\t\n犬\t+芸: String\t継承\t動物\t\n猫\t\t継承\t動物\t\n飼い主\t+名前: String\t関連\t犬\t飼う',
@@ -300,16 +338,16 @@ Object.assign(KINDS, {
       { id: 'stack', label: '棒の積み上げ', type: 'check', value: false, text: '棒を積み上げる（系列を縦に重ねる）' },
       { id: 'colors', label: '系列の色', type: 'select', value: '', choices: [['', '標準（淡い）'], ['vivid', 'はっきり'], ['dark', '濃い'], ['custom', '自分で指定']] },
       { id: 'custom_colors', label: '指定する色', type: 'text', value: '', placeholder: '#e03131, 青, green（系列の順に。「自分で指定」のとき）' },
-      { id: 'width', label: '幅', type: 'number', min: 200, max: 3000, value: '', unit: 'px（空なら既定の 700）' }, { id: 'height', label: '高さ', type: 'number', min: 150, max: 3000, value: '', unit: 'px（空なら既定の 500）' },
+      { id: 'width', label: '幅', type: 'number', min: 200, max: 3000, value: '', unit: 'px（空なら既定の 700）', placeholder: '700' }, { id: 'height', label: '高さ', type: 'number', min: 150, max: 3000, value: '', unit: 'px（空なら既定の 500）', placeholder: '500' },
       { id: 'data_label', label: 'データの値', type: 'check', value: false, text: 'グラフの上に値を出す' },
       { id: 'legend', label: '凡例', type: 'check', value: false, text: '系列の名前（凡例）を出す' },
       { id: 'label_rotation', label: 'X 軸の文字の角度', type: 'select', value: '0', choices: [['0', '横（標準）'], ['45', '斜め 45°'], ['90', '縦']] },
-      { id: 'bg_color', label: '背景の色', type: 'text', value: '', placeholder: '#fff8e1・white・薄黄（空なら既定）' },
+      { id: 'bg_color', label: '背景の色', type: 'text', value: '', placeholder: '例: #fff8e1・薄黄', tip: '空なら既定' },
       { id: 'title_color', label: 'タイトルの色', type: 'text', value: '', placeholder: '空なら既定' },
       { id: 'label_color', label: '軸の文字の色', type: 'text', value: '', placeholder: '空なら既定' },
       { id: 'axis_color', label: '軸と目盛りの色', type: 'text', value: '', placeholder: '空なら既定' },
       { id: 'x_title', label: 'X 軸の名前', type: 'text', value: '' }, { id: 'y_title', label: 'Y 軸の名前', type: 'text', value: '' },
-      { id: 'y_min', label: 'Y の最小', type: 'number', value: '0', placeholder: '（自動）' }, { id: 'y_max', label: 'Y の最大', type: 'number', value: '', placeholder: '（空ならデータに合わせる）' }] },
+      { id: 'y_min', label: 'Y の最小', type: 'number', value: '0', placeholder: '自動' }, { id: 'y_max', label: 'Y の最大', type: 'number', value: '', placeholder: '自動', tip: '空なら、データに合わせます' }] },
   kanban: { label: 'かんばん', hint: '1 行が 1 枚のカードです。列は、出てきた順に左から並べます。優先度は、最高・高・低・最低（中は印なし）。チケットのリンクは、Mermaid の仕組み上、「共通の URL」（#TICKET# が番号に置き換わる）が 1 つだけです。カードごとに違うリンクにしたいときは、チケットの欄に URL をそのまま書いてください（カードには、その URL が表示されます）。',
     table: true, roles: [['column', '列', 0], ['card', 'カード', 0], ['assigned', '担当', 1], ['ticket', 'チケット', 1], ['priority', '優先度', 1]],
     sample: '列\tカード\t担当\tチケット\t優先度\n未着手\t設計書を書く\t田中\tDOC-1\t高\n未着手\t見積を取る\t佐藤\t\t\n作業中\t画面を作る\t鈴木\tUI-7\t最高\n完了\t要件を整理する\t田中\t\t低',
@@ -324,7 +362,7 @@ Object.assign(KINDS, {
     table: true, roles: [['axis', '軸の名前の列', 0]], title: true,
     sample: '科目\t太郎\t花子\n国語\t80\t60\n数学\t70\t95\n英語\t90\t75\n理科\t65\t80\n社会\t85\t70',
     options: [
-      { id: 'min', label: '最小', type: 'number', value: '', placeholder: '（自動）' }, { id: 'max', label: '最大', type: 'number', value: '', placeholder: '（自動）' },
+      { id: 'min', label: '最小', type: 'number', value: '', placeholder: '自動' }, { id: 'max', label: '最大', type: 'number', value: '', placeholder: '自動' },
       { id: 'graticule', label: '目盛りの形', type: 'select', value: 'polygon', choices: [['polygon', '多角形'], ['circle', '円']] },
       { id: 'ticks', label: '目盛りの数', type: 'number', value: 5, min: 1, max: 20 },
       { id: 'legend', label: '凡例', type: 'check', value: true, text: '凡例を出す' }] },
@@ -338,32 +376,77 @@ Object.assign(KINDS, {
 
 // 設定の欄（options）を、その図の分だけ作る。値は、図ごとに、アプリを開いている間だけ覚える
 const xvals = {};
+// 設定欄を、横に並べる組。ids の順に、1 つの組へ入れる（折り返す）。cols: 2 なら 2 列の格子。t は、組の小見出し
+const OPT_GROUPS = {
+  mindmap: [{ ids: ['root_shape', 'l1_shape', 'shape', 'l3_shape', 'l4_shape'] }, { ids: ['color_by', 'layout'] }, { ids: ['max_width', 'padding'] }],
+  quadrant: [{ t: '軸の端（上の段: X 軸の左右、下の段: Y 軸の下上）', cols: 2, ids: ['x_left', 'x_right', 'y_bottom', 'y_top'] },
+    { t: '四隅の名前（図の配置どおり）', cols: 2, ids: ['q2', 'q1', 'q3', 'q4'] }],
+  xychart: [{ ids: ['show', 'kind'] }, { ids: ['horizontal', 'stack', 'data_label', 'legend'] }, { ids: ['colors', 'custom_colors'] },
+    { ids: ['width', 'height', 'y_min', 'y_max'] }, { ids: ['label_rotation', 'x_title', 'y_title'] }, { ids: ['bg_color', 'title_color', 'label_color', 'axis_color'] }],
+  radar: [{ ids: ['min', 'max', 'ticks', 'graticule', 'legend'] }],
+  venn: [{ ids: ['fill_opacity', 'stroke_width'] }],
+  sequence: [{ ids: ['autonumber', 'auto_activate'] }],
+  state: [{ ids: ['direction', 'terminals'] }],
+  architecture: [{ ids: ['direction', 'arrow'] }],
+  er: [{ ids: ['direction', 'attr_mode', 'show_comment'] }],
+};
 function renderXopts() {
   const d = KINDS[kind], box = $('xopts');
   box.innerHTML = '';
   const saved = xvals[kind] || (xvals[kind] = {});
   const go = debounce(regenerate, 200);
-  for (const o of d.options || []) {
-    const row = document.createElement('label'); row.className = 'row';
-    const k = document.createElement('span'); k.className = 'k'; k.textContent = o.label; row.appendChild(k);
+  const groups = OPT_GROUPS[kind] || [];
+  const grouped = new Set(groups.flatMap(g => g.ids));
+  const make = (o, cell) => {
     let el;
     if (o.type === 'select') { el = document.createElement('select'); for (const [v, l] of o.choices) el.add(new Option(l, v)); }
     else if (o.type === 'check') { el = document.createElement('input'); el.type = 'checkbox'; }
     else {
       el = document.createElement('input'); el.type = o.type === 'number' ? 'number' : 'text';
       if (o.min !== undefined) el.min = o.min; if (o.max !== undefined) el.max = o.max; if (o.placeholder) el.placeholder = o.placeholder;
-      if (o.type === 'number') el.style.width = '90px', el.style.flex = 'none';
+      if (o.type === 'number' && !cell) el.style.width = '90px', el.style.flex = 'none';
     }
     el.dataset.xid = o.id; el.dataset.xtype = o.type; if (o.series) el.dataset.series = o.series;
     const v = saved[o.id] !== undefined ? saved[o.id] : o.value;
     if (o.type === 'check') el.checked = !!v; else el.value = v === undefined ? '' : v;
     el.addEventListener('input', () => { saved[o.id] = o.type === 'check' ? el.checked : el.value; go(); });
+    return el;
+  };
+  const rowFor = o => {                                  // 1 つずつ、行にする（組に入れないもの）
+    const row = document.createElement('label'); row.className = 'row';
+    const k = document.createElement('span'); k.className = 'k'; k.textContent = o.label; row.appendChild(k);
+    const el = make(o, false);
     if (o.type === 'check') { const w = document.createElement('span'); w.appendChild(el); w.appendChild(document.createTextNode(' ' + (o.text || ''))); row.appendChild(w); }
     else {
       row.appendChild(el);
       if (o.unit) { const u = document.createElement('span'); u.className = 'unit'; u.textContent = o.unit; row.appendChild(u); }
     }
-    box.appendChild(row);
+    return row;
+  };
+  const cellFor = o => {                                 // 組の中の 1 つ。見出しを上に、入力を下に
+    const c = document.createElement('label'); c.className = 'cell';
+    if (o.tip || o.unit) c.title = o.tip || o.unit;
+    const el = make(o, true);
+    if (o.type === 'check') { c.classList.add('chk'); c.appendChild(el); c.appendChild(document.createTextNode(' ' + (o.short || o.text || o.label))); return c; }
+    const k = document.createElement('span'); k.className = 'k'; k.textContent = o.label; c.appendChild(k);
+    if (o.type === 'number') {
+      const w = document.createElement('span'); w.className = 'num'; w.appendChild(el);
+      const un = (o.unit || '').split(/[（( ]/)[0]; if (un) { const s = document.createElement('span'); s.className = 'unit'; s.textContent = un; w.appendChild(s); }
+      c.appendChild(w);
+    } else {
+      if (o.type === 'select') { const n = Math.max(...o.choices.map(([, l]) => [...l].reduce((s, ch) => s + (ch.charCodeAt(0) < 256 ? 0.55 : 1), 0))); el.style.width = (Math.min(n, 5) + 2.2) + 'em'; }
+      c.appendChild(el); if (o.id === 'custom_colors') c.classList.add('grow');
+    }
+    return c;
+  };
+  for (const o of d.options || []) if (!grouped.has(o.id)) box.appendChild(rowFor(o));
+  for (const g of groups) {
+    const os = g.ids.map(id => (d.options || []).find(o => o.id === id)).filter(Boolean);
+    if (!os.length) continue;
+    if (g.t) { const cap = document.createElement('div'); cap.className = 'gcap'; cap.textContent = g.t; box.appendChild(cap); }
+    const grp = document.createElement('div'); grp.className = 'optgrp' + (g.cols === 2 ? ' cols2' : '');
+    for (const o of os) grp.appendChild(cellFor(o));
+    box.appendChild(grp);
   }
   refreshSeriesChoices();
 }
@@ -452,7 +535,9 @@ function selectKind(k) {
   kind = k;
   const d = KINDS[k];
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
-  $('kTitle').textContent = d.label; $('kHint').textContent = d.hint;
+  $('kTitle').textContent = d.label; $('kHint').textContent = d.hint; $('kHint').hidden = !d.hint;
+  const hl = $('kHintList'); hl.innerHTML = ''; hl.hidden = !d.hintList;
+  for (const t of d.hintList || []) { const li = document.createElement('li'); li.textContent = t; hl.appendChild(li); }
   $('subTable').classList.toggle('on', !!d.table);
   if (!d.table) $('colNote').hidden = true;
   $('subOutline').classList.toggle('on', !!d.outline);
@@ -993,6 +1078,23 @@ $('gridClear').onclick = () => { grid = []; renderGrid(); syncGrid(); focusCell(
   window.restoreLeftWidth = w => { if (Number.isInteger(w)) setW(w); };
 })();
 
+// ---- チャートとコード欄の境界をドラッグして、コード欄の高さを変える
+(function () {
+  const sp = $('vsplit'), code = $('code'), right = $('right'), bar = document.querySelector('.codebar'), DEFAULT_H = 200;
+  const setH = h => { const max = Math.max(80, right.clientHeight - bar.offsetHeight - 140); code.style.height = Math.min(Math.max(h, 50), max) + 'px'; };
+  sp.addEventListener('pointerdown', e => { try { sp.setPointerCapture(e.pointerId); } catch (x) { } sp.classList.add('drag'); document.body.style.userSelect = 'none'; });
+  sp.addEventListener('pointermove', e => { if (sp.classList.contains('drag')) setH(right.getBoundingClientRect().bottom - e.clientY - bar.offsetHeight); });
+  const end = e => {
+    if (!sp.classList.contains('drag')) return;
+    sp.classList.remove('drag'); document.body.style.userSelect = '';
+    try { api.set_prefs({ codeH: Math.round(code.getBoundingClientRect().height) }); } catch (x) { }
+  };
+  sp.addEventListener('pointerup', end); sp.addEventListener('pointercancel', end);
+  sp.addEventListener('dblclick', () => { setH(DEFAULT_H); try { api.set_prefs({ codeH: DEFAULT_H }); } catch (x) { } });
+  window.restoreCodeHeight = h => { if (Number.isInteger(h)) setH(h); };
+  window.addEventListener('resize', () => setH(code.getBoundingClientRect().height));
+})();
+
 // ---- 図の中のリンク（かんばんのチケットの URL など）は、この画面で開かず、既定のブラウザーで開く
 // （そのまま開くと、アプリの画面がそのページに切り替わり、戻れなくなる）
 $('preview').addEventListener('click', e => {
@@ -1069,7 +1171,7 @@ async function boot() {
   const info = await api.get_info();
   $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;
   const prefs = await api.get_prefs();
-  window.restoreLeftWidth(prefs.leftW);
+  window.restoreLeftWidth(prefs.leftW); window.restoreCodeHeight(prefs.codeH);
   if (['auto', '11', '12'].includes(prefs.mmVer)) { mmMode = prefs.mmVer; $('mmVer').value = mmMode; }
   for (const id of Object.keys(G_DEFAULT)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
   for (const id of Object.keys(P_NUM)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];

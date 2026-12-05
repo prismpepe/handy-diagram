@@ -334,3 +334,11 @@ def test_シーケンス図_別名でも種類スラッシュ動作で書ける(
     assert "else 他" in code
     assert not warns and "alt 条件" in code and "loop" in code and code.count("  end") == 2
     assert any("それ以外" in w for w in G2.sequence([["", "", "他", "", "それ以外"]], 0, 1, 2, 3, special=4)[1])
+
+
+def test_マインドマップ_最大の幅で日本語も折り返す():
+    t = "これはとても長いノードの文章で折り返しが起きるかどうかを確かめるためのものです"
+    narrow = G2.mindmap([(0, "根"), (1, t)], "", {"max_width": 100})[0]
+    wide = G2.mindmap([(0, "根"), (1, t)], "", {"max_width": 800})[0]
+    assert narrow.count("<br/>") > wide.count("<br/>") == 0
+    assert narrow.replace("<br/>", "").count(t) == 1                   # 文字は、1 字も捨てない

@@ -19,6 +19,31 @@ def _q(text):
     return label(text)
 
 
+def _wrap_px(text, width):
+    """文字の幅の目安（全角 16px・半角 8.5px）で、width を超えるところに <br/> を入れる。
+    Mermaid の折り返しは空白でしか割らないので、日本語は、最大の幅を変えても折り返されない。そこで、こちらで割る。"""
+    s = label(text)
+    if width <= 0:
+        return s
+    lines, cur, w, last_sp = [], "", 0.0, -1
+    toks = re.findall(r"#quot;|.", s)
+    for t in toks:
+        cw = 8.5 if (t == "#quot;" or ord(t[0]) < 256) else 16.0
+        if w + cw > width and cur:
+            if last_sp > 0:                                 # 空白があれば、そこで割る
+                lines.append(cur[:last_sp].rstrip()); cur = cur[last_sp:].lstrip()
+                w = sum(8.5 if (u == "#quot;" or ord(u[0]) < 256) else 16.0 for u in re.findall(r"#quot;|.", cur))
+            else:
+                lines.append(cur); cur, w = "", 0.0
+            last_sp = -1
+        if t == " ":
+            last_sp = len(cur)
+        cur += t; w += cw
+    if cur:
+        lines.append(cur)
+    return "<br/>".join(lines)
+
+
 def _opt(x, key, default=""):
     v = (x or {}).get(key, default)
     return default if v is None else v
@@ -93,7 +118,7 @@ def mindmap(items, title="", x=None):
     for k, (depth, text) in enumerate(body, 1):
         level = depth + shift - 1                        # 根の子 = 1 段目
         a, b = shapes["l1"] if level <= 1 else shapes["n"] if level == 2 else shapes["l3"] if level == 3 else shapes["l4"]
-        out.append("%sn%d%s%s%s" % ("  " * (depth + shift), k, a, _q(text), b))
+        out.append("%sn%d%s%s%s" % ("  " * (depth + shift), k, a, _wrap_px(text, mw), b))
     warns = []
     if len(items) > 400:
         warns.append("%d 個あります。図が大きくなりすぎるので、減らすことをおすすめします" % len(items))
