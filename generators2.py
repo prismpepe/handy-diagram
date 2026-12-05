@@ -164,6 +164,17 @@ SEQ_BLOCKS = {"ループ": "loop", "繰り返し": "loop", "loop": "loop",
               "分岐/それ以外": "else", "並行/次": "and", "重要/失敗時": "option",
               "ループ/終わり": "end:loop", "分岐/終わり": "end:alt", "並行/終わり": "end:par", "任意/終わり": "end:opt",
               "重要/終わり": "end:critical", "中断/終わり": "end:break", "背景/終わり": "end:rect"}
+# 別名（繰り返し・条件分岐・並列・オプション・英語）でも、「種類/動作」の書き方は同じ。リストには出さないが、読める
+_SEQ_ENDS = {"loop": "end:loop", "alt": "end:alt", "par": "end:par", "opt": "end:opt", "critical": "end:critical", "break": "end:break", "rect": "end:rect"}
+_SEQ_MIDS = {"alt": ("それ以外", "else"), "par": ("次", "and"), "critical": ("失敗時", "option")}
+_SEQ_ENDWORDS = ("終わり", "end")
+for _w, _k in list(SEQ_BLOCKS.items()):
+    if "/" in _w or _k not in _SEQ_ENDS:
+        continue
+    for _e in _SEQ_ENDWORDS:
+        SEQ_BLOCKS.setdefault(_w + "/" + _e, _SEQ_ENDS[_k])
+    for _m in _SEQ_MIDS.get(_k, ()):
+        SEQ_BLOCKS.setdefault(_w + "/" + _m, {"それ以外": "else", "else": "else", "次": "and", "and": "and", "失敗時": "option", "option": "option"}[_m])
 SEQ_NOTES = {"注釈右": "right of", "注釈(右)": "right of", "ノート右": "right of", "メモ右": "right of", "noterightof": "right of", "noteright": "right of",
              "注釈左": "left of", "注釈(左)": "left of", "ノート左": "left of", "メモ左": "left of", "noteleftof": "left of", "noteleft": "left of",
              "注釈": "over", "注釈(上)": "over", "ノート": "over", "メモ": "over", "noteover": "over", "note": "over"}
