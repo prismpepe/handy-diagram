@@ -53,6 +53,21 @@ try {
   if (process.argv[2] === 'kinds') { console.log(await ev(`JSON.stringify(Object.entries(KINDS).map(([k,d]) => ({k, label:d.label, table:!!d.table, outline:!!d.outline, heads:d.fixedHeads||null, roles:(d.roles||[]).map(r=>r[1]), opts:(d.options||[]).map(o=>o.label)})))`)); throw 0; }
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);
+  if (process.argv[2] === 'pop') {
+    await pick('sequence');
+    const q = (r, c) => `document.querySelector('#grid input[data-r="${r}"][data-c="${c}"]')`;
+    await ev(`(() => { const e = ${q(0, 5)}; e.focus(); e.click(); })()`); await sleep(300);
+    console.log('候補数:', await ev(`document.querySelectorAll('#gcPop div').length`), '表示:', await ev(`!document.getElementById('gcPop').hidden`));
+    console.log('行の高さ:', await ev(`document.querySelector('#gcPop div').getBoundingClientRect().height`));
+    const r = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(process.argv[3], Buffer.from(r.result.data, 'base64'));
+    const pickItem = t => ev(`(() => { const d = [...document.querySelectorAll('#gcPop div')].find(x => x.textContent === ${JSON.stringify(t)}); d.dispatchEvent(new MouseEvent('mousedown', {bubbles:true, cancelable:true})); return ${q(0, 5)}.value; })()`);
+    console.log('注釈（左）へ:', await pickItem('注釈（左）'));
+    await sleep(300); await ev(`${q(0, 5)}.click()`); await sleep(300);
+    console.log('再び開いたときの候補数:', await ev(`document.querySelectorAll('#gcPop div').length`));
+    console.log('空にする:', JSON.stringify(await pickItem('（空にする）')), '表示:', await ev(`!document.getElementById('gcPop').hidden`));
+    throw 0;
+  }
   if (process.argv[2] === 'seq') { await pick('sequence'); await shot('sequence'); throw 0; }
   await pick('gantt'); await shot('gantt');
   await pick('mindmap'); await shot('mindmap');

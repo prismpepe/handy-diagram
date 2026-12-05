@@ -68,6 +68,11 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
 #txtOutline { display: block; width: 100%; box-sizing: border-box; height: clamp(240px, 45vh, 560px); min-height: 120px; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: vertical; white-space: pre; tab-size: 2; }
 #gridwrap { height: 260px; min-height: 100px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
 table.grid { border-collapse: collapse; width: 100%; table-layout: auto; }
+#gcPop { position: fixed; z-index: 50; background: var(--bg, #fff); color: var(--fg); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.2); padding: 2px 0; font-size: 12px; line-height: 1.3; max-height: 70vh; overflow: auto; }
+#gcPop div { padding: 1px 10px; cursor: pointer; white-space: nowrap; }
+#gcPop div:hover { background: var(--accent); color: var(--accent-fg); }
+#gcPop div.cur { font-weight: bold; }
+#gcPop div.clr { color: #888; border-bottom: 1px solid var(--border); }
 table.grid th, table.grid td { border: 1px solid var(--border); padding: 0; }
 table.grid th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-size: 11px; font-weight: 600; padding: 2px 6px; white-space: nowrap; z-index: 1; }
 table.grid th.rn { position: static; width: 26px; min-width: 26px; text-align: center; font-weight: 400; }
@@ -843,17 +848,10 @@ function renderGrid() {
       const td = tr.insertCell(), inp = document.createElement('input');
       inp.className = 'gc'; inp.spellcheck = false; inp.dataset.r = r; inp.dataset.c = c;
       inp.value = (grid[r] && grid[r][c]) || '';
-      const chs = KINDS[kind].fixedChoices && KINDS[kind].fixedChoices[c]; if (chs) inp.setAttribute('list', 'dl-' + kind + '-' + c);
       td.appendChild(inp);
     }
   }
   host.innerHTML = ''; host.appendChild(t);
-  (KINDS[kind].fixedChoices || []).forEach((chs, c) => {                 // 候補（datalist）
-    if (!chs) return;
-    const dl = document.createElement('datalist'); dl.id = 'dl-' + kind + '-' + c;
-    chs.forEach(v => { const o = document.createElement('option'); o.value = v; dl.appendChild(o); });
-    host.appendChild(dl);
-  });
   applyHeaderClass(); updateGridHeads();
 }
 function applyHeaderClass() {
@@ -907,7 +905,39 @@ function focusCaret(r, c) {
   const el = document.querySelector('#grid input[data-r="' + r + '"][data-c="' + c + '"]');
   if (el) { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); }
 }
-gridEl.addEventListener('focusin', e => { const el = e.target; if (el.classList.contains('gc')) gridFocus = { r: Number(el.dataset.r), c: Number(el.dataset.c) }; });
+gridEl.addEventListener('focusin', e => { const el = e.target; if (el.classList.contains('gc')) { gridFocus = { r: Number(el.dataset.r), c: Number(el.dataset.c) }; showChoices(el); } });
+// 候補の一覧。入力欄の下に、全部の候補を詰めて出す（ブラウザー標準の候補は、選ぶと他が消え、空にもできず、行間も広い）
+const pop = document.createElement('div'); pop.id = 'gcPop'; pop.hidden = true; document.body.appendChild(pop);
+let popSuppress = false;
+function hideChoices() { pop.hidden = true; }
+function showChoices(el) {
+  if (popSuppress) return;
+  const chs = KINDS[kind].fixedChoices && KINDS[kind].fixedChoices[Number(el.dataset.c)];
+  if (!chs) { hideChoices(); return; }
+  pop.innerHTML = '';
+  const add = (label, v, cls) => {
+    const d = document.createElement('div'); d.textContent = label; if (cls) d.className = cls;
+    if (v === el.value) d.classList.add('cur');
+    d.addEventListener('mousedown', ev => {
+      ev.preventDefault();
+      popSuppress = true; setTimeout(() => { popSuppress = false; }, 0);
+      el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
+      hideChoices();
+    });
+    pop.appendChild(d);
+  };
+  add('（空にする）', '', 'clr');
+  chs.forEach(v => add(v, v));
+  const rc = el.getBoundingClientRect();
+  pop.hidden = false;
+  const h = pop.offsetHeight;
+  pop.style.left = Math.max(0, Math.min(rc.left, window.innerWidth - pop.offsetWidth - 4)) + 'px';
+  pop.style.top = (rc.bottom + h + 4 > window.innerHeight ? Math.max(0, rc.top - h) : rc.bottom) + 'px';
+}
+gridEl.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('gc')) showChoices(e.target); });
+gridEl.addEventListener('focusout', () => { setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains('gc')) hideChoices(); }, 0); });
+gridEl.addEventListener('scroll', hideChoices, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideChoices(); });
 gridEl.addEventListener('paste', e => {
   const el = e.target; if (!el.classList.contains('gc')) return;
   const rows = parseClip((e.clipboardData || window.clipboardData).getData('text'));
