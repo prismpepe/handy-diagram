@@ -17,6 +17,7 @@ FILES = [
     ("dist/HandyDiagram.exe", "HandyDiagram.exe"),
     ("docs/取扱説明書.md", "取扱説明書.md"),
     ("docs/簡易仕様書.md", "簡易仕様書.md"),
+    ("docs/更新履歴.md", "更新履歴.md"),
     ("LICENSE", "LICENSE"),
     ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
 ]

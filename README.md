@@ -28,7 +28,7 @@ Python と pywebview で作り、描画は Microsoft Edge の WebView2 と、同
 
 インストールは不要です。[リリース](https://github.com/prismpepe/handy-diagram/releases/latest)から `HandyDiagram.exe`（または zip）をダウンロードして、起動します。
 
-動作環境は、Windows 11 と Microsoft Edge WebView2 ランタイム（Windows 11 には標準で入っています）です。使い方は、[取扱説明書](docs/取扱説明書.md)を見てください。仕様は、[簡易仕様書](docs/簡易仕様書.md)にあります。
+動作環境は、Windows 11 と Microsoft Edge WebView2 ランタイム（Windows 11 には標準で入っています）です。使い方は、[取扱説明書](docs/取扱説明書.md)を見てください。仕様は、[簡易仕様書](docs/簡易仕様書.md)に、変更点は、[更新履歴](docs/更新履歴.md)にあります。
 
 ## 作る（開発者向け）
 
