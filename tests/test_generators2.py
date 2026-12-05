@@ -342,3 +342,16 @@ def test_マインドマップ_最大の幅で日本語も折り返す():
     wide = G2.mindmap([(0, "根"), (1, t)], "", {"max_width": 800})[0]
     assert narrow.count("<br/>") > wide.count("<br/>") == 0
     assert narrow.replace("<br/>", "").count(t) == 1                   # 文字は、1 字も捨てない
+
+
+def test_ユースケース図_アクターとユースケースの形():
+    rows = [["利用者", "中抜き", "注文", "四角", "通販", "", ""], ["管理者", "ビジネス", "在庫", "ビジネス", "通販", "", ""], ["客", "ほげ", "相談", "", "", "", ""]]
+    code, warns = G2.usecase(rows, 0, 2, 4, 5, 6, 1, 3)
+    assert 'u1["注文"]' in code and 'u2("在庫")' in code
+    assert 'a1@{ "type": "hollow" }' in code and 'a2@{ "business": true }' in code and 'u2@{ "business": true }' in code
+    assert any("ほげ" in w for w in warns)
+
+
+def test_マインドマップ_最大の幅は20pxまで小さくできる():
+    code, _ = G2.mindmap([(0, "根"), (1, "あいうえおかきくけこ")], "", {"max_width": 20})
+    assert "maxNodeWidth: 20" in code and code.count("<br/>") >= 5

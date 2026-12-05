@@ -47,13 +47,16 @@ h2 { margin: 0 0 4px; font-size: 16px; }
 #gstyle.on { display: block; }
 #gstyle input[type=number] { width: 70px; flex: none; }
 #gstyle .unit { color: var(--muted); font-size: 12px; }
+.optgrp.none { display: none; }
+.optgrp > label.cell:not(.grow), .optgrp > button { flex: none; }
 .optgrp { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; align-items: flex-end; }
 .optgrp.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-items: end; }
 .gcap { color: var(--muted); font-size: 11px; margin: 10px 0 -4px; }
 label.cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 label.cell > .k { color: var(--muted); font-size: 11px; white-space: nowrap; }
 label.cell.chk { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 4px; }
-label.cell.grow { flex: 1 1 180px; }
+label.cell.grow { flex: 1 1 200px; }
+.optgrp label.cell.grow input[type=text] { width: 100%; }
 label.cell .num { display: flex; align-items: center; gap: 4px; }
 label.cell .num input { width: 64px; flex: none; }
 label.cell .unit { color: var(--muted); font-size: 12px; }
@@ -65,8 +68,8 @@ label.cell select, label.cell input[type=text] { min-width: 0; box-sizing: borde
 #vsplit:hover::after, #vsplit.drag::after { height: 3px; top: 2px; background: var(--accent); }
 #kHintList { margin: 14px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
 #kHintList li { margin: 2px 0; }
-label.row.off { opacity: .45; }
-label.row.off * { cursor: not-allowed; }
+label.row.off, label.cell.off { opacity: .45; }
+label.row.off *, label.cell.off * { cursor: not-allowed; }
 label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 label.row > span.k { width: 110px; flex: none; color: var(--muted); }
 label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
@@ -148,14 +151,21 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
 
     <div class="sub" id="subFolder">
       <label class="row"><span class="k">フォルダー</span><input type="text" id="folder" readonly placeholder="（未選択）"><button id="btnPick">選ぶ…</button></label>
-      <label class="row"><span class="k">深さ</span><select id="depth"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
-      <label class="row"><span class="k"></span><span><input type="checkbox" id="dirsOnly"> フォルダーだけ</span></label>
+      <div class="optgrp">
+        <label class="cell"><span class="k">深さ</span><select id="depth" style="width:4em"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label class="cell chk"><input type="checkbox" id="dirsOnly"> フォルダーだけ</label>
+      </div>
     </div>
 
     <div id="opts">
       <label class="row" id="rTitle"><span class="k">表題</span><input type="text" id="title" placeholder="（なくてもよい）"></label>
-      <label class="row" id="rDir"><span class="k">向き</span><select id="dir"><option value="LR">左から右へ</option><option value="TD">上から下へ</option></select></label>
-      <label class="row" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示（フォルダーの木）</option><option value="flow">流れ図（親 → 子）</option></select></label>
+      <div class="optgrp" id="gTop">
+        <label class="cell" id="rShape"><span class="k">図の形</span><select id="shape"><option value="tree">ツリー表示</option><option value="flow">流れ図（親→子）</option></select></label>
+        <label class="cell" id="rDir"><span class="k">向き</span><select id="dir"><option value="LR">左から右へ</option><option value="TD">上から下へ</option></select></label>
+        <label class="cell chk" id="rIcons"><input type="checkbox" id="icons"> アイコンを付ける</label>
+        <label class="cell chk" id="rTerm"><input type="checkbox" id="term" checked> 「開始」「終了」を端子（角丸）に</label>
+        <label class="cell chk" id="rDecide"><input type="checkbox" id="decide" checked> 分かれる箱をひし形に</label>
+      </div>
       <div id="xopts"></div>
       <div id="pstyle">
         <div class="optgrp">
@@ -179,9 +189,6 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
           <button id="gReset" title="大きさを既定に戻します">既定に戻す</button>
         </div>
       </div>
-      <label class="row" id="rTerm"><span class="k">開始・終了</span><span><input type="checkbox" id="term" checked> 「開始」「終了」などを端子（角丸）にする</span></label>
-      <label class="row" id="rDecide"><span class="k">条件判定</span><span><input type="checkbox" id="decide" checked> 分かれる箱をひし形にする</span></label>
-      <label class="row" id="rIcons"><span class="k">アイコン</span><span><input type="checkbox" id="icons"> フォルダーとファイルの絵を付ける</span></label>
     </div>
     <details id="shapeHelp" style="display:none"><summary>形（種類）の列に書ける言葉</summary>
       <table id="shapeTable"></table>
@@ -194,7 +201,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     </details>
     <div><button id="btnSample">サンプルを入れる</button></div>
     <div id="warns"></div>
-    <ul id="kHintList" hidden></ul>
+    <details id="kHintBox" hidden><summary>書き方の説明</summary><ul id="kHintList"></ul></details>
   </section>
 
   <div id="splitter" role="separator" aria-orientation="vertical" title="ドラッグして、入力欄とチャートの幅を変えます（ダブルクリックで元の幅）"></div>
@@ -268,7 +275,7 @@ Object.assign(KINDS, {
       { id: 'l4_shape', label: '4 段目以降の形', type: 'select', value: '', choices: [['', '3 段目と同じ']].concat(SHAPE_CHOICES) },
       { id: 'color_by', label: '色分け', type: 'select', value: '', choices: [['', '枝ごと（標準）'], ['depth', '深さごと（Mermaid 12 で描きます）']] },
       { id: 'layout', label: '配置', type: 'select', value: '', choices: [['', '標準'], ['tidy-tree', '整列した木（Mermaid 12 で描きます）']] },
-      { id: 'max_width', label: '文字の最大の幅', type: 'number', value: 200, min: 50, max: 800, unit: 'px（既定 200。超えると折り返します）' },
+      { id: 'max_width', label: '文字の最大の幅', type: 'number', value: 200, min: 20, max: 800, unit: 'px（既定 200。超えると折り返します）' },
       { id: 'padding', label: '余白', type: 'number', value: 10, min: 0, max: 100, unit: 'px（既定 10）' }] },
   ishikawa: { label: '石川図', hint: '特性要因図（フィッシュボーン）です。最上位に結果（問題）を 1 つ、その下に要因の分類、さらにその下に原因を、インデントで書きます。', outline: true, title: true,
     sample: '品質不良\n  人\n    教育不足\n    疲労\n  機械\n    摩耗\n    点検不足\n  方法\n    手順が不明確\n  材料\n    ばらつき\n  環境\n    温度',
@@ -320,9 +327,9 @@ Object.assign(KINDS, {
     table: true, roles: [['id', 'ID（名前）', 0], ['type', '種類', 1], ['text', '内容', 1], ['risk', 'リスク', 1], ['verify', '検証方法', 1], ['target', '関係先', 1], ['relkind', '関係', 1]],
     sample: 'ID\t種類\t内容\tリスク\t検証方法\t関係先\t関係\nR1\t要求\tログインできる\t高\tテスト\t\t\nR2\t機能要求\t2 段階認証を使える\t中\t検査\tR1\t派生\nD1\t要素\tシステム設計書\t\t\tR1\t満たす',
     options: [] },
-  usecase: { label: 'ユースケース図', hint: 'Mermaid 12 で描く図です。1 行が、アクターとユースケースの 1 組です。「システム」を書くと、その境界の中に置きます。「含む」「拡張」には、別のユースケースの名前を書きます。',
-    table: true, needs12: true, roles: [['actor', 'アクター', 1], ['case', 'ユースケース', 0], ['system', 'システム（境界）', 1], ['include', '含む', 1], ['extend', '拡張', 1]],
-    sample: 'アクター\tユースケース\tシステム\t含む\t拡張\n利用者\t注文する\t通販システム\t支払う\t\n利用者\t注文を取り消す\t通販システム\t\t\n管理者\t在庫を管理する\t通販システム\t\t\n\tクーポンを使う\t通販システム\t\t注文する',
+  usecase: { label: 'ユースケース図', hint: 'Mermaid 12 で描く図です。1 行が、アクターとユースケースの 1 組です。アクターの形は、標準・中抜き・シルエット・ビジネス・ビジネス中抜き、ユースケースの形は、楕円・四角・ビジネス（同じものは、最初に書いた形）。「システム」を書くと、その境界の中に置きます。「含む」「拡張」には、別のユースケースの名前を書きます。',
+    table: true, needs12: true, roles: [['actor', 'アクター', 1], ['atype', 'アクターの形（空なら標準）', 1], ['case', 'ユースケース', 0], ['ctype', 'ユースケースの形（空なら楕円）', 1], ['system', 'システム（境界）', 1], ['include', '含む', 1], ['extend', '拡張', 1]],
+    sample: 'アクター\tアクターの形\tユースケース\tユースケースの形\tシステム\t含む\t拡張\n利用者\t\t注文する\t\t通販システム\t支払う\t\n利用者\t\t注文を取り消す\t\t通販システム\t\t\n管理者\tシルエット\t在庫を管理する\t四角\t通販システム\t\t\n\t\tクーポンを使う\t\t通販システム\t\t注文する',
     options: [] },
   agentflow: { label: 'エージェントフロー', hint: 'Mermaid 12 で描く図です。1 行が 1 つの部品です。「フロー」を書くと、そのまとまり（エージェント）の中に置きます。形は、入力・作業・道具・判断・資料・実行。「次」「参照」には、別の部品かフローの名前を書きます。',
     table: true, needs12: true, roles: [['flow', 'フロー（エージェント）', 1], ['name', '部品の名前', 0], ['shape', '形', 1], ['next', '次（→）', 1], ['ref', '参照（点線）', 1]],
@@ -381,8 +388,8 @@ const OPT_GROUPS = {
   mindmap: [{ ids: ['root_shape', 'l1_shape', 'shape', 'l3_shape', 'l4_shape'] }, { ids: ['color_by', 'layout'] }, { ids: ['max_width', 'padding'] }],
   quadrant: [{ t: '軸の端（上の段: X 軸の左右、下の段: Y 軸の下上）', cols: 2, ids: ['x_left', 'x_right', 'y_bottom', 'y_top'] },
     { t: '四隅の名前（図の配置どおり）', cols: 2, ids: ['q2', 'q1', 'q3', 'q4'] }],
-  xychart: [{ ids: ['show', 'kind'] }, { ids: ['horizontal', 'stack', 'data_label', 'legend'] }, { ids: ['colors', 'custom_colors'] },
-    { ids: ['width', 'height', 'y_min', 'y_max'] }, { ids: ['label_rotation', 'x_title', 'y_title'] }, { ids: ['bg_color', 'title_color', 'label_color', 'axis_color'] }],
+  xychart: [{ ids: ['show', 'kind'] }, { ids: ['horizontal', 'stack', 'data_label', 'legend'] }, 
+    { ids: ['width', 'height', 'y_min', 'y_max'] }, { ids: ['label_rotation', 'x_title', 'y_title'] }, { t: '色', ids: ['colors', 'custom_colors', 'bg_color', 'title_color', 'label_color', 'axis_color'] }],
   radar: [{ ids: ['min', 'max', 'ticks', 'graticule', 'legend'] }],
   venn: [{ ids: ['fill_opacity', 'stroke_width'] }],
   sequence: [{ ids: ['autonumber', 'auto_activate'] }],
@@ -434,7 +441,7 @@ function renderXopts() {
       const un = (o.unit || '').split(/[（( ]/)[0]; if (un) { const s = document.createElement('span'); s.className = 'unit'; s.textContent = un; w.appendChild(s); }
       c.appendChild(w);
     } else {
-      if (o.type === 'select') { const n = Math.max(...o.choices.map(([, l]) => [...l].reduce((s, ch) => s + (ch.charCodeAt(0) < 256 ? 0.55 : 1), 0))); el.style.width = (Math.min(n, 7) + 2.2) + 'em'; }
+      if (o.type === 'select') { const n = Math.max(...o.choices.map(([, l]) => [...l].reduce((s, ch) => s + (ch.charCodeAt(0) < 256 ? 0.55 : 1), 0))); el.style.width = (Math.min(n, 7) + 3.4) + 'em'; }
       c.appendChild(el); if (o.id === 'custom_colors') c.classList.add('grow');
     }
     return c;
@@ -499,6 +506,7 @@ const COLUMN_CHOICES = {
     shape: ['四角', '人', '境界', '制御', 'エンティティ', 'データベース', 'コレクション', 'キュー'] },
   class: { rel: ['継承', '実現', '関連', '依存', '集約', 'コンポジション', 'リンク'] },
   er: { key: ['主キー', '外部キー', '一意'], rel: ['1対1', '0または1対1', '1対0または1', '0または1対0または1', '1対多', '1対多（1以上）', '0または1対多', '多対多'] },
+  usecase: { atype: ['標準', '中抜き', 'シルエット', 'ビジネス', 'ビジネス中抜き'], ctype: ['楕円', '四角', 'ビジネス'] },
   architecture: { icon: ['クラウド', 'データベース', 'ディスク', 'インターネット', 'サーバー'] },
 };
 // 表入力の図は、列の役割を選ばせない。列の並び（roles の順）で読む。列の見出しの行に、役割の名前を出す。
@@ -536,7 +544,7 @@ function selectKind(k) {
   const d = KINDS[k];
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   $('kTitle').textContent = d.label; $('kHint').textContent = d.hint; $('kHint').hidden = !d.hint;
-  const hl = $('kHintList'); hl.innerHTML = ''; hl.hidden = !d.hintList;
+  const hl = $('kHintList'); hl.innerHTML = ''; $('kHintBox').hidden = !d.hintList;
   for (const t of d.hintList || []) { const li = document.createElement('li'); li.textContent = t; hl.appendChild(li); }
   $('subTable').classList.toggle('on', !!d.table);
   if (!d.table) $('colNote').hidden = true;
@@ -639,7 +647,8 @@ function updateOptionState() {
   const iconUsed = s === 'tree';
   $('rIcons').style.display = d.shape ? '' : 'none';
   $('icons').disabled = !iconUsed; $('rIcons').classList.toggle('off', !iconUsed);
-  $('rIcons').title = iconUsed ? '' : 'アイコンを付けられるのは、ツリー表示だけです';
+  $('rIcons').title = iconUsed ? 'フォルダーとファイルの絵を付けます' : 'アイコンを付けられるのは、ツリー表示だけです';
+  const top = $('gTop'); top.classList.toggle('none', [...top.children].every(c => c.style.display === 'none'));
 }
 function options() {
   const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, x: readX(), icons: $('icons').checked, pie_unit: $('pUnit').value, pie_unit_pos: $('pUnitPos').value, pie_hole: $('pHole').value, pie_text: $('pText').value, pie_legend: $('pLegend').value, pie_show_data: $('pShow').checked, pie_highlight: $('pHighlight').value,

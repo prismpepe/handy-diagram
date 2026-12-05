@@ -56,7 +56,7 @@ try {
   if (process.argv[2] === 'layout') {
     await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);
-    for (const k of ['quadrant', 'mindmap', 'xychart', 'sequence', 'gantt', 'pie', 'radar', 'venn']) {
+    for (const k of ['folder', 'xychart', 'radar', 'usecase', 'sequence', 'flowchart']) {
       await pick(k);
       await ev(`document.getElementById('left').scrollTop = 99999`); await sleep(300);
       const r = await send('Page.captureScreenshot', { format: 'png' });

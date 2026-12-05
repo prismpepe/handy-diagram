@@ -96,7 +96,7 @@ def mindmap(items, title="", x=None):
     layout = _opt(x, "layout", "")
     if layout == "tidy-tree":
         cfg.append("  layout: tidy-tree")
-    mw, pad = _int(_opt(x, "max_width", 200), 200, 50, 800), _int(_opt(x, "padding", 10), 10, 0, 100)
+    mw, pad = _int(_opt(x, "max_width", 200), 200, 20, 800), _int(_opt(x, "padding", 10), 10, 0, 100)
     sub = []
     if _opt(x, "color_by", "") == "depth":
         sub.append("    colorBy: depth")
@@ -555,10 +555,19 @@ def requirement(rows, rid, rtype, text, risk=None, verify=None, target=None, rel
 
 
 # ---------------------------------------------------------------- ユースケース図（Mermaid 12）
-def usecase(rows, actor, case, system=None, include=None, extend=None):
+UC_ACTORS = {"標準": ("normal", False), "人": ("normal", False), "normal": ("normal", False), "中抜き": ("hollow", False), "hollow": ("hollow", False),
+             "シルエット": ("awesome", False), "影": ("awesome", False), "awesome": ("awesome", False),
+             "ビジネス": ("normal", True), "business": ("normal", True), "ビジネス中抜き": ("hollow", True), "ビジネスhollow": ("hollow", True)}
+UC_CASES = {"楕円": ("ellipse", False), "標準": ("ellipse", False), "ellipse": ("ellipse", False), "四角": ("rect", False), "矩形": ("rect", False), "rect": ("rect", False),
+            "ビジネス": ("ellipse", True), "business": ("ellipse", True)}
+
+
+def usecase(rows, actor, case, system=None, include=None, extend=None, atype=None, ctype=None):
     """各行は、アクターとユースケースの対（線で結ぶ）。システム名を書くと、その境界の中に置く。
-    include（含む先）・extend（拡張先）に別のユースケースを書くと、その関係を点線で引く。ID は自動で付ける（日本語の ID は使えないため）。"""
+    include（含む先）・extend（拡張先）に別のユースケースを書くと、その関係を点線で引く。ID は自動で付ける（日本語の ID は使えないため）。
+    atype はアクターの形（標準・中抜き・シルエット・ビジネス・ビジネス中抜き）、ctype はユースケースの形（楕円・四角・ビジネス）。同じものは、最初に書いた形を使う。"""
     warns, aid, cid, cases_sys, edges, rel = [], {}, {}, {}, [], []
+    a_form, c_form = {}, {}
 
     def case_id(name, sysname=""):
         if name not in cid:
@@ -575,6 +584,20 @@ def usecase(rows, actor, case, system=None, include=None, extend=None):
             if a not in aid:
                 aid[a] = "a%d" % (len(aid) + 1)
             edges.append((aid[a], u))
+            t = _cell(row, atype)
+            if t and a not in a_form:
+                f = UC_ACTORS.get(_norm(t))
+                if f is None:
+                    warns.append("%d 行目: アクターの形「%s」を読めないので、標準にしました（標準・中抜き・シルエット・ビジネス・ビジネス中抜き）" % (no, t))
+                else:
+                    a_form[a] = f
+        t = _cell(row, ctype)
+        if t and c not in c_form:
+            f = UC_CASES.get(_norm(t))
+            if f is None:
+                warns.append("%d 行目: ユースケースの形「%s」を読めないので、楕円にしました（楕円・四角・ビジネス）" % (no, t))
+            else:
+                c_form[c] = f
         for word, cell in (("include", _cell(row, include)), ("extend", _cell(row, extend))):
             if cell:
                 rel.append((u, word, case_id(cell, cases_sys[c])))
@@ -588,9 +611,21 @@ def usecase(rows, actor, case, system=None, include=None, extend=None):
         if s:
             out.append('  systemBoundary b%d("%s")' % (list(bounds).index(s) + 1, _q(s)))
         for c in cs:
-            out.append('  %s%s("%s")' % ("    " if s else "  ", cid[c], _q(c)))
+            br = ('[', ']') if c_form.get(c, ("ellipse", False))[0] == "rect" else ('(', ')')
+            out.append('  %s%s%s"%s"%s' % ("    " if s else "  ", cid[c], br[0], _q(c), br[1]))
         if s:
             out.append("  end")
+    for a, (t, biz) in a_form.items():                      # 形は、宣言のあとの別の行で指定する
+        if t != "normal" or biz:
+            props = ['"type": "%s"' % t] if t != "normal" else []
+            if biz:
+                props.append('"business": true')
+            out.append("  %s@{ %s }" % (aid[a], ", ".join(props)))
+    for c, (t, biz) in c_form.items():
+        if biz and t != "rect":
+            out.append('  %s@{ "business": true }' % cid[c])
+        elif biz:
+            warns.append("四角のユースケース「%s」は、ビジネスにできないので、四角のままにしました" % c)
     for a, u in edges:
         out.append("  %s --> %s" % (a, u))
     for u, word, v in rel:
