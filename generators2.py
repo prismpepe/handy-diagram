@@ -155,19 +155,15 @@ SEQ_ACTIVATE = {"開始": "+", "活性化": "+", "オン": "+", "+": "+", "＋":
 # 特殊な行（メッセージではなく、ブロックの始まり・区切り・終わり、または注釈）の言葉
 SEQ_BLOCKS = {"ループ": "loop", "繰り返し": "loop", "loop": "loop",
               "分岐": "alt", "条件分岐": "alt", "alt": "alt",
-              "それ以外": "else", "そうでなければ": "else", "else": "else",
               "並行": "par", "並列": "par", "par": "par",
-              "並行の次": "and", "同時": "and", "and": "and",
               "任意": "opt", "オプション": "opt", "opt": "opt",
               "重要": "critical", "critical": "critical",
-              "失敗時": "option", "option": "option",
               "中断": "break", "break": "break",
               "背景": "rect", "rect": "rect",
-              "ループ終わり": "end:loop", "分岐終わり": "end:alt", "並行終わり": "end:par", "任意終わり": "end:opt",
-              "重要終わり": "end:critical", "中断終わり": "end:break", "背景終わり": "end:rect",
+              # 区切りと終わりは「種類/動作」の 1 通りだけ（言い方が何通りもあると混乱するので）
               "分岐/それ以外": "else", "並行/次": "and", "重要/失敗時": "option",
               "ループ/終わり": "end:loop", "分岐/終わり": "end:alt", "並行/終わり": "end:par", "任意/終わり": "end:opt",
-              "重要/終わり": "end:critical", "中断/終わり": "end:break", "背景/終わり": "end:rect"}        # どの囲みを閉じるかを名指しできる
+              "重要/終わり": "end:critical", "中断/終わり": "end:break", "背景/終わり": "end:rect"}
 SEQ_NOTES = {"注釈右": "right of", "注釈(右)": "right of", "ノート右": "right of", "メモ右": "right of", "noterightof": "right of", "noteright": "right of",
              "注釈左": "left of", "注釈(左)": "left of", "ノート左": "left of", "メモ左": "left of", "noteleftof": "left of", "noteleft": "left of",
              "注釈": "over", "注釈(上)": "over", "ノート": "over", "メモ": "over", "noteover": "over", "note": "over"}

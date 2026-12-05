@@ -182,9 +182,9 @@ def test_シーケンス図_ループ_分岐_並行_注釈():
         return G2.sequence(list(rows), 0, 2, 3, 4, False, 1, 5, False, 6)
     code, warns = run(row(msg="毎分", special="ループ"), row("A", "B", "ping"), row(special="ループ/終わり"))
     assert "  loop 毎分" in code and "    p1->>p2: ping" in code and code.rstrip().endswith("  end") and warns == []
-    code, warns = run(row(msg="成功", special="分岐"), row("A", "B", "ok"), row(msg="失敗", special="それ以外"), row("A", "B", "ng"), row(special="分岐/終わり"))
+    code, warns = run(row(msg="成功", special="分岐"), row("A", "B", "ok"), row(msg="失敗", special="分岐/それ以外"), row("A", "B", "ng"), row(special="分岐/終わり"))
     assert "  alt 成功" in code and "  else 失敗" in code and code.count("end") == 1 and warns == []
-    code, warns = run(row(msg="左", special="並行"), row("A", "B", "1"), row(msg="右", special="並行の次"), row("A", "B", "2"), row(special="並行/終わり"))
+    code, warns = run(row(msg="左", special="並行"), row("A", "B", "1"), row(msg="右", special="並行/次"), row("A", "B", "2"), row(special="並行/終わり"))
     assert "  par 左" in code and "  and 右" in code and warns == []
     code, warns = run(row(special="背景"), row("A", "B", "x"), row(special="背景/終わり"))
     assert "rect rgb(200, 220, 255)" in code
@@ -192,8 +192,8 @@ def test_シーケンス図_ループ_分岐_並行_注釈():
     assert "rect rgb(255, 0, 0)" in code
     code, warns = run(row("A", "B", "x"), row("A", "", "右のメモ", "注釈（右）"), row("A", "B", "両方にまたがる", "注釈（上）"))
     assert "note right of p1: 右のメモ" in code and "note over p1,p2: 両方にまたがる" in code and warns == []
-    code, warns = run(row(msg="失敗", special="それ以外"), row("A", "B", "x"))                  # 囲みの外の「それ以外」は、無視して警告
-    assert "else" not in code and any("それ以外" in w for w in warns)
+    code, warns = run(row(msg="失敗", special="分岐/それ以外"), row("A", "B", "x"))                  # 囲みの外の「それ以外」は、無視して警告
+    assert "else" not in code and any("分岐/それ以外" in w for w in warns)
     code, warns = run(row(msg="x", special="ループ"), row("A", "B", "y"))                        # 閉じ忘れは、最後に閉じて警告
     assert code.rstrip().endswith("end") and any("足りない" in w for w in warns)
     code, warns = run(row(special="ループ/終わり"), row("A", "B", "y"))
@@ -298,7 +298,7 @@ def test_象限図_レーダー_ベン図の表題は引用符で囲まない():
 
 def test_シーケンス図_背景に終わりが無くても分岐の区切りで閉じる():
     rows = [["A", "B", "hi", "", ""], ["", "", "条件", "", "分岐"], ["", "", "黄", "", "背景"], ["A", "B", "x", "", ""],
-            ["", "", "他", "", "それ以外"], ["A", "B", "y", "", ""], ["", "", "", "", "分岐/終わり"]]
+            ["", "", "他", "", "分岐/それ以外"], ["A", "B", "y", "", ""], ["", "", "", "", "分岐/終わり"]]
     code, warns = G2.sequence(rows, 0, 1, 2, 3, special=4)
     lines = [l.strip() for l in code.splitlines()]
     assert lines.index("else 他") > lines.index("end")
@@ -307,9 +307,9 @@ def test_シーケンス図_背景に終わりが無くても分岐の区切り�
 
 def test_シーケンス図_名指しの終わりは内側の閉じ忘れも閉じる():
     rows = [["", "", "繰返し", "", "ループ"], ["", "", "条件", "", "分岐"], ["", "", "黄", "", "背景"], ["A", "B", "x", "", ""],
-            ["", "", "", "", "分岐終わり"], ["", "", "", "", "ループ終わり"], ["", "", "", "", "任意終わり"]]
+            ["", "", "", "", "分岐/終わり"], ["", "", "", "", "ループ/終わり"], ["", "", "", "", "任意/終わり"]]
     code, warns = G2.sequence(rows, 0, 1, 2, 3, special=4)
-    assert code.count("end") == 3 and sum("閉じました" in w for w in warns) == 1 and any("任意終わり" in w for w in warns)
+    assert code.count("end") == 3 and sum("閉じました" in w for w in warns) == 1 and any("任意/終わり" in w for w in warns)
 
 
 def test_シーケンス図_種類スラッシュ動作の書き方():
