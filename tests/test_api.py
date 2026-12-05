@@ -65,3 +65,11 @@ def test_設定の保存は_送った項目だけ更新し_ほかを消さない
     api.set_prefs({"gFont": 16, "kind": "gantt"})
     api.set_prefs({"kind": "pie"})
     assert api.get_prefs() == {"gFont": 16, "kind": "pie"}
+
+
+def test_表題は階層とマインドマップの最上位になる():
+    code = app.generate("outline", "会社\n  営業", {"title": "組織図", "shape": "flow"})["code"]
+    assert "組織図" in code and "会社" in code and "営業" in code
+    mm = app.generate("mindmap", "会社\n  営業", {"title": "組織図"})["code"]
+    assert 'root(("組織図"))' in mm and '"会社"' in mm
+    assert 'root(("会社"))' in app.generate("mindmap", "会社\n  営業", {"title": ""})["code"]

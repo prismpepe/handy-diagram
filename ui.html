@@ -431,9 +431,10 @@ function selectKind(k) {
   $('subFolder').classList.toggle('on', !!d.folder);
   $('rTitle').style.display = d.title ? '' : 'none';
   $('title').value = titles[k] || '';
-  // 箇条書きの図（階層・マインドマップ・石川図）の表題は、図の題ではなく、最上位が複数のときの「根」の名前
-  $('rTitle').firstChild.textContent = d.outline ? '根の名前' : '表題';
-  $('title').placeholder = d.outline ? '（最上位が複数のときに使います。1 つなら、それが根）' : '（なくてもよい）';
+  // 階層・フォルダー・マインドマップの表題は、図の最上位（根）になる。石川図だけは、最上位が複数のときの結果の名前
+  const ish = k === 'ishikawa';
+  $('rTitle').firstChild.textContent = ish ? '結果の名前' : '表題';
+  $('title').placeholder = ish ? '（最上位が複数のときに使います。1 つなら、それが結果）' : (d.outline || d.folder ? '（なくてもよい。入れると、それが最上位になります）' : '（なくてもよい）');
   $('rDir').style.display = d.dir ? '' : 'none';
   $('rShape').style.display = d.shape ? '' : 'none';
   if (d.shape) $('shape').value = 'tree';

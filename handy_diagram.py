@@ -68,6 +68,14 @@ def _int(v):
         return None
 
 
+def _with_root(items, title):
+    """表題があれば、それを最上位（根）にして、もとの項目を 1 段下げる。表題が空なら、そのまま。"""
+    t = " ".join(str(title).split())
+    if not t:
+        return items
+    return [(0, t)] + [(d + 1, s) for d, s in items]
+
+
 def generate(kind, text, opts):
     """画面から呼ぶ中心の関数。{"code", "warnings", "error"} を返す。"""
     opts = opts or {}
@@ -83,6 +91,8 @@ def generate(kind, text, opts):
             items = G.parse_outline(text)
             if not items:
                 return {"code": "", "warnings": [], "error": "内容がありません"}
+            if kind != "ishikawa":                  # 石川図の表題は、最上位が複数のときの頭（結果）の名前
+                items, title = _with_root(items, title), ""
             code, warns = OUTLINE2[kind](items, title, x)
             return {"code": code, "warnings": warns, "error": ""}
         if kind in TABLE2:
@@ -138,6 +148,7 @@ def generate(kind, text, opts):
                                               mark_dirs=opts.get("shape") == "tree")
             if not items:
                 return {"code": "", "warnings": [], "error": "内容がありません"}
+            items, title = _with_root(items, title), ""      # 表題があれば、それを根にする
             if opts.get("shape") == "tree":
                 code, warns = G.tree_view(items, title, icons=bool(opts.get("icons")))
             elif opts.get("shape") == "flow":
