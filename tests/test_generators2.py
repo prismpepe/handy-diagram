@@ -301,3 +301,10 @@ def test_シーケンス図_背景に終わりが無くても分岐の区切り�
     lines = [l.strip() for l in code.splitlines()]
     assert lines.index("else 他") > lines.index("end")
     assert lines.count("end") == 2 and any("背景" in w for w in warns)
+
+
+def test_シーケンス図_名指しの終わりは内側の閉じ忘れも閉じる():
+    rows = [["", "", "繰返し", "", "ループ"], ["", "", "条件", "", "分岐"], ["", "", "黄", "", "背景"], ["A", "B", "x", "", ""],
+            ["", "", "", "", "分岐終わり"], ["", "", "", "", "ループ終わり"], ["", "", "", "", "任意終わり"]]
+    code, warns = G2.sequence(rows, 0, 1, 2, 3, special=4)
+    assert code.count("end") == 3 and sum("閉じました" in w for w in warns) == 1 and any("任意終わり" in w for w in warns)

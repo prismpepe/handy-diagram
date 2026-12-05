@@ -163,7 +163,9 @@ SEQ_BLOCKS = {"ループ": "loop", "繰り返し": "loop", "loop": "loop",
               "失敗時": "option", "option": "option",
               "中断": "break", "break": "break",
               "背景": "rect", "rect": "rect",
-              "終わり": "end", "閉じる": "end", "end": "end"}
+              "終わり": "end", "閉じる": "end", "end": "end",
+              "ループ終わり": "end:loop", "分岐終わり": "end:alt", "並行終わり": "end:par", "任意終わり": "end:opt",
+              "重要終わり": "end:critical", "中断終わり": "end:break", "背景終わり": "end:rect"}        # どの囲みを閉じるかを名指しできる
 SEQ_NOTES = {"注釈右": "right of", "注釈(右)": "right of", "ノート右": "right of", "メモ右": "right of", "noterightof": "right of", "noteright": "right of",
              "注釈左": "left of", "注釈(左)": "left of", "ノート左": "left of", "メモ左": "left of", "noteleftof": "left of", "noteleft": "left of",
              "注釈": "over", "注釈(上)": "over", "ノート": "over", "メモ": "over", "noteover": "over", "note": "over"}
@@ -259,6 +261,17 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activ
                     lines.append("%s%s%s" % (ind(-1), kind_, (" " + txt) if txt else ""))
                 else:
                     warns.append("%d 行目: 「%s」は、%s の中でしか使えないので、無視しました" % (no, _cell(row, special), "・".join(_SEQ_CLOSERS[kind_])))
+            elif kind_.startswith("end:"):                  # 「ループ終わり」など。名指しした囲みまで閉じる（内側の閉じ忘れも閉じる）
+                want = kind_[4:]
+                if want not in stack:
+                    warns.append("%d 行目: 「%s」を閉じる相手（開いている %s）が無いので、無視しました" % (no, _cell(row, special), _cell(row, special)[:-3]))
+                else:
+                    while True:
+                        top = stack.pop()
+                        lines.append("%send" % ind())
+                        if top == want:
+                            break
+                        warns.append("%d 行目: 内側の %s に「終わり」が無かったので、ここで閉じました" % (no, top))
             else:                                           # end
                 if stack:
                     stack.pop()
