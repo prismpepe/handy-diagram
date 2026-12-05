@@ -118,6 +118,11 @@ def ishikawa(items, title=""):
     return "\n".join(out), warns
 
 
+def _plain_title(title):
+    """引用符なしの表題（象限図・レーダー・ベン図は、引用符で囲むと、引用符ごと表示される）。改行・空白は 1 つの空白に。"""
+    return " ".join(str(title).split())
+
+
 def _line(text):
     return re.sub(r"\s+", " ", str(text)).strip()
 
@@ -417,7 +422,7 @@ def quadrant(rows, name, xcol, ycol, title="", x=None):
         scale = _num(scale) or 1
     out = ["quadrantChart"]
     if str(title).strip():
-        out.append('  title "%s"' % str(title).replace('"', "'"))
+        out.append("  title " + _plain_title(title))      # 引用符で囲むと、囲んだまま表示される
     q = lambda k, default: str(_opt(x, k, default)).replace('"', "'") or default           # noqa: E731
     out.append('  x-axis "%s" --> "%s"' % (q("x_left", "低"), q("x_right", "高")))
     out.append('  y-axis "%s" --> "%s"' % (q("y_bottom", "低"), q("y_top", "高")))
@@ -963,7 +968,7 @@ def radar(rows, header, axiscol, title="", x=None):
         warns.append("軸（行）は 3 つ以上あると、レーダーらしくなります（いま %d 個）" % len(axes))
     out = ["radar-beta"]
     if str(title).strip():
-        out.append('  title "%s"' % str(title).replace('"', "'"))
+        out.append("  title " + _plain_title(title))      # 引用符で囲むと、囲んだまま表示される
     out.append("  axis " + ", ".join('a%d["%s"]' % (i + 1, _q(a)) for i, a in enumerate(axes)))
     for i, (nm, vals) in enumerate(series, 1):
         out.append('  curve c%d["%s"]{%s}' % (i, _q(nm), ", ".join(_fmt(v) for v in vals)))
@@ -1050,7 +1055,7 @@ def venn(rows, sets, name_label=None, size=None, title="", fill=None, stroke=Non
         sid(names[0])
     out = ["venn-beta"]
     if str(title).strip():
-        out.append('  title "%s"' % str(title).replace('"', "'"))
+        out.append("  title " + _plain_title(title))      # 引用符で囲むと、囲んだまま表示される
     defined = set()
     for names, lab, sz in singles:
         n = names[0]

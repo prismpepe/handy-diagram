@@ -284,3 +284,11 @@ def test_マインドマップの3段目と4段目以降の形():
     code, _ = G2.mindmap([(0, "根"), (1, "a"), (2, "b"), (3, "c"), (4, "d")], "", {"l3_shape": "square", "l4_shape": "hexagon"})
     assert 'n1("a")' in code and 'n2("b")' in code
     assert 'n3["c"]' in code and 'n4{{"d"}}' in code
+
+
+def test_象限図_レーダー_ベン図の表題は引用符で囲まない():
+    q, _ = G2.quadrant([["a", "1", "2"]], 0, 1, 2, "題名")
+    r, _ = G2.radar([["x", "1"], ["y", "2"], ["z", "3"]], ["軸", "s"], 0, "題名")
+    v, _ = G2.venn([["A"], ["B"]], 0, title="題名")
+    for code in (q, r, v):
+        assert "  title 題名" in code.split("\n") and 'title "' not in code
