@@ -379,8 +379,8 @@ def _class_rel(word):
     return ("word", v) if v else None
 
 
-def class_diagram(rows, cls, member=None, rel=None, target=None, rlabel=None, direction="TB"):
-    """各行は、クラスの属性・操作（member）か、関係（rel と target）か、その両方。
+def class_diagram(rows, cls, member=None, rel=None, target=None, rlabel=None, direction="TB", mtype=None):
+    """各行は、クラスの属性・操作（member と、その型 mtype）か、関係（rel と target）か、その両方。
 
     関係の言葉: 継承（元が先を継ぎます）・実現・関連・依存・集約・コンポジション・リンク。記号（<|-- など）も使えます。
     """
@@ -400,7 +400,11 @@ def class_diagram(rows, cls, member=None, rel=None, target=None, rlabel=None, di
         cid(c)
         m = _cell(row, member)
         if m:
-            members[c].append(re.sub(r"\s+", " ", m).replace("{", "（").replace("}", "）"))
+            m = re.sub(r"\s+", " ", m).replace("{", "（").replace("}", "）")
+            ty = re.sub(r"\s+", " ", _cell(row, mtype)).replace("{", "（").replace("}", "）")
+            if ty:                                          # 型: 操作（末尾が ")"）は「名前() 型」、属性は「名前: 型」
+                m = "%s %s" % (m, ty) if m.endswith(")") else "%s: %s" % (m, ty)
+            members[c].append(m)
         r, t = _cell(row, rel), _cell(row, target)
         if r or t:
             kind = _class_rel(r) if r else ("word", "-->")
@@ -675,8 +679,8 @@ AGENT_SHAPES = {"入力": "input", "作業": "task", "タスク": "task", "道�
                 "decision": "decision", "refdoc": "refdoc", "action": "action"}
 
 
-def agentflow(rows, flow, name, shape=None, nxt=None, ref=None, direction="TB"):
-    """各行が 1 つの部品（フロー（エージェント）・名前・形）。次（-->）と参照（-.-）に、別の部品かフローの名前を書くと、線で結ぶ。"""
+def agentflow(rows, flow, name, shape=None, nxt=None, ref=None, direction="TB", fail=None):
+    """各行が 1 つのノード（フロー（エージェント）・名前・形）。次（-->）・失敗時（--x）・参照（-.-）に、別のノードかフローの名前を書くと、線で結ぶ。"""
     warns, parts, flows, links = [], {}, {}, []
     fid = {}
     for no, row in enumerate(rows, 1):
@@ -691,7 +695,7 @@ def agentflow(rows, flow, name, shape=None, nxt=None, ref=None, direction="TB"):
             k = "task"
         f = _cell(row, flow)
         if n in parts:
-            warns.append("%d 行目（%s）: 同じ名前の部品が 2 回出てきます（後のほうを読み飛ばしました）" % (no, n))
+            warns.append("%d 行目（%s）: 同じ名前のノードが 2 回出てきます（後のほうを読み飛ばしました）" % (no, n))
             continue
         parts[n] = {"id": "p%d" % (len(parts) + 1), "shape": k, "flow": f}
         if f and f not in fid:
@@ -699,7 +703,7 @@ def agentflow(rows, flow, name, shape=None, nxt=None, ref=None, direction="TB"):
             flows[f] = []
         if f:
             flows[f].append(n)
-        for sym, cell in (("-->", _cell(row, nxt)), ("-.-", _cell(row, ref))):
+        for sym, cell in (("-->", _cell(row, nxt)), ("--x", _cell(row, fail)), ("-.-", _cell(row, ref))):
             if cell:
                 links.append((n, sym, cell))
     out = ["agentflow " + (direction if direction in ("TB", "LR") else "TB")]
@@ -732,7 +736,7 @@ def agentflow(rows, flow, name, shape=None, nxt=None, ref=None, direction="TB"):
         out.append("  end")
     out += outer
     if not parts:
-        warns.append("描ける部品がありません")
+        warns.append("描けるノードがありません")
     return "\n".join(out), warns
 
 

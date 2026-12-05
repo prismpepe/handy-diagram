@@ -379,3 +379,17 @@ def test_ユースケース図_関連の線とラベル():
     code, warns = G2.usecase(rows, 0, 1, None, None, None, None, None, 3, 2)
     assert 'a1 -- "出す" --> u1' in code and "a1 --- u2" in code and 'a2 <-- "聞く(1)" -- u3' in code and "a2 --> u4" in code
     assert len(warns) == 1 and "ほげ" in warns[0]
+
+
+def test_クラス図_メンバーの型を別の列に書ける():
+    rows = [["動物", "+名前", "String"], ["動物", "+鳴く()", "void"], ["動物", "+歩く()", ""], ["動物", "+足: int", ""]]
+    code, warns = G2.class_diagram(rows, 0, 1, None, None, None, "TB", 2)
+    assert "+名前: String" in code and "+鳴く() void" in code and "+足: int" in code
+    assert any(l.strip() == "+歩く()" for l in code.splitlines()) and not warns
+
+
+def test_エージェントフロー_失敗時の線():
+    # 列: 名前, 形, 次, 失敗時, 参照
+    rows = [["書く", "作業", "調べる", "", "指針"], ["調べる", "道具", "", "書く", ""], ["指針", "資料", "", "", ""]]
+    code, warns = G2.agentflow(rows, None, 0, 1, 2, 4, "TB", 3)
+    assert "p1 --> p2" in code and "p2 --x p1" in code and "p1 -.- p3" in code and not warns

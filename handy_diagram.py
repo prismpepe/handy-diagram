@@ -31,13 +31,13 @@ def _t(fn, *req):
 
 TABLE2 = {
     "sequence": (["src", "dst"], lambda b, h, c, t, x: G2.sequence(b, c["src"], c["dst"], c.get("msg"), c.get("kind"), x.get("autonumber") is True, c.get("shape"), None, x.get("auto_activate") is True, c.get("special"))),
-    "class": (["cls"], lambda b, h, c, t, x: G2.class_diagram(b, c["cls"], c.get("member"), c.get("rel"), c.get("target"), c.get("label"), str(x.get("direction") or "TB"))),
+    "class": (["cls"], lambda b, h, c, t, x: G2.class_diagram(b, c["cls"], c.get("member"), c.get("rel"), c.get("target"), c.get("label"), str(x.get("direction") or "TB"), c.get("mtype"))),
     "er": (["ent"], lambda b, h, c, t, x: G2.er_diagram(b, c["ent"], c.get("atype"), c.get("aname"), c.get("key"), c.get("comment"), c.get("target"), c.get("rel"), c.get("rlabel"), str(x.get("direction") or "TB"), x)),
     "state": (["src", "dst"], lambda b, h, c, t, x: G2.state(b, c["src"], c["dst"], c.get("label"), str(x.get("direction") or "LR"), x.get("terminals") is not False)),
     "quadrant": (["name", "x", "y"], lambda b, h, c, t, x: G2.quadrant(b, c["name"], c["x"], c["y"], t, x)),
     "requirement": (["id"], lambda b, h, c, t, x: G2.requirement(b, c["id"], c.get("type"), c.get("text"), c.get("risk"), c.get("verify"), c.get("target"), c.get("relkind"))),
     "usecase": (["case"], lambda b, h, c, t, x: G2.usecase(b, c.get("actor"), c["case"], c.get("system"), c.get("rel"), c.get("target"), c.get("shape"), c.get("note"), c.get("ltype"), c.get("llabel"))),
-    "agentflow": (["name"], lambda b, h, c, t, x: G2.agentflow(b, c.get("flow"), c["name"], c.get("shape"), c.get("next"), c.get("ref"), str(x.get("direction") or "TB"))),
+    "agentflow": (["name"], lambda b, h, c, t, x: G2.agentflow(b, c.get("flow"), c["name"], c.get("shape"), c.get("next"), c.get("ref"), str(x.get("direction") or "TB"), c.get("fail"))),
     "xychart": (["label"], lambda b, h, c, t, x: G2.xychart(b, h, c["label"], t, x)),
     "kanban": (["column", "card"], lambda b, h, c, t, x: G2.kanban(b, c["column"], c["card"], c.get("assigned"), c.get("ticket"), c.get("priority"), x)),
     "architecture": (["name"], lambda b, h, c, t, x: G2.architecture(b, c["name"], c.get("icon"), c.get("group"), c.get("to"), x)),
