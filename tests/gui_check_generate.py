@@ -63,7 +63,7 @@ def drive():
     st = state()
     check("ガント: 4 つのタスクが、図に出る（セクションと日付の読み取りも）", ['要件定義' in js("document.getElementById('preview').textContent"), st['warns']], [True, []])
     check("ガント: サンプルに見出し行が無い（1 行目から、データ）", [js("document.getElementById('hasHeader').checked"), js("document.getElementById('txt').value.split(String.fromCharCode(10))[0].split(String.fromCharCode(9))[0]")], [False, '要件定義'])
-    check("ガント: 列の選択リストは無く、列の並び（見出しの行に役割の名前）で読む", [js("document.querySelectorAll('#cols select').length"), js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 5).map(t => t.textContent).join('|')")], [0, 'タスク|開始日|終了日・期間|セクション（省略可）|状態（省略可）'])
+    check("ガント: 列の選択リストは無く、列の並び（見出しの行に役割の名前）で読む", [js("document.querySelectorAll('#cols select').length"), js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 5).map(t => t.textContent).join('|')")], [0, 'タスク|開始日|終了日・期間|セクション|状態'])
 
 
     for k, head in (('pie', 'pie'), ('flowchart', 'flowchart'), ('timeline', 'timeline'), ('outline', 'treeView-beta')):

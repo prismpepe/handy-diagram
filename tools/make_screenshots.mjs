@@ -53,6 +53,7 @@ try {
   if (process.argv[2] === 'kinds') { console.log(await ev(`JSON.stringify(Object.entries(KINDS).map(([k,d]) => ({k, label:d.label, table:!!d.table, outline:!!d.outline, heads:d.fixedHeads||null, roles:(d.roles||[]).map(r=>r[1]), opts:(d.options||[]).map(o=>o.label)})))`)); throw 0; }
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);
+  if (process.argv[2] === 'seq') { await pick('sequence'); await shot('sequence'); throw 0; }
   await pick('gantt'); await shot('gantt');
   await pick('mindmap'); await shot('mindmap');
   await pick('er'); await shot('er');
