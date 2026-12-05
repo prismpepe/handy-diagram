@@ -53,7 +53,7 @@ try {
   if (process.argv[2] === 'kinds') { console.log(await ev(`JSON.stringify(Object.entries(KINDS).map(([k,d]) => ({k, label:d.label, table:!!d.table, outline:!!d.outline, heads:d.fixedHeads||null, roles:(d.roles||[]).map(r=>r[1]), opts:(d.options||[]).map(o=>o.label)})))`)); throw 0; }
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);
-  if (process.argv[2] === 'cols') { await pick('sequence'); console.log('列数:', await ev(`document.querySelectorAll('#grid thead th[data-c]').length`), '見出し:', await ev(`[...document.querySelectorAll('#grid thead th[data-c]')].map(t=>t.textContent).join('|')`)); await pick('xychart'); console.log('xy列数:', await ev(`document.querySelectorAll('#grid thead th[data-c]').length`)); throw 0; }
+  if (process.argv[2] === 'cols') { await pick('sequence'); console.log('幅:', await ev(`[...document.querySelectorAll('#grid thead th[data-c]')].map(t=>Math.round(t.getBoundingClientRect().width)).join(',')`)); console.log('列数:', await ev(`document.querySelectorAll('#grid thead th[data-c]').length`), '見出し:', await ev(`[...document.querySelectorAll('#grid thead th[data-c]')].map(t=>t.textContent).join('|')`)); await pick('xychart'); console.log('xy列数:', await ev(`document.querySelectorAll('#grid thead th[data-c]').length`)); throw 0; }
   if (process.argv[2] === 'pop') {
     await pick('sequence');
     const q = (r, c) => `document.querySelector('#grid input[data-r="${r}"][data-c="${c}"]')`;
