@@ -36,7 +36,7 @@ TABLE2 = {
     "state": (["src", "dst"], lambda b, h, c, t, x: G2.state(b, c["src"], c["dst"], c.get("label"), str(x.get("direction") or "LR"), x.get("terminals") is not False)),
     "quadrant": (["name", "x", "y"], lambda b, h, c, t, x: G2.quadrant(b, c["name"], c["x"], c["y"], t, x)),
     "requirement": (["id"], lambda b, h, c, t, x: G2.requirement(b, c["id"], c.get("type"), c.get("text"), c.get("risk"), c.get("verify"), c.get("target"), c.get("relkind"))),
-    "usecase": (["case"], lambda b, h, c, t, x: G2.usecase(b, c.get("actor"), c["case"], c.get("system"), c.get("include"), c.get("extend"), c.get("atype"), c.get("ctype"), c.get("anote"), c.get("cnote"))),
+    "usecase": (["case"], lambda b, h, c, t, x: G2.usecase(b, c.get("actor"), c["case"], c.get("system"), c.get("include"), c.get("extend"), c.get("atype"), c.get("ctype"), c.get("anote"), c.get("cnote"), c.get("ltype"), c.get("llabel"))),
     "agentflow": (["name"], lambda b, h, c, t, x: G2.agentflow(b, c.get("flow"), c["name"], c.get("shape"), c.get("next"), c.get("ref"), str(x.get("direction") or "TB"))),
     "xychart": (["label"], lambda b, h, c, t, x: G2.xychart(b, h, c["label"], t, x)),
     "kanban": (["column", "card"], lambda b, h, c, t, x: G2.kanban(b, c["column"], c["card"], c.get("assigned"), c.get("ticket"), c.get("priority"), x)),

@@ -361,3 +361,10 @@ def test_ユースケース図_ノートを付けられる():
     rows = [["利用者", "", "注文", "", "", "", "", "", "会員のみ", "在庫を確認"], ["利用者", "", "取消", "", "", "", "", "", "会員のみ", ""]]
     code, warns = G2.usecase(rows, 0, 2, 4, 5, 6, 1, 3, 8, 9)
     assert code.count('note for a1 "会員のみ"') == 1 and 'note for u1 "在庫を確認"' in code and not warns
+
+
+def test_ユースケース図_関連の線とラベル():
+    rows = [["利用者", "注文", "出す", "矢印"], ["利用者", "取消", "", "線"], ["客", "相談", "聞く(1)", "逆矢印"], ["客", "質問", "", "ほげ"]]
+    code, warns = G2.usecase(rows, 0, 1, None, None, None, None, None, None, None, 3, 2)
+    assert 'a1 -- "出す" --> u1' in code and "a1 --- u2" in code and 'a2 <-- "聞く(1)" -- u3' in code and "a2 --> u4" in code
+    assert len(warns) == 1 and "ほげ" in warns[0]

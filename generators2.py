@@ -555,6 +555,8 @@ def requirement(rows, rid, rtype, text, risk=None, verify=None, target=None, rel
 
 
 # ---------------------------------------------------------------- ユースケース図（Mermaid 12）
+UC_LINKS = {"矢印": "-->", "→": "-->", "arrow": "-->", "線": "---", "line": "---", "逆矢印": "<--", "逆": "<--", "←": "<--",
+            "丸": "--o", "丸付き": "--o", "o": "--o", "ばつ": "--x", "バツ": "--x", "ばつ付き": "--x", "x": "--x"}
 UC_ACTORS = {"標準": ("normal", False), "人": ("normal", False), "normal": ("normal", False), "中抜き": ("hollow", False), "hollow": ("hollow", False),
              "シルエット": ("awesome", False), "影": ("awesome", False), "awesome": ("awesome", False),
              "ビジネス": ("normal", True), "business": ("normal", True), "ビジネス中抜き": ("hollow", True), "ビジネスhollow": ("hollow", True)}
@@ -562,10 +564,11 @@ UC_CASES = {"楕円": ("ellipse", False), "標準": ("ellipse", False), "ellipse
             "ビジネス": ("ellipse", True), "business": ("ellipse", True)}
 
 
-def usecase(rows, actor, case, system=None, include=None, extend=None, atype=None, ctype=None, anote=None, cnote=None):
+def usecase(rows, actor, case, system=None, include=None, extend=None, atype=None, ctype=None, anote=None, cnote=None, ltype=None, llabel=None):
     """各行は、アクターとユースケースの対（線で結ぶ）。システム名を書くと、その境界の中に置く。
     include（含む先）・extend（拡張先）に別のユースケースを書くと、その関係を点線で引く。ID は自動で付ける（日本語の ID は使えないため）。
     atype はアクターの形（標準・中抜き・シルエット・ビジネス・ビジネス中抜き）、ctype はユースケースの形（楕円・四角・ビジネス）。同じものは、最初に書いた形を使う。
+    ltype はアクターとユースケースを結ぶ線（矢印・線・逆矢印・丸・ばつ。空なら矢印）、llabel はその線の文字。
     anote・cnote はノート（アクター・ユースケースに付ける）。同じものに違うノートを書くと、すべて付ける。"""
     warns, aid, cid, cases_sys, edges, rel = [], {}, {}, {}, [], []
     a_form, c_form, a_notes, c_notes = {}, {}, {}, {}
@@ -584,7 +587,11 @@ def usecase(rows, actor, case, system=None, include=None, extend=None, atype=Non
         if a:
             if a not in aid:
                 aid[a] = "a%d" % (len(aid) + 1)
-            edges.append((aid[a], u))
+            lt = _cell(row, ltype)
+            op = UC_LINKS.get(_norm(lt), "-->") if lt else "-->"
+            if lt and _norm(lt) not in UC_LINKS:
+                warns.append("%d 行目: 関連の線「%s」を読めないので、矢印にしました（矢印・線・逆矢印・丸・ばつ）" % (no, lt))
+            edges.append((aid[a], u, op, _cell(row, llabel)))
             n = _cell(row, anote)
             if n and n not in a_notes.setdefault(a, []):
                 a_notes[a].append(n)
@@ -637,8 +644,13 @@ def usecase(rows, actor, case, system=None, include=None, extend=None, atype=Non
         out += ['  note for %s "%s"' % (aid[a], _q(n)) for n in ns]
     for c, ns in c_notes.items():
         out += ['  note for %s "%s"' % (cid[c], _q(n)) for n in ns]
-    for a, u in edges:
-        out.append("  %s --> %s" % (a, u))
+    for a, u, op, lab in edges:
+        if not lab:
+            out.append("  %s %s %s" % (a, op, u))
+        elif op == "<--":
+            out.append('  %s <-- "%s" -- %s' % (a, _q(lab), u))
+        else:
+            out.append('  %s -- "%s" %s %s' % (a, _q(lab), op, u))
     for u, word, v in rel:
         out.append("  %s ..> : %s %s" % (u, word, v))
     if not cid:
