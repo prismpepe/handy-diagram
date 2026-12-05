@@ -564,13 +564,18 @@ UC_CASES = {"楕円": ("ellipse", False), "標準": ("ellipse", False), "ellipse
             "ビジネス": ("ellipse", True), "business": ("ellipse", True)}
 
 
-def usecase(rows, actor, case, system=None, include=None, extend=None, atype=None, ctype=None, anote=None, cnote=None, ltype=None, llabel=None):
+UC_RELS = {"含む": ("include", False), "include": ("include", False), "拡張": ("extend", False), "拡張する": ("extend", False), "extend": ("extend", False),
+           "拡張される": ("extend", True), "被拡張": ("extend", True), "extended": ("extend", True), "extendedby": ("extend", True)}
+
+
+def usecase(rows, actor, case, system=None, rel=None, target=None, shape=None, note=None, ltype=None, llabel=None):
     """各行は、アクターとユースケースの対（線で結ぶ）。システム名を書くと、その境界の中に置く。
-    include（含む先）・extend（拡張先）に別のユースケースを書くと、その関係を点線で引く。ID は自動で付ける（日本語の ID は使えないため）。
-    atype はアクターの形（標準・中抜き・シルエット・ビジネス・ビジネス中抜き）、ctype はユースケースの形（楕円・四角・ビジネス）。同じものは、最初に書いた形を使う。
-    ltype はアクターとユースケースを結ぶ線（矢印・線・逆矢印・丸・ばつ。空なら矢印）、llabel はその線の文字。
-    anote・cnote はノート（アクター・ユースケースに付ける）。同じものに違うノートを書くと、すべて付ける。"""
-    warns, aid, cid, cases_sys, edges, rel = [], {}, {}, {}, [], []
+    関係（含む・拡張する・拡張される）と関係先に別のユースケースを書くと、その関係を点線で引く（含む／拡張する は、この行のユースケース→関係先、拡張される は、関係先→この行）。
+    ID は自動で付ける（日本語の ID は使えないため）。
+    形とノートは、アクターが書いてある行ではアクターに、アクターが空の行ではユースケースに付ける。
+    アクターの形は、標準・中抜き・シルエット・ビジネス・ビジネス中抜き、ユースケースの形は、楕円・四角・ビジネス。同じものは、最初に書いた形を使う。
+    ltype はアクターとユースケースを結ぶ線（矢印・線・逆矢印・丸・ばつ。空なら矢印）、llabel はその線の文字。同じものに違うノートを書くと、すべて付ける。"""
+    warns, aid, cid, cases_sys, edges, rels = [], {}, {}, {}, [], []
     a_form, c_form, a_notes, c_notes = {}, {}, {}, {}
 
     def case_id(name, sysname=""):
@@ -592,29 +597,35 @@ def usecase(rows, actor, case, system=None, include=None, extend=None, atype=Non
             if lt and _norm(lt) not in UC_LINKS:
                 warns.append("%d 行目: 関連の線「%s」を読めないので、矢印にしました（矢印・線・逆矢印・丸・ばつ）" % (no, lt))
             edges.append((aid[a], u, op, _cell(row, llabel)))
-            n = _cell(row, anote)
+        n, t = _cell(row, note), _cell(row, shape)
+        if a:                                               # 形とノートは、アクターがあればアクター、なければユースケースのもの
             if n and n not in a_notes.setdefault(a, []):
                 a_notes[a].append(n)
-            t = _cell(row, atype)
             if t and a not in a_form:
                 f = UC_ACTORS.get(_norm(t))
                 if f is None:
-                    warns.append("%d 行目: アクターの形「%s」を読めないので、標準にしました（標準・中抜き・シルエット・ビジネス・ビジネス中抜き）" % (no, t))
+                    warns.append("%d 行目: アクターの形「%s」を読めないので、標準にしました（標準・中抜き・シルエット・ビジネス・ビジネス中抜き。ユースケースの形は、アクターを空にした行に書きます）" % (no, t))
                 else:
                     a_form[a] = f
-        n = _cell(row, cnote)
-        if n and n not in c_notes.setdefault(c, []):
-            c_notes[c].append(n)
-        t = _cell(row, ctype)
-        if t and c not in c_form:
-            f = UC_CASES.get(_norm(t))
-            if f is None:
-                warns.append("%d 行目: ユースケースの形「%s」を読めないので、楕円にしました（楕円・四角・ビジネス）" % (no, t))
+        else:
+            if n and n not in c_notes.setdefault(c, []):
+                c_notes[c].append(n)
+            if t and c not in c_form:
+                f = UC_CASES.get(_norm(t))
+                if f is None:
+                    warns.append("%d 行目: ユースケースの形「%s」を読めないので、楕円にしました（楕円・四角・ビジネス）" % (no, t))
+                else:
+                    c_form[c] = f
+        rl, tg = _cell(row, rel), _cell(row, target)
+        if rl or tg:
+            r = UC_RELS.get(_norm(rl).replace(" ", "")) if rl else None
+            if not tg:
+                warns.append("%d 行目: 関係「%s」の関係先が空なので、読み飛ばしました" % (no, rl))
+            elif r is None:
+                warns.append("%d 行目: 関係「%s」を読めないので、読み飛ばしました（含む・拡張する・拡張される）" % (no, rl) if rl else "%d 行目: 関係先「%s」の関係が空なので、読み飛ばしました（含む・拡張する・拡張される）" % (no, tg))
             else:
-                c_form[c] = f
-        for word, cell in (("include", _cell(row, include)), ("extend", _cell(row, extend))):
-            if cell:
-                rel.append((u, word, case_id(cell, cases_sys[c])))
+                v = case_id(tg, cases_sys[c])
+                rels.append((v, r[0], u) if r[1] else (u, r[0], v))
     out = ["usecase-beta"]
     for a, i in aid.items():
         out.append('  actor %s("%s")' % (i, _q(a)))
@@ -651,7 +662,7 @@ def usecase(rows, actor, case, system=None, include=None, extend=None, atype=Non
             out.append('  %s <-- "%s" -- %s' % (a, _q(lab), u))
         else:
             out.append('  %s -- "%s" %s %s' % (a, _q(lab), op, u))
-    for u, word, v in rel:
+    for u, word, v in rels:
         out.append("  %s ..> : %s %s" % (u, word, v))
     if not cid:
         warns.append("描けるユースケースがありません")

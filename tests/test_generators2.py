@@ -344,12 +344,13 @@ def test_マインドマップ_最大の幅で日本語も折り返す():
     assert narrow.replace("<br/>", "").count(t) == 1                   # 文字は、1 字も捨てない
 
 
-def test_ユースケース図_アクターとユースケースの形():
-    rows = [["利用者", "中抜き", "注文", "四角", "通販", "", ""], ["管理者", "ビジネス", "在庫", "ビジネス", "通販", "", ""], ["客", "ほげ", "相談", "", "", "", ""]]
-    code, warns = G2.usecase(rows, 0, 2, 4, 5, 6, 1, 3)
+def test_ユースケース図_形はアクターの有無で対象が決まる():
+    # 列: アクター, ユースケース, 形
+    rows = [["利用者", "注文", "中抜き"], ["管理者", "在庫", "ビジネス"], ["", "注文", "四角"], ["", "在庫", "ビジネス"], ["客", "相談", "ほげ"], ["", "質問", "シルエット"]]
+    code, warns = G2.usecase(rows, 0, 1, None, None, None, 2)
     assert 'u1["注文"]' in code and 'u2("在庫")' in code
     assert 'a1@{ "type": "hollow" }' in code and 'a2@{ "business": true }' in code and 'u2@{ "business": true }' in code
-    assert any("ほげ" in w for w in warns)
+    assert any("ほげ" in w for w in warns) and any("シルエット" in w for w in warns)      # 読めない形は警告
 
 
 def test_マインドマップ_最大の幅は20pxまで小さくできる():
@@ -357,14 +358,24 @@ def test_マインドマップ_最大の幅は20pxまで小さくできる():
     assert "maxNodeWidth: 20" in code and code.count("<br/>") >= 5
 
 
-def test_ユースケース図_ノートを付けられる():
-    rows = [["利用者", "", "注文", "", "", "", "", "", "会員のみ", "在庫を確認"], ["利用者", "", "取消", "", "", "", "", "", "会員のみ", ""]]
-    code, warns = G2.usecase(rows, 0, 2, 4, 5, 6, 1, 3, 8, 9)
-    assert code.count('note for a1 "会員のみ"') == 1 and 'note for u1 "在庫を確認"' in code and not warns
+def test_ユースケース図_ノートはアクターの有無で対象が決まる():
+    # 列: アクター, ユースケース, ノート
+    rows = [["利用者", "注文", "会員のみ"], ["利用者", "取消", "会員のみ"], ["", "注文", "在庫を確認"], ["", "", "宙に浮く"]]
+    code, warns = G2.usecase(rows, 0, 1, None, None, None, None, 2)
+    assert code.count('note for a1 "会員のみ"') == 1 and 'note for u1 "在庫を確認"' in code and "宙に浮く" not in code
+    assert len(warns) == 1 and "1 行" not in warns[0]
+
+
+def test_ユースケース図_含む_拡張する_拡張される():
+    # 列: ユースケース, 関係, 関係先
+    rows = [["注文", "含む", "支払う"], ["注文", "拡張される", "クーポン"], ["通知", "拡張する", "注文"], ["注文", "ほげ", "x"], ["注文", "含む", ""], ["注文", "", "y"]]
+    code, warns = G2.usecase(rows, None, 0, None, 1, 2)
+    assert "u1 ..> : include u2" in code and "u3 ..> : extend u1" in code and "u4 ..> : extend u1" in code
+    assert len(warns) == 3 and any("ほげ" in w for w in warns)                       # 読めない関係・関係先なし・関係なし
 
 
 def test_ユースケース図_関連の線とラベル():
     rows = [["利用者", "注文", "出す", "矢印"], ["利用者", "取消", "", "線"], ["客", "相談", "聞く(1)", "逆矢印"], ["客", "質問", "", "ほげ"]]
-    code, warns = G2.usecase(rows, 0, 1, None, None, None, None, None, None, None, 3, 2)
+    code, warns = G2.usecase(rows, 0, 1, None, None, None, None, None, 3, 2)
     assert 'a1 -- "出す" --> u1' in code and "a1 --- u2" in code and 'a2 <-- "聞く(1)" -- u3' in code and "a2 --> u4" in code
     assert len(warns) == 1 and "ほげ" in warns[0]

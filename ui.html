@@ -325,9 +325,9 @@ Object.assign(KINDS, {
     table: true, roles: [['id', 'ID（名前）', 0], ['type', '種類', 1], ['text', '内容', 1], ['risk', 'リスク', 1], ['verify', '検証方法', 1], ['target', '関係先', 1], ['relkind', '関係', 1]],
     sample: 'ID\t種類\t内容\tリスク\t検証方法\t関係先\t関係\nR1\t要求\tログインできる\t高\tテスト\t\t\nR2\t機能要求\t2 段階認証を使える\t中\t検査\tR1\t派生\nD1\t要素\tシステム設計書\t\t\tR1\t満たす',
     options: [] },
-  usecase: { label: 'ユースケース図', hint: 'Mermaid 12 で描く図です。1 行が、アクターとユースケースの 1 組です。アクターの形は、標準・中抜き・シルエット・ビジネス・ビジネス中抜き、ユースケースの形は、楕円・四角・ビジネス（同じものは、最初に書いた形）。関連のラベルと線（矢印・線・逆矢印・丸・ばつ）は、アクターとユースケースを結ぶ線に付きます。ノートは、アクター・ユースケースに付ける注記です。「システム」を書くと、その境界の中に置きます。「含む」「拡張」には、別のユースケースの名前を書きます。',
-    table: true, needs12: true, roles: [['actor', 'アクター', 1], ['case', 'ユースケース', 0], ['system', 'システム（境界）', 1], ['llabel', '関連のラベル', 1], ['ltype', '関連の線（空なら矢印）', 1], ['include', '含む', 1], ['extend', '拡張', 1], ['atype', 'アクターの形（空なら標準）', 1], ['ctype', 'ユースケースの形（空なら楕円）', 1], ['anote', 'アクターのノート', 1], ['cnote', 'ユースケースのノート', 1]],
-    sample: 'アクター\tユースケース\tシステム\t関連のラベル\t関連の線\t含む\t拡張\tアクターの形\tユースケースの形\tアクターのノート\tユースケースのノート\n利用者\t注文する\t通販システム\t注文を出す\t\t支払う\t\t\t\t\t在庫を確認してから確定\n利用者\t注文を取り消す\t通販システム\t\t線\t\t\t\t\t\t\n管理者\t在庫を管理する\t通販システム\t\t\t\t\tシルエット\t四角\t\t\n\tクーポンを使う\t通販システム\t\t\t\t注文する\t\t\t\t',
+  usecase: { label: 'ユースケース図', hint: 'Mermaid 12 で描く図です。1 行が、アクターとユースケースの 1 組です。「関連のラベル」と「関連の線」（矢印・線・逆矢印・丸・ばつ）は、アクターとユースケースを結ぶ線に付きます。「関係」と「関係先」に別のユースケースを書くと、点線で結びます（含む・拡張する は、この行のユースケース→関係先、拡張される は、関係先→この行）。「形」と「ノート」は、アクターを書いた行ではアクターに、アクターを空にした行ではユースケースに付きます（同じものは、最初に書いた形）。「システム」を書くと、その境界の中に置きます。',
+    table: true, needs12: true, roles: [['actor', 'アクター', 1], ['case', 'ユースケース', 0], ['system', 'システム（境界）', 1], ['llabel', '関連のラベル', 1], ['ltype', '関連の線（空なら矢印）', 1], ['rel', '関係（含む・拡張する・拡張される）', 1], ['target', '関係先（別のユースケース）', 1], ['shape', '形（アクターの行はアクターの形、アクターが空の行はユースケースの形）', 1], ['note', 'ノート（アクターの行はアクターに、アクターが空の行はユースケースに付く）', 1]],
+    sample: 'アクター\tユースケース\tシステム\t関連のラベル\t関連の線\t関係\t関係先\t形\tノート\n利用者\t注文する\t通販システム\t注文を出す\t\t含む\t支払う\t\t\n利用者\t注文を取り消す\t通販システム\t\t線\t\t\t\t\n管理者\t在庫を管理する\t通販システム\t\t\t\t\tシルエット\t\n\t注文する\t通販システム\t\t\t拡張される\tクーポンを使う\t\t在庫を確認してから確定\n\t在庫を管理する\t通販システム\t\t\t\t\t四角\t',
     options: [] },
   agentflow: { label: 'エージェントフロー', hint: 'Mermaid 12 で描く図です。1 行が 1 つの部品です。「フロー」を書くと、そのまとまり（エージェント）の中に置きます。形は、入力・作業・道具・判断・資料・実行。「次」「参照」には、別の部品かフローの名前を書きます。',
     table: true, needs12: true, roles: [['flow', 'フロー（エージェント）', 1], ['name', '部品の名前', 0], ['shape', '形', 1], ['next', '次（→）', 1], ['ref', '参照（点線）', 1]],
@@ -497,6 +497,7 @@ function buildTabs() {
 }
 
 // 列に書ける言葉が決まっているものは、入力欄の候補にする（選んでも、自分で打っても、Excel から貼ってもよい）
+const UC_ACTOR_SHAPES = ['標準', '中抜き', 'シルエット', 'ビジネス', 'ビジネス中抜き'], UC_CASE_SHAPES = ['楕円', '四角', 'ビジネス'];   // 形の候補は、アクターの有無で切り替える
 const COLUMN_CHOICES = {
   sequence: {
     kind: ['同期', '応答', '非同期', '失敗'],
@@ -504,7 +505,7 @@ const COLUMN_CHOICES = {
     shape: ['四角', '人', '境界', '制御', 'エンティティ', 'データベース', 'コレクション', 'キュー'] },
   class: { rel: ['継承', '実現', '関連', '依存', '集約', 'コンポジション', 'リンク'] },
   er: { key: ['主キー', '外部キー', '一意'], rel: ['1対1', '0または1対1', '1対0または1', '0または1対0または1', '1対多', '1対多（1以上）', '0または1対多', '多対多'] },
-  usecase: { ltype: ['矢印', '線', '逆矢印', '丸', 'ばつ'], atype: ['標準', '中抜き', 'シルエット', 'ビジネス', 'ビジネス中抜き'], ctype: ['楕円', '四角', 'ビジネス'] },
+  usecase: { ltype: ['矢印', '線', '逆矢印', '丸', 'ばつ'], rel: ['含む', '拡張する', '拡張される'], shape: UC_ACTOR_SHAPES.concat(UC_CASE_SHAPES.filter(v => !UC_ACTOR_SHAPES.includes(v))) },
   architecture: { icon: ['クラウド', 'データベース', 'ディスク', 'インターネット', 'サーバー'] },
 };
 // 表入力の図は、列の役割を選ばせない。列の並び（roles の順）で読む。列の見出しの行に、役割の名前を出す。
@@ -529,6 +530,8 @@ for (const d of Object.values(KINDS)) {
   }
   d.sample = d.sample.split('\n').slice(1).join('\n');
 }
+// 行の中身で候補が変わる列（ユースケース図の「形」: アクターが書いてあればアクターの形、空ならユースケースの形）
+KINDS.usecase.rowChoices = { [KINDS.usecase.fixed.indexOf('shape')]: row => (row[KINDS.usecase.fixed.indexOf('actor')] || '').trim() ? UC_ACTOR_SHAPES : UC_CASE_SHAPES };
 function loadSample(d) {
   $('txt').value = d.sample;
   if (!d.sampleHeader) { $('hasHeader').checked = false; headerTouched = true; } else headerTouched = false;
@@ -1015,7 +1018,9 @@ let popSuppress = false;
 function hideChoices() { pop.hidden = true; }
 function showChoices(el) {
   if (popSuppress) return;
-  const chs = KINDS[kind].fixedChoices && KINDS[kind].fixedChoices[Number(el.dataset.c)];
+  let chs = KINDS[kind].fixedChoices && KINDS[kind].fixedChoices[Number(el.dataset.c)];
+  const dyn = chs && KINDS[kind].rowChoices && KINDS[kind].rowChoices[Number(el.dataset.c)];
+  if (dyn) chs = dyn(grid[Number(el.dataset.r)] || []);
   if (!chs) { hideChoices(); return; }
   pop.innerHTML = '';
   const add = (label, v, cls) => {
