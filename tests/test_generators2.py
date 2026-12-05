@@ -308,3 +308,10 @@ def test_シーケンス図_名指しの終わりは内側の閉じ忘れも閉�
             ["", "", "", "", "分岐終わり"], ["", "", "", "", "ループ終わり"], ["", "", "", "", "任意終わり"]]
     code, warns = G2.sequence(rows, 0, 1, 2, 3, special=4)
     assert code.count("end") == 3 and sum("閉じました" in w for w in warns) == 1 and any("任意終わり" in w for w in warns)
+
+
+def test_シーケンス図_種類スラッシュ動作の書き方():
+    rows = [["", "", "条件", "", "分岐"], ["", "", "黄", "", "背景"], ["A", "B", "x", "", ""], ["", "", "", "", "背景/終わり"],
+            ["", "", "他", "", "分岐/それ以外"], ["A", "B", "y", "", ""], ["", "", "", "", "分岐/終わり"]]
+    code, warns = G2.sequence(rows, 0, 1, 2, 3, special=4)
+    assert not warns and "else 他" in code and code.count("end") == 2

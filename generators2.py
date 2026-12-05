@@ -165,7 +165,10 @@ SEQ_BLOCKS = {"ループ": "loop", "繰り返し": "loop", "loop": "loop",
               "背景": "rect", "rect": "rect",
               "終わり": "end", "閉じる": "end", "end": "end",
               "ループ終わり": "end:loop", "分岐終わり": "end:alt", "並行終わり": "end:par", "任意終わり": "end:opt",
-              "重要終わり": "end:critical", "中断終わり": "end:break", "背景終わり": "end:rect"}        # どの囲みを閉じるかを名指しできる
+              "重要終わり": "end:critical", "中断終わり": "end:break", "背景終わり": "end:rect",
+              "分岐/それ以外": "else", "並行/次": "and", "重要/失敗時": "option",
+              "ループ/終わり": "end:loop", "分岐/終わり": "end:alt", "並行/終わり": "end:par", "任意/終わり": "end:opt",
+              "重要/終わり": "end:critical", "中断/終わり": "end:break", "背景/終わり": "end:rect"}        # どの囲みを閉じるかを名指しできる
 SEQ_NOTES = {"注釈右": "right of", "注釈(右)": "right of", "ノート右": "right of", "メモ右": "right of", "noterightof": "right of", "noteright": "right of",
              "注釈左": "left of", "注釈(左)": "left of", "ノート左": "left of", "メモ左": "left of", "noteleftof": "left of", "noteleft": "left of",
              "注釈": "over", "注釈(上)": "over", "ノート": "over", "メモ": "over", "noteover": "over", "note": "over"}
@@ -264,7 +267,7 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activ
             elif kind_.startswith("end:"):                  # 「ループ終わり」など。名指しした囲みまで閉じる（内側の閉じ忘れも閉じる）
                 want = kind_[4:]
                 if want not in stack:
-                    warns.append("%d 行目: 「%s」を閉じる相手（開いている %s）が無いので、無視しました" % (no, _cell(row, special), _cell(row, special)[:-3]))
+                    warns.append("%d 行目: 「%s」を閉じる相手（開いている %s）が無いので、無視しました" % (no, _cell(row, special), re.sub(r"[/／]?終わり$", "", _cell(row, special))))
                 else:
                     while True:
                         top = stack.pop()
