@@ -176,6 +176,14 @@ _SEQ_CLOSERS = {"else": ("alt",), "and": ("par",), "option": ("critical",)}     
 _SEQ_OPENERS = ("loop", "alt", "par", "opt", "critical", "break", "rect")
 
 
+def seq_act_word(text):
+    """特殊な行の列に書かれた活性化（「活性化/開始」「活性化/終了」。開始・終了だけでもよい）。活性化の書き方でなければ None。"""
+    k = _norm(text)
+    if k.startswith("活性化/"):
+        return k[4:] or "?"
+    return k if k in ("開始", "終了") else None
+
+
 def seq_special(text):
     """特殊な行の言葉から、("block", 種類) か ("note", 位置)。空は None、読めなければ False。"""
     t = unicodedata.normalize("NFKC", str(text)).strip()
@@ -242,9 +250,10 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activ
         return "  " * (1 + len(stack) + extra)
     for no, row in enumerate(rows, 1):
         a, b, m = _cell(row, src), _cell(row, dst), _cell(row, msg)
-        sp = seq_special(_cell(row, special)) if special is not None else None
+        sp_act = seq_act_word(_cell(row, special)) if special is not None else None
+        sp = seq_special(_cell(row, special)) if special is not None and sp_act is None else None
         if sp is False:
-            warns.append("%d 行目: 特殊な行「%s」を読めないので、無視しました（ループ・分岐・それ以外・並行・並行の次・任意・重要・失敗時・中断・背景・終わり・注釈）" % (no, _cell(row, special)))
+            warns.append("%d 行目: 行の指定「%s」を読めないので、無視しました（ループ・分岐・それ以外・並行・並行の次・任意・重要・失敗時・中断・背景・終わり・注釈・活性化/開始・活性化/終了）" % (no, _cell(row, special)))
             sp = None
         if sp and sp[0] == "block":
             kind_ = sp[1]
@@ -300,10 +309,11 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activ
             warns.append("%d 行目: 矢印の種類「%s」を読めないので、同期（->>）にしました" % (no, _cell(row, kind)))
             arrow = "->>"
         mark = ""
-        act = SEQ_ACTIVATE.get(_norm(_cell(row, activation))) if _cell(row, activation) else None
-        if _cell(row, activation) and act is None:
-            warns.append("%d 行目: 活性化「%s」を読めないので、無視しました（開始・終了）" % (no, _cell(row, activation)))
-        if act is None and auto_activate and not _cell(row, activation):
+        acell = _cell(row, activation) or (_cell(row, special) if sp_act else "")      # 活性化の列か、特殊な行の列（活性化/開始）
+        act = SEQ_ACTIVATE.get(_norm(sp_act if (sp_act and not _cell(row, activation)) else acell)) if acell else None
+        if acell and act is None:
+            warns.append("%d 行目: 活性化「%s」を読めないので、無視しました（活性化/開始・活性化/終了）" % (no, acell))
+        if act is None and auto_activate and not acell:
             act = "+" if arrow in ("->>", "->", "-)") else ("-" if arrow in ("-->>", "-->", "--)") else None)
             if act == "-" and not active.get(a):
                 act = None                                  # 自動のときは、活性化していない送信元の応答は、黙って何もしない

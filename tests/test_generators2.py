@@ -315,3 +315,11 @@ def test_シーケンス図_種類スラッシュ動作の書き方():
             ["", "", "他", "", "分岐/それ以外"], ["A", "B", "y", "", ""], ["", "", "", "", "分岐/終わり"]]
     code, warns = G2.sequence(rows, 0, 1, 2, 3, special=4)
     assert not warns and "else 他" in code and code.count("end") == 2
+
+
+def test_シーケンス図_活性化を行の指定の列に書ける():
+    rows = [["A", "B", "呼ぶ", "", "活性化/開始"], ["B", "A", "返す", "応答", "活性化/終了"], ["A", "B", "素の行", "", ""]]
+    code, warns = G2.sequence(rows, 0, 1, 2, 3, special=4)
+    assert not warns and "p1->>+p2: 呼ぶ" in code and "p2-->>-p1: 返す" in code and "p1->>p2: 素の行" in code
+    rows[2][4] = "活性化/ひらく"
+    assert any("活性化" in w for w in G2.sequence(rows, 0, 1, 2, 3, special=4)[1])
