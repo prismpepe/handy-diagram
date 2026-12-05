@@ -562,12 +562,13 @@ UC_CASES = {"楕円": ("ellipse", False), "標準": ("ellipse", False), "ellipse
             "ビジネス": ("ellipse", True), "business": ("ellipse", True)}
 
 
-def usecase(rows, actor, case, system=None, include=None, extend=None, atype=None, ctype=None):
+def usecase(rows, actor, case, system=None, include=None, extend=None, atype=None, ctype=None, anote=None, cnote=None):
     """各行は、アクターとユースケースの対（線で結ぶ）。システム名を書くと、その境界の中に置く。
     include（含む先）・extend（拡張先）に別のユースケースを書くと、その関係を点線で引く。ID は自動で付ける（日本語の ID は使えないため）。
-    atype はアクターの形（標準・中抜き・シルエット・ビジネス・ビジネス中抜き）、ctype はユースケースの形（楕円・四角・ビジネス）。同じものは、最初に書いた形を使う。"""
+    atype はアクターの形（標準・中抜き・シルエット・ビジネス・ビジネス中抜き）、ctype はユースケースの形（楕円・四角・ビジネス）。同じものは、最初に書いた形を使う。
+    anote・cnote はノート（アクター・ユースケースに付ける）。同じものに違うノートを書くと、すべて付ける。"""
     warns, aid, cid, cases_sys, edges, rel = [], {}, {}, {}, [], []
-    a_form, c_form = {}, {}
+    a_form, c_form, a_notes, c_notes = {}, {}, {}, {}
 
     def case_id(name, sysname=""):
         if name not in cid:
@@ -584,6 +585,9 @@ def usecase(rows, actor, case, system=None, include=None, extend=None, atype=Non
             if a not in aid:
                 aid[a] = "a%d" % (len(aid) + 1)
             edges.append((aid[a], u))
+            n = _cell(row, anote)
+            if n and n not in a_notes.setdefault(a, []):
+                a_notes[a].append(n)
             t = _cell(row, atype)
             if t and a not in a_form:
                 f = UC_ACTORS.get(_norm(t))
@@ -591,6 +595,9 @@ def usecase(rows, actor, case, system=None, include=None, extend=None, atype=Non
                     warns.append("%d 行目: アクターの形「%s」を読めないので、標準にしました（標準・中抜き・シルエット・ビジネス・ビジネス中抜き）" % (no, t))
                 else:
                     a_form[a] = f
+        n = _cell(row, cnote)
+        if n and n not in c_notes.setdefault(c, []):
+            c_notes[c].append(n)
         t = _cell(row, ctype)
         if t and c not in c_form:
             f = UC_CASES.get(_norm(t))
@@ -626,6 +633,10 @@ def usecase(rows, actor, case, system=None, include=None, extend=None, atype=Non
             out.append('  %s@{ "business": true }' % cid[c])
         elif biz:
             warns.append("四角のユースケース「%s」は、ビジネスにできないので、四角のままにしました" % c)
+    for a, ns in a_notes.items():
+        out += ['  note for %s "%s"' % (aid[a], _q(n)) for n in ns]
+    for c, ns in c_notes.items():
+        out += ['  note for %s "%s"' % (cid[c], _q(n)) for n in ns]
     for a, u in edges:
         out.append("  %s --> %s" % (a, u))
     for u, word, v in rel:

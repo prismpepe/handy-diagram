@@ -355,3 +355,9 @@ def test_ユースケース図_アクターとユースケースの形():
 def test_マインドマップ_最大の幅は20pxまで小さくできる():
     code, _ = G2.mindmap([(0, "根"), (1, "あいうえおかきくけこ")], "", {"max_width": 20})
     assert "maxNodeWidth: 20" in code and code.count("<br/>") >= 5
+
+
+def test_ユースケース図_ノートを付けられる():
+    rows = [["利用者", "", "注文", "", "", "", "", "", "会員のみ", "在庫を確認"], ["利用者", "", "取消", "", "", "", "", "", "会員のみ", ""]]
+    code, warns = G2.usecase(rows, 0, 2, 4, 5, 6, 1, 3, 8, 9)
+    assert code.count('note for a1 "会員のみ"') == 1 and 'note for u1 "在庫を確認"' in code and not warns
