@@ -434,7 +434,7 @@ function renderXopts() {
       const un = (o.unit || '').split(/[（( ]/)[0]; if (un) { const s = document.createElement('span'); s.className = 'unit'; s.textContent = un; w.appendChild(s); }
       c.appendChild(w);
     } else {
-      if (o.type === 'select') { const n = Math.max(...o.choices.map(([, l]) => [...l].reduce((s, ch) => s + (ch.charCodeAt(0) < 256 ? 0.55 : 1), 0))); el.style.width = (Math.min(n, 5) + 2.2) + 'em'; }
+      if (o.type === 'select') { const n = Math.max(...o.choices.map(([, l]) => [...l].reduce((s, ch) => s + (ch.charCodeAt(0) < 256 ? 0.55 : 1), 0))); el.style.width = (Math.min(n, 7) + 2.2) + 'em'; }
       c.appendChild(el); if (o.id === 'custom_colors') c.classList.add('grow');
     }
     return c;
