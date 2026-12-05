@@ -22,6 +22,7 @@ Python と pywebview で作り、描画は Microsoft Edge の WebView2 と、同
 | --- | --- |
 | ![ER 図と SQL の取り込み](docs/images/HandyDiagram-er-sql.png) | ![XY チャート](docs/images/HandyDiagram-xychart.png) |
 | ![流れ図](docs/images/HandyDiagram-flowchart.png) | ![レーダー](docs/images/HandyDiagram-radar.png) |
+| ![ユースケース図](docs/images/HandyDiagram-usecase.png) | ![エージェントフロー](docs/images/HandyDiagram-agentflow.png) |
 
 ## 使う
 
