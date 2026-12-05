@@ -163,7 +163,6 @@ SEQ_BLOCKS = {"ループ": "loop", "繰り返し": "loop", "loop": "loop",
               "失敗時": "option", "option": "option",
               "中断": "break", "break": "break",
               "背景": "rect", "rect": "rect",
-              "終わり": "end", "閉じる": "end", "end": "end",
               "ループ終わり": "end:loop", "分岐終わり": "end:alt", "並行終わり": "end:par", "任意終わり": "end:opt",
               "重要終わり": "end:critical", "中断終わり": "end:break", "背景終わり": "end:rect",
               "分岐/それ以外": "else", "並行/次": "and", "重要/失敗時": "option",
@@ -253,7 +252,7 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activ
         sp_act = seq_act_word(_cell(row, special)) if special is not None else None
         sp = seq_special(_cell(row, special)) if special is not None and sp_act is None else None
         if sp is False:
-            warns.append("%d 行目: 行の指定「%s」を読めないので、無視しました（ループ・分岐・それ以外・並行・並行の次・任意・重要・失敗時・中断・背景・終わり・注釈・活性化/開始・活性化/終了）" % (no, _cell(row, special)))
+            warns.append("%d 行目: 行の指定「%s」を読めないので、無視しました（ループ・分岐・それ以外・並行・並行の次・任意・重要・失敗時・中断・背景・〜終わり・注釈・活性化/開始・活性化/終了）" % (no, _cell(row, special)))
             sp = None
         if sp and sp[0] == "block":
             kind_ = sp[1]
@@ -284,12 +283,6 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activ
                         if top == want:
                             break
                         warns.append("%d 行目: 内側の %s に「終わり」が無かったので、ここで閉じました" % (no, top))
-            else:                                           # end
-                if stack:
-                    stack.pop()
-                    lines.append("%send" % ind())
-                else:
-                    warns.append("%d 行目: 閉じる相手（ループ・分岐など）が無いので、「終わり」を無視しました" % no)
             continue
         if sp and sp[0] == "note":
             if not a:
