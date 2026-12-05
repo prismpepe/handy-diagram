@@ -40,6 +40,16 @@ const pick = async (k) => {
 };
 
 try {
+  if (process.argv[2] === 'title') {
+    const set = async (k, t) => { await pick(k); if (t !== undefined) { await ev(`(() => { const e = document.getElementById('title'); e.value = ${JSON.stringify(t)}; e.dispatchEvent(new Event('input', {bubbles:true})); })()`); await sleep(1200); } };
+    const get = async () => await ev(`document.getElementById('title').value + ' | ' + document.querySelector('#rTitle .k').textContent + ' | ' + document.getElementById('code').value.split(String.fromCharCode(10)).filter(l => /title|root/.test(l)).join(' ; ')`);
+    await set('gantt', '工程表'); console.log('gantt:', await get());
+    await pick('pie'); console.log('pie:', await get());
+    await set('pie', '売上'); console.log('pie設定:', await get());
+    await pick('gantt'); console.log('gantt戻る:', await get());
+    await pick('mindmap'); console.log('mindmap:', await get());
+    throw 0;
+  }
   if (process.argv[2] === 'kinds') { console.log(await ev(`JSON.stringify(Object.entries(KINDS).map(([k,d]) => ({k, label:d.label, table:!!d.table, outline:!!d.outline, heads:d.fixedHeads||null, roles:(d.roles||[]).map(r=>r[1]), opts:(d.options||[]).map(o=>o.label)})))`)); throw 0; }
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);

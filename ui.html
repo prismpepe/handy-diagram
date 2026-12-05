@@ -375,6 +375,7 @@ function readX() {
 }
 
 let kind = 'gantt', kindShown = false;    // kindShown: まだ何も表示していない間は、入力を「記憶」しない（空の入力が、ガントの記憶になってしまう）
+const titles = {};             // 種類ごとの表題（ほかの図へ引き継がない）
 const texts = {};              // 種類ごとの入力（切り替えても、消えないように）
 let analysis = null, headerTouched = false, genSeq = 0, mmSeq = 0;
 
@@ -429,6 +430,10 @@ function selectKind(k) {
   $('subOutline').classList.toggle('on', !!d.outline);
   $('subFolder').classList.toggle('on', !!d.folder);
   $('rTitle').style.display = d.title ? '' : 'none';
+  $('title').value = titles[k] || '';
+  // 箇条書きの図（階層・マインドマップ・石川図）の表題は、図の題ではなく、最上位が複数のときの「根」の名前
+  $('rTitle').firstChild.textContent = d.outline ? '根の名前' : '表題';
+  $('title').placeholder = d.outline ? '（最上位が複数のときに使います。1 つなら、それが根）' : '（なくてもよい）';
   $('rDir').style.display = d.dir ? '' : 'none';
   $('rShape').style.display = d.shape ? '' : 'none';
   if (d.shape) $('shape').value = 'tree';
@@ -445,6 +450,7 @@ function selectKind(k) {
 }
 function saveText() {
   const d = KINDS[kind];
+  titles[kind] = $('title').value;
   if (d.table) texts[kind] = $('txt').value; else if (d.outline) texts[kind] = $('txtOutline').value;
 }
 
