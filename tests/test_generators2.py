@@ -292,3 +292,12 @@ def test_象限図_レーダー_ベン図の表題は引用符で囲まない():
     v, _ = G2.venn([["A"], ["B"]], 0, title="題名")
     for code in (q, r, v):
         assert "  title 題名" in code.split("\n") and 'title "' not in code
+
+
+def test_シーケンス図_背景に終わりが無くても分岐の区切りで閉じる():
+    rows = [["A", "B", "hi", "", ""], ["", "", "条件", "", "分岐"], ["", "", "黄", "", "背景"], ["A", "B", "x", "", ""],
+            ["", "", "他", "", "それ以外"], ["A", "B", "y", "", ""], ["", "", "", "", "終わり"]]
+    code, warns = G2.sequence(rows, 0, 1, 2, 3, special=4)
+    lines = [l.strip() for l in code.splitlines()]
+    assert lines.index("else 他") > lines.index("end")
+    assert lines.count("end") == 2 and any("背景" in w for w in warns)

@@ -250,6 +250,11 @@ def sequence(rows, src, dst, msg, kind=None, autonumber=False, shape=None, activ
                 lines.append("%s%s%s" % (ind(), kind_, (" " + txt) if txt else ""))
                 stack.append(kind_)
             elif kind_ in _SEQ_CLOSERS:
+                if stack and stack[-1] == "rect" and any(k in _SEQ_CLOSERS[kind_] for k in stack):
+                    while stack[-1] == "rect":              # 背景の「終わり」を書き忘れたまま区切りが来たら、背景だけ先に閉じる
+                        stack.pop()
+                        lines.append("%send" % ind())
+                        warns.append("%d 行目: 背景に「終わり」が無かったので、ここで閉じました" % no)
                 if stack and stack[-1] in _SEQ_CLOSERS[kind_]:
                     lines.append("%s%s%s" % (ind(-1), kind_, (" " + txt) if txt else ""))
                 else:
