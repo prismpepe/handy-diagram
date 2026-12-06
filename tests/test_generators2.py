@@ -731,3 +731,26 @@ def test_ウォードリーマップ_ラベルの位置と注釈の位置():
     assert any("ラベルの位置" in w for w in warns) and code.splitlines()[-2:] == ["annotations [0.1, 0.9]", 'annotation 1,[0.5, 0.5] "要点"']
     assert any("注釈の番号の位置" in w for w in _wd(rows, {"annos_pos": "あ"})[1]) and "annotations [" not in _wd(rows, {"annos_pos": "2, 1"})[0]
     assert "annotations [" not in _wd(rows[:2], {"annos_pos": "0.1, 0.9"})[0]
+
+
+def _cy(rows, x=None, title=""):
+    return G2.cynefin(rows, 0, 1, 2, 3, title, x)
+
+
+def test_Cynefin_基本():
+    rows = [("複雑", "新規事業", "煩雑", "パターンの発見"), ("煩雑", "設備"), ("明確", "手続き", "混沌", "油断"), ("単純", "別名"), ("無秩序", "a")]
+    code, warns = _cy(rows, {}, "状況")
+    assert not warns
+    assert code.splitlines() == ["cynefin-beta", "  title 状況", "  complex", '    "新規事業"', "  complicated", '    "設備"', "  chaotic", "  clear", '    "手続き"', '    "別名"', "  confusion", '    "a"',
+                                 '  complex --> complicated : "パターンの発見"', '  clear --> chaotic : "油断"']
+    code, _ = _cy(rows[:1], {"width": "1000", "descriptions": False, "amplitude": "0", "seed": "3"})
+    assert code.splitlines()[:7] == ["---", "config:", "  cynefin:", "    width: 1000", "    seed: 3", "    showDomainDescriptions: false", "    boundaryAmplitude: 0"]
+
+
+def test_Cynefin_検査():
+    rows = [("寿司", "x"), ("複雑", "", "複雑"), ("複雑", "a", "ふしぎ"), ("複雑", "", "", "ラベルだけ"), ("混乱", "1"), ("混乱", "2"), ("混乱", "3"), ("混乱", "4")]
+    code, warns = _cy(rows)
+    for k in ("領域「寿司」", "同じ領域", "遷移先「ふしぎ」", "遷移先がない", "+1 more"):
+        assert any(k in w for w in warns), k
+    assert "-->" not in code and _cy([])[1] == ["描ける領域がありません"]
+    assert _cy([("複雑", 'a "b"')])[0].splitlines()[-1] == "    \"a 'b'\""

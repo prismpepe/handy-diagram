@@ -2201,3 +2201,77 @@ def wardley(rows, op, name=None, vis=None, evo=None, to=None, style=None, label=
     if not (anchors or comps):
         warns.append("描けるコンポーネントがありません")
     return "\n".join(head + [""] + body if body else head), warns
+
+
+# ---------------------------------------------------------------- Cynefin フレームワーク図（cynefin-beta）
+CYNEFIN_DOMAINS = {                  # 画面の名前 → Mermaid の名前。表示の順は、図の位置（左上・右上・左下・右下・中央）どおり
+    "複雑": "complex", "煩雑": "complicated", "混沌": "chaotic", "明確": "clear", "混乱": "confusion",
+    "単純": "clear", "秩序": "clear", "無秩序": "confusion",
+    "complex": "complex", "complicated": "complicated", "chaotic": "chaotic", "clear": "clear", "confusion": "confusion",
+}
+CYNEFIN_ORDER = ["complex", "complicated", "chaotic", "clear", "confusion"]
+
+
+def cynefin(rows, domain, item=None, to=None, label=None, title="", x=None):
+    """Cynefin フレームワーク図。1 行が 1 つの項目（領域に置く文言）、または領域から領域への遷移（遷移先・ラベル）、あるいはその両方。
+    領域は、複雑・煩雑・混沌・明確・混乱。x: width・height・padding・descriptions（領域の説明を出す）・amplitude（境界の揺らぎ。0 で直線）・seed（揺らぎを固定する）。"""
+    warns = []
+    items = {d: [] for d in CYNEFIN_ORDER}
+    used, trans = set(), []
+
+    def dom(no, s, what):
+        d = CYNEFIN_DOMAINS.get(unicodedata.normalize("NFKC", str(s or "")).strip().lower())
+        if not d:
+            warns.append("%d 行目: %s「%s」を読めません（複雑・煩雑・混沌・明確・混乱）。読み飛ばしました" % (no, what, _one_line(s) or "空"))
+        return d
+
+    for no, row in enumerate(rows, 1):
+        raw, it, dst, lb = _cell(row, domain), _one_line(_cell(row, item)), _cell(row, to), _one_line(_cell(row, label))
+        if not (raw or it or dst or lb):
+            continue
+        d = dom(no, raw, "領域")
+        if not d:
+            continue
+        used.add(d)
+        if it:
+            items[d].append(it)
+        if lb and not dst:
+            warns.append("%d 行目: 遷移のラベルは、遷移先がないので、使いませんでした" % no)
+        if dst:
+            e = dom(no, dst, "遷移先")
+            if not e:
+                continue
+            if e == d:
+                warns.append("%d 行目: 同じ領域への遷移は、Mermaid が描かないので、読み飛ばしました" % no)
+                continue
+            used.add(e)
+            trans.append((d, e, lb))
+        if not it and not dst:
+            warns.append("%d 行目: 項目も遷移先も空なので、領域だけを置きました" % no)
+    if len(items["confusion"]) > 3:
+        warns.append("混乱の領域には、3 つまでしか表示されません（残りは「+%d more」になります）" % (len(items["confusion"]) - 3))
+    if not used:
+        warns.append("描ける領域がありません")
+    cfg = []
+    for key, name, lo, hi in (("width", "width", 200, 3000), ("height", "height", 200, 3000), ("padding", "padding", 0, 200), ("seed", "seed", 0, 1000000)):
+        v = _num(_opt(x, key, "")) if str(_opt(x, key, "")).strip() else None
+        if v is not None:
+            cfg.append("    %s: %d" % (name, min(hi, max(lo, int(v)))))
+    if _opt(x, "descriptions", True) in (False, "false", "0", 0):
+        cfg.append("    showDomainDescriptions: false")
+    if str(_opt(x, "amplitude", "")).strip():
+        v = _num(_opt(x, "amplitude", ""))
+        if v is not None:
+            cfg.append("    boundaryAmplitude: %d" % min(50, max(0, int(v))))
+    head = (["---", "config:", "  cynefin:"] + cfg + ["---"]) if cfg else []
+    out = ["cynefin-beta"]
+    t = _one_line(title)
+    if t:
+        out.append("  title %s" % t)
+    for d in CYNEFIN_ORDER:
+        if d in used:
+            out.append("  " + d)
+            out += ['    "%s"' % s.replace('"', "'") for s in items[d]]
+    for a, b, lb in trans:
+        out.append("  %s --> %s%s" % (a, b, (' : "%s"' % lb.replace('"', "'")) if lb else ""))
+    return "\n".join(head + out), warns
