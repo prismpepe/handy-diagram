@@ -21,8 +21,8 @@ def parse_table(text):
     text = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip("\n")
     if not text.strip():
         return []
-    first = next((ln for ln in text.split("\n") if ln.strip()), "")
-    delim = "\t" if "\t" in first else ","
+    # 区切りは、どこかの行にタブがあればタブ。1 行目だけで決めない（1 行目が 1 列だけだと、タブのない行になり、ほかの行がカンマ区切りと誤読される）
+    delim = chr(9) if chr(9) in text else ","
     rows = []
     for row in csv.reader(io.StringIO(text), delimiter=delim):
         cells = [c.strip() for c in row]

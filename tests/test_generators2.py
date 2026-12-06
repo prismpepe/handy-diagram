@@ -453,3 +453,13 @@ def test_ユースケース図_関係先のシステムは_そのユースケー
     assert code.index('("系A")') < code.index('u1("A1")') < code.index('("系B")') < code.index('u2("B1")') < code.index('("系C")') < code.index('u3("C1")')
     assert "u1 ..> : include u2" in code and "u2 ..> : include u3" in code
     assert len(warns) == 1 and "系X" in warns[0]                 # 同じユースケースに違うシステム
+
+
+def test_表_1行目が1列だけでも_タブ区切りとして読む():
+    import generators as G1
+    T, N = chr(9), chr(10)
+    text = N.join(["支出", "住居" + T + "支出", "家賃" + T + "住居" + T + "90000", "食費" + T + "支出" + T + "45000"]) + N
+    assert G1.parse_table(text)[:3] == [["支出"], ["住居", "支出"], ["家賃", "住居", "90000"]]
+    r = gen("treemap", text, {"name": 0, "parent": 1, "value": 2})
+    assert r["error"] == "" and '"家賃": 90000' in r["code"] and '"食費": 45000' in r["code"] and not r["warnings"], r
+    assert G1.parse_table("a,b" + N + "c,d") == [["a", "b"], ["c", "d"]]       # カンマ区切りは、これまでどおり
