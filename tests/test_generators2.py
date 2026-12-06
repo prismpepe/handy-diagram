@@ -409,7 +409,8 @@ def test_ツリーマップ():
     code, warns = G2.treemap(rows, 0, 1, 2, "家計")
     lines = code.splitlines()
     assert lines[:2] == ["treemap-beta", "  title 家計"]
-    assert '    "住居"' in lines and '      "家賃": 90000' in lines and '    "食費": 4.5' in lines and '  "迷子": 1' in lines
+    assert '      "住居"' in lines and '        "家賃": 90000' in lines and '      "食費": 4.5' in lines and '    "迷子": 1' in lines   # 最上位に値だけの項目（迷子）が混ざるので、全体の親を足す
+    assert '  "全体"' in lines and any("全体" in w for w in warns)
     assert "A" not in code.replace("treemap-beta", "") and any("輪" in w for w in warns) and any("いない親" in w for w in warns)
 
 
@@ -472,3 +473,10 @@ def test_treemap_見出しオンの警告に理由が付く():
     assert any("1 行目は見出し" in w for w in r["warnings"])
     r2 = gen("treemap", text, {"name": 0, "parent": 1, "value": 2})
     assert not any("1 行目は見出し" in w for w in r2["warnings"])
+
+
+def test_ツリーマップ_最上位が全部親か全部値なら親を足さない():
+    code, warns = G2.treemap([["A", "", ""], ["a", "A", "1"], ["B", "", ""], ["b", "B", "2"]], 0, 1, 2)
+    assert "全体" not in code and not warns
+    code, warns = G2.treemap([["a", "", "1"], ["b", "", "2"]], 0, 1, 2)
+    assert "全体" not in code and not warns

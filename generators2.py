@@ -1331,8 +1331,19 @@ def treemap(rows, name, parent=None, value=None, title=""):
                 warns.append("「%s」は、値がありません（面積が決まりません）" % n)
                 out.append(pad + q(n))
     tops = [c for c in kids.get("", []) if c not in loop]
-    for n in tops:
-        emit(n, 0)
+    has_leaf = any(not [c for c in kids.get(n, []) if c not in loop] for n in tops)
+    has_sec = any([c for c in kids.get(n, []) if c not in loop] for n in tops)
+    if has_leaf and has_sec:      # 最上位に「中身のある項目」と「値だけの項目」が混ざると、Mermaid は後者を描き損なう（面積が消える）。全体の親を足す
+        root = "全体"
+        while root in par:
+            root += "_"
+        warns.append("最上位に、中身のある項目と値だけの項目が混ざっていて、そのままでは正しく描けないので、親「%s」を足しました（表の 1 行目に親を書くと、この表示になりません）" % root)
+        out.append("  " + q(root))
+        for n in tops:
+            emit(n, 1)
+    else:
+        for n in tops:
+            emit(n, 0)
     if not tops:
         warns.append("描ける項目がありません")
     return "\n".join(out), warns
