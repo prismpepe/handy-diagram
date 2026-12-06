@@ -225,7 +225,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     <div id="preview"><div id="empty">左で入力すると、ここに図が出ます。</div></div>
     <div id="vsplit" role="separator" aria-orientation="horizontal" title="ドラッグして、チャートとコードの高さを変えます（ダブルクリックで元の高さ）"></div>
     <div class="codebar">
-      <label class="mmver" title="古い Mermaid（ブロック図は 11.x 前半など）や、-beta を付ける書き方のツールで使うときに付けます。公式では -beta の無い図（ブロック図・パケット図・サンキー図・XY チャート・エージェントフロー）の、先頭行だけが変わります"><input type="checkbox" id="legacyBeta"> -beta を付ける</label><label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><label class="mmver" title="図の配色。自動は、OS の設定に合わせます（書き出す SVG・PNG は、デフォルトです）。選んだテーマは、そのまま書き出す画像にも使います。すべての図に効きます"><select id="mmTheme"><option value="auto">テーマ: 自動</option><option value="default">デフォルト</option><option value="dark">ダーク</option><option value="forest">フォレスト</option><option value="neutral">ニュートラル</option><option value="base">ベース</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
+      <label class="mmver" title="古い Mermaid（ブロック図は 11.x 前半など）や、-beta を付ける書き方のツールで使うときに付けます。公式では -beta の無い図（ブロック図・パケット図・サンキー図・XY チャート・エージェントフロー）の、先頭行だけが変わります"><input type="checkbox" id="legacyBeta"> -beta を付ける</label><label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><label class="mmver" title="図の配色。自動は、OS の設定に合わせます（書き出す SVG・PNG は、デフォルトです）。デフォルト以外を選ぶと、コードの先頭にも書きます（貼り付け先でも同じ配色になります）。すべての図に効きます"><select id="mmTheme"><option value="auto">テーマ: 自動</option><option value="default">デフォルト</option><option value="dark">ダーク</option><option value="forest">フォレスト</option><option value="neutral">ニュートラル</option><option value="base">ベース</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
       <span class="grow"></span>
       <button id="btnCopy">コードをコピー</button>
       <button id="btnCopyMd">Markdown 用にコピー</button>
@@ -794,7 +794,7 @@ function options() {
   const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, x: readX(), icons: $('icons').checked, pie_unit: $('pUnit').value, pie_unit_pos: $('pUnitPos').value, pie_hole: $('pHole').value, pie_text: $('pText').value, pie_legend: $('pLegend').value, pie_show_data: $('pShow').checked, pie_highlight: $('pHighlight').value,
     gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked, terminals: $('term').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
-    has_header: $('hasHeader').checked, legacy_beta: $('legacyBeta').checked, columns: {} };
+    has_header: $('hasHeader').checked, legacy_beta: $('legacyBeta').checked, theme: mmTheme, columns: {} };
   document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
   if (KINDS[kind].fixed) KINDS[kind].fixed.forEach((r, i) => o.columns[r] = String(i));
   return o;
@@ -1528,7 +1528,7 @@ new ResizeObserver(() => {
 }).observe($('preview'));
 
 $('legacyBeta').addEventListener('change', () => { try { api.set_prefs({ legacyBeta: $('legacyBeta').checked }); } catch (e) { } regenerate(); });
-$('mmTheme').addEventListener('change', () => { mmTheme = $('mmTheme').value; try { api.set_prefs({ mmTheme }); } catch (e) { } initMermaid(false); applyPreviewBg(); renderCode(); });
+$('mmTheme').addEventListener('change', () => { mmTheme = $('mmTheme').value; try { api.set_prefs({ mmTheme }); } catch (e) { } initMermaid(false); applyPreviewBg(); regenerate(); });
 $('mmVer').addEventListener('change', () => { mmMode = $('mmVer').value; try { api.set_prefs({ mmVer: mmMode }); } catch (e) { } renderCode(); });
 
 // ---- 起動

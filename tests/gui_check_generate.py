@@ -592,10 +592,12 @@ def drive():
     wait("window.__svg !== null", 30)
     svg = js("window.__svg") or ''
     check("テーマ: ダークを選ぶと、プレビューの背景と書き出しが暗い", [js("themeName(true)"), js("document.getElementById('preview').style.background") != '', 'background:#1f2020' in svg], ['dark', True, True])
+    check("テーマ: ダークを選ぶと、コードの先頭にも theme が入る", [js("document.getElementById('code').value.startsWith('---')"), js("document.getElementById('code').value.includes('theme: dark')")], [True, True])
     js("document.getElementById('mmTheme').value = 'forest'; document.getElementById('mmTheme').dispatchEvent(new Event('change')); null")
     time.sleep(2)
     check("テーマ: フォレストは、明るい背景で、書き出しに暗い背景を付けない", [js("themeName(true)"), js("themeBg(false)")], ['forest', '#ffffff'])
     js("document.getElementById('mmTheme').value = 'auto'; document.getElementById('mmTheme').dispatchEvent(new Event('change')); null")
+    check("テーマ: 自動に戻すと、コードから theme が消える", [js("document.getElementById('code').value.includes('theme:')")], [False])
     check("テーマ: 自動に戻すと、書き出しはデフォルト", [js("themeName(true)"), js("document.getElementById('preview').style.background")], ['default', ''])
 
     # このアプリについて: ライセンス表示を読める

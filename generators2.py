@@ -2006,3 +2006,24 @@ def git_graph(rows, op, branch=None, cid=None, src=None, tag=None, ctype=None, o
     if not n:
         warns.append("描ける操作がありません")
     return "\n".join(head_lines + [first] + out), warns
+
+
+THEMES = ("dark", "forest", "neutral", "base")     # default は Mermaid の既定なので、コードには書かない
+
+
+def with_theme(code, theme):
+    """テーマを、コード先頭の設定（front matter の config）へ足す。貼り付け先でも、同じ配色で描かれる。
+    すでに front matter があれば、その config の中へ入れる（無ければ config ごと足す）。default と未知の名前は、何もしない。"""
+    if theme not in THEMES or not code:
+        return code
+    lines = code.split("\n")
+    if lines[0].strip() == "---":
+        end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+        if end is not None:
+            cfg = next((i for i in range(1, end) if lines[i].rstrip() == "config:"), None)
+            if cfg is not None:
+                lines.insert(cfg + 1, "  theme: %s" % theme)
+            else:
+                lines[end:end] = ["config:", "  theme: %s" % theme]
+            return "\n".join(lines)
+    return "\n".join(["---", "config:", "  theme: %s" % theme, "---"] + lines)

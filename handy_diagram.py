@@ -113,6 +113,8 @@ def generate(kind, text, opts):
     r = _generate(kind, text, opts)
     if r.get("code") and (opts or {}).get("legacy_beta") in (True, "true", 1):
         r["code"] = G2.with_beta(r["code"])
+    if r.get("code"):
+        r["code"] = G2.with_theme(r["code"], (opts or {}).get("theme"))
     return r
 
 

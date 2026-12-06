@@ -690,3 +690,13 @@ def test_Git_グラフ_最初のブランチの順序():
     assert any("すでにあります" in w for w in warns) and "mainBranchOrder" not in code
     code, warns = _gg([("コミット", "", "A"), ("ブランチ", "main", "", "", "", "", "あ")])
     assert any("順序" in w for w in warns) and "mainBranchOrder" not in code
+
+
+def test_テーマをコード先頭へ足す():
+    assert G2.with_theme("pie\n  \"a\" : 1", "dark") == '---\nconfig:\n  theme: dark\n---\npie\n  "a" : 1'
+    assert G2.with_theme("pie", "default") == "pie" and G2.with_theme("pie", None) == "pie" and G2.with_theme("pie", "auto") == "pie"
+    # すでに config があれば、その中へ。config が無い front matter には、config ごと足す
+    assert G2.with_theme("---\nconfig:\n  gitGraph:\n    showBranches: false\n---\ngitGraph", "forest") == "---\nconfig:\n  theme: forest\n  gitGraph:\n    showBranches: false\n---\ngitGraph"
+    assert G2.with_theme("---\ntitle: T\n---\ngitGraph", "neutral") == "---\ntitle: T\nconfig:\n  theme: neutral\n---\ngitGraph"
+    r = app.generate("gitgraph", "コミット\tmain\tA", {"has_header": False, "columns": {"op": 0, "branch": 1, "id": 2}, "theme": "dark", "x": {"show_branches": False}})
+    assert r["code"].splitlines()[:5] == ["---", "config:", "  theme: dark", "  gitGraph:", "    showBranches: false"]
