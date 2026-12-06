@@ -492,3 +492,17 @@ def test_ブロック図():
     assert any("謎" in w for w in warns) and any("いない先" in w for w in warns) and any("自分自身" in w for w in warns)
     assert any("同じ名前" in w for w in warns) and any("幅 5" in w for w in warns)
     assert 'b1["a#quot;b"]' in G2.block([['a"b', "", "", "", ""]], 0, 1, 2, 3, 4)[0]
+
+
+def test_C4図():
+    rows = [["利用者", "人", "", "注文する人", "", "Web", "注文する", ""], ["Web", "コンテナ", "React", "画面", "本体", "API、いない先", "呼ぶ", "HTTPS"],
+            ["API", "コンテナ", "Java", "", "本体", "API", "", ""], ["DB", "コンテナDB", "PG", "保存", "", "", "", ""], ["謎", "変", "", "", "", "", "", ""], ["利用者", "", "", "", "", "", "", ""]]
+    code, warns = G2.c4(rows, 0, 1, 2, 3, 4, 5, 6, 7, "注文")
+    lines = code.splitlines()
+    assert lines[:2] == ["C4Container", '  title "注文"']
+    assert '  Person(e1, "利用者", "注文する人")' in lines and '    Container(e2, "Web", "React", "画面")' in lines and '  Boundary(b1, "本体") {' in lines
+    assert '  ContainerDb(e4, "DB", "PG", "保存")' in lines and '  Rel(e1, e2, "注文する")' in lines and '  Rel(e2, e3, "呼ぶ", "HTTPS")' in lines
+    assert any("いない先" in w for w in warns) and any("自分自身" in w for w in warns) and any("変" in w for w in warns) and any("同じ名前" in w for w in warns)
+    assert G2.c4([["a", "人", "x", "", "", "", "", ""]], 0, 1, 2, 3, 4, 5, 6, 7)[1]                       # 人には技術を書けない
+    assert G2.c4([["a", "", "", "", "", "", "", ""]], 0, 1, 2, 3, 4, 5, 6, 7)[0].startswith("C4Context")
+    assert G2.c4([["a", "コンポーネント", "", "", "", "", "", ""]], 0, 1, 2, 3, 4, 5, 6, 7)[0].startswith("C4Component")

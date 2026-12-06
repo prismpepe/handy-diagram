@@ -1417,6 +1417,73 @@ def block(rows, name, shape=None, width=None, to=None, elabel=None, x=None):
     return chr(10).join(out), warns
 
 
+# ---------------------------------------------------------------- C4 図
+C4_KINDS = {"人": ("Person", False), "外部の人": ("Person_Ext", False), "システム": ("System", False), "外部システム": ("System_Ext", False),
+            "システムdb": ("SystemDb", False), "外部システムdb": ("SystemDb_Ext", False),
+            "コンテナ": ("Container", True), "外部コンテナ": ("Container_Ext", True), "コンテナdb": ("ContainerDb", True), "外部コンテナdb": ("ContainerDb_Ext", True),
+            "コンポーネント": ("Component", True), "外部コンポーネント": ("Component_Ext", True), "コンポーネントdb": ("ComponentDb", True)}
+C4_KIND_NAMES = ["人", "外部の人", "システム", "外部システム", "システムDB", "外部システムDB", "コンテナ", "外部コンテナ", "コンテナDB", "外部コンテナDB",
+                 "コンポーネント", "外部コンポーネント", "コンポーネントDB"]
+
+
+def c4(rows, name, kind=None, tech=None, desc=None, boundary=None, to=None, rlabel=None, rtech=None, title=""):
+    """各行が 1 つの要素（名前・種類・技術・説明・囲み・つなぎ先・関係のラベル・関係の技術）。
+    図の種類は、要素から決める（コンポーネントがあればコンポーネント図、コンテナがあればコンテナ図、なければコンテキスト図）。"""
+    warns, els, links = [], {}, []
+    for no, row in enumerate(rows, 1):
+        n = _one_line(_cell(row, name))
+        if not n:
+            warns.append("%d 行目: 名前が空なので、読み飛ばしました" % no)
+            continue
+        if n in els:
+            warns.append("%d 行目（%s）: 同じ名前が 2 回出てきます（後のほうを読み飛ばしました）" % (no, n))
+            continue
+        k = _cell(row, kind)
+        fn, has_tech = C4_KINDS.get(_norm(k), (None, False)) if k else ("System", False)
+        if fn is None:
+            warns.append("%d 行目（%s）: 種類「%s」を読めないので、システムにしました（%s）" % (no, n, k, "・".join(C4_KIND_NAMES)))
+            fn, has_tech = "System", False
+        tc = _one_line(_cell(row, tech))
+        if tc and not has_tech:
+            warns.append("%d 行目（%s）: 「%s」には技術を書けないので、無視しました（コンテナ・コンポーネントのみ）" % (no, n, k or "システム"))
+            tc = ""
+        els[n] = {"id": "e%d" % (len(els) + 1), "fn": fn, "tech": tc, "has_tech": has_tech, "desc": _one_line(_cell(row, desc)), "boundary": _one_line(_cell(row, boundary))}
+        for t in re.split(r"[、,，]", _cell(row, to)):
+            if t.strip():
+                links.append((n, t.strip(), _one_line(_cell(row, rlabel)), _one_line(_cell(row, rtech))))
+    fns = {e["fn"] for e in els.values()}
+    head = "C4Component" if any(f.startswith("Component") for f in fns) else ("C4Container" if any(f.startswith("Container") for f in fns) else "C4Context")
+    out = [head]
+    t = _one_line(title)
+    if t:
+        out.append('  title "%s"' % label(t))
+
+    def line(n, e, pad):
+        args = [e["id"], label(n)] + ([label(e["tech"])] if e["has_tech"] else []) + [label(e["desc"])]
+        return '%s%s(%s)' % (pad, e["fn"], ", ".join(a if a == e["id"] else '"%s"' % a for a in args))
+    bounds = {}
+    for n, e in els.items():
+        if e["boundary"]:
+            bounds.setdefault(e["boundary"], []).append(n)
+        else:
+            out.append(line(n, e, "  "))
+    for i, (b, members) in enumerate(bounds.items(), 1):
+        out.append('  Boundary(b%d, "%s") {' % (i, label(b)))
+        out += [line(n, els[n], "    ") for n in members]
+        out.append("  }")
+    for a, b, lb, rt in links:
+        if b not in els:
+            warns.append("つなぎ先「%s」が、表の中にありません（関係を読み飛ばしました）" % b)
+            continue
+        if a == b:
+            warns.append("「%s」から自分自身への関係は、描けないので読み飛ばしました" % a)
+            continue
+        out.append('  Rel(%s, %s, "%s"%s)' % (els[a]["id"], els[b]["id"], label(lb), (', "%s"' % label(rt)) if rt else ""))
+    if not els:
+        warns.append("描ける要素がありません")
+    return chr(10).join(out), warns
+
+
 # ---------------------------------------------------------------- パケット図
 def packet(rows, start, end=None, name=None, title=""):
     """各行が 1 つの欄（開始ビット・終了ビット・名前）。終了ビットが空なら 1 ビット。ビットは 0 から途切れずに並べる必要があるので、
