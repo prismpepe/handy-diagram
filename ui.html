@@ -35,11 +35,10 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #splitter:hover::after, #splitter.drag::after { width: 3px; left: 2px; background: var(--accent); }
 #gridwrap { resize: vertical; }
 #right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-h2 { margin: 0 0 4px; font-size: 16px; }
+h2 { margin: 0 0 4px; font-size: 21px; }
 .inhead { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .inhead h2 { margin: 0; }
 .inhead .grow { flex: 1; }
-.inhead button { padding: 2px 10px; font-size: 12px; }
 .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
 #mmUsed { color: var(--muted); margin: 0 8px; }
 #shapeTable td { padding: 1px 12px 1px 0; font-size: 12px; }
@@ -70,7 +69,7 @@ label.cell select, label.cell input[type=text] { min-width: 0; box-sizing: borde
 #vsplit { flex: none; height: 7px; margin: -3px 0; cursor: row-resize; position: relative; z-index: 5; touch-action: none; }
 #vsplit::after { content: ''; position: absolute; top: 3px; left: 0; right: 0; height: 1px; background: var(--border); }
 #vsplit:hover::after, #vsplit.drag::after { height: 3px; top: 2px; background: var(--accent); }
-#kHintList { margin: 14px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
+#kHintList { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
 #kHintList li { margin: 2px 0; }
 label.row.off, label.cell.off { opacity: .45; }
 label.row.off *, label.cell.off * { cursor: not-allowed; }
@@ -203,7 +202,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     </details>
     <div><button id="btnSample">サンプルを入れる</button></div>
     <div id="warns"></div>
-    <details id="kHintBox" hidden><summary>書き方の説明</summary><ul id="kHintList"></ul></details>
+    <details id="kHintBox" hidden><summary>くわしい説明</summary><p class="hint" id="kHintText" style="margin:6px 0 0"></p><ul id="kHintList"></ul></details>
   </section>
 
   <div id="splitter" role="separator" aria-orientation="vertical" title="ドラッグして、入力欄とチャートの幅を変えます（ダブルクリックで元の幅）"></div>
@@ -494,6 +493,18 @@ function readX() {
   return x;
 }
 
+// 入力欄の名前の下に出す、図の概要（1 行）。くわしい説明（hint）は、入力欄の下端の「くわしい説明」に折り畳む
+const KIND_SUMMARY = {
+  gantt: '作業の一覧から、ガントチャート（工程表）を作ります。', pie: '項目と数値から、円グラフを作ります。', flowchart: '箱と矢印の一覧から、流れ図を作ります。',
+  timeline: '日付と出来事から、年表を作ります。', outline: 'インデントした箇条書きから、階層図を作ります。', folder: 'フォルダーの中身から、構成図を作ります。',
+  mindmap: 'インデントした箇条書きから、マインドマップを作ります。', ishikawa: '結果と要因から、特性要因図（石川図）を作ります。',
+  sequence: 'やり取りの順序を表す、シーケンス図を作ります。', class: 'クラスとその関係から、クラス図を作ります。', er: 'テーブルの項目と関係から、ER 図を作ります。',
+  state: '状態とその遷移から、状態遷移図を作ります。', quadrant: '点の位置（X・Y）から、象限図を作ります。', requirement: '要求とその関係から、要求図を作ります。',
+  journey: '場面ごとの満足度から、ユーザージャーニーを作ります。', treemap: '項目と値の大きさから、ツリーマップを作ります。', packet: 'ビットの並びから、パケット図を作ります。',
+  sankey: '元・先・量の流れから、サンキー図を作ります（名前は半角の英数字のみ）。', usecase: 'アクターとユースケースから、ユースケース図を作ります。',
+  agentflow: 'ノードのつながりから、エージェントフローを作ります。', xychart: '項目ごとの数値から、棒・折れ線グラフを作ります。', kanban: 'カードを列に並べた、かんばんを作ります。',
+  architecture: 'システムの部品とつながりから、アーキテクチャ図を作ります。', radar: '軸ごとの数値から、レーダーチャートを作ります。', venn: '集合とその重なりから、ベン図を作ります。',
+};
 let kind = 'gantt', kindShown = false;    // kindShown: まだ何も表示していない間は、入力を「記憶」しない（空の入力が、ガントの記憶になってしまう）
 const titles = {};             // 種類ごとの表題（ほかの図へ引き継がない）
 const texts = {};              // 種類ごとの入力（切り替えても、消えないように）
@@ -566,8 +577,9 @@ function selectKind(k) {
   kind = k;
   const d = KINDS[k];
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
-  $('kTitle').textContent = d.label; $('kHint').textContent = d.hint; $('kHint').hidden = !d.hint;
-  const hl = $('kHintList'); hl.innerHTML = ''; $('kHintBox').hidden = !d.hintList;
+  $('kTitle').textContent = d.label; $('kHint').textContent = KIND_SUMMARY[k] || ''; $('kHint').hidden = !KIND_SUMMARY[k];
+  $('kHintText').textContent = d.hint || ''; $('kHintText').hidden = !d.hint;
+  const hl = $('kHintList'); hl.innerHTML = ''; $('kHintBox').hidden = !(d.hintList || d.hint);
   for (const t of d.hintList || []) { const li = document.createElement('li'); li.textContent = t; hl.appendChild(li); }
   $('subTable').classList.toggle('on', !!d.table);
   if (!d.table) $('colNote').hidden = true;
