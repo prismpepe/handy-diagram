@@ -132,6 +132,8 @@ def generate(kind, text, opts):
             if any(c.get(r) is None for r in req):
                 return {"code": "", "warnings": [], "error": "必要な列を選んでください"}
             code, warns = fn(body, header, c, title, x)
+            if header is not None and header and any("表の中にありません" in w for w in warns):
+                warns = warns + ["「1 行目は見出し」がオンなので、表の 1 行目（%s）は、図に使っていません。1 行目も図に使うなら、チェックを外してください" % "・".join(str(v) for v in header if v)]
             return {"code": code, "warnings": warns, "error": ""}
         if kind in TABLE_KINDS:
             rows = G.parse_table(text)

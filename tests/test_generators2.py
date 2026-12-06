@@ -463,3 +463,12 @@ def test_表_1行目が1列だけでも_タブ区切りとして読む():
     r = gen("treemap", text, {"name": 0, "parent": 1, "value": 2})
     assert r["error"] == "" and '"家賃": 90000' in r["code"] and '"食費": 45000' in r["code"] and not r["warnings"], r
     assert G1.parse_table("a,b" + N + "c,d") == [["a", "b"], ["c", "d"]]       # カンマ区切りは、これまでどおり
+
+
+def test_treemap_見出しオンの警告に理由が付く():
+    text = "支出\t\t\n住居\t支出\t50\n食費\t支出\t30"
+    r = gen("treemap", text, {"name": 0, "parent": 1, "value": 2}, has_header=True)
+    assert any("表の中にありません" in w for w in r["warnings"])
+    assert any("1 行目は見出し" in w for w in r["warnings"])
+    r2 = gen("treemap", text, {"name": 0, "parent": 1, "value": 2})
+    assert not any("1 行目は見出し" in w for w in r2["warnings"])
