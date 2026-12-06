@@ -385,7 +385,7 @@ def drive():
            'xychart', 'kanban', 'architecture', 'radar', 'venn', 'er', 'journey', 'treemap', 'packet', 'sankey', 'block', 'c4', 'c4dynamic', 'c4deploy']
     HEAD = {'mindmap': 'mindmap', 'ishikawa': 'ishikawa-beta', 'sequence': 'sequenceDiagram', 'class': 'classDiagram', 'state': 'stateDiagram-v2',
             'quadrant': 'quadrantChart', 'requirement': 'requirementDiagram', 'usecase': 'usecase-beta', 'agentflow': 'agentflow',
-            'xychart': 'xychart-beta', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta', 'er': 'erDiagram', 'journey': 'journey', 'treemap': 'treemap-beta', 'packet': 'packet-beta', 'sankey': 'sankey-beta', 'block': 'block-beta', 'c4': 'C4', 'c4dynamic': 'C4Dynamic', 'c4deploy': 'C4Deployment'}
+            'xychart': 'xychart-beta', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta', 'er': 'erDiagram', 'journey': 'journey', 'treemap': 'treemap-beta', 'packet': 'packet-beta', 'sankey': 'sankey-beta', 'block': 'block', 'c4': 'C4', 'c4dynamic': 'C4Dynamic', 'c4deploy': 'C4Deployment'}
     for k in NEW:
         tab(k)
         ok = wait("(function(){ const c = document.getElementById('code').value; return c.indexOf('%s') >= 0 && document.querySelectorAll('#preview svg').length >= 1; })()" % HEAD[k], 40)

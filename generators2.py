@@ -1396,7 +1396,7 @@ def block(rows, name, shape=None, width=None, to=None, elabel=None, x=None):
         for t in re.split(r"[、,，]", _cell(row, to)):
             if t.strip():
                 links.append((n, t.strip(), _one_line(_cell(row, elabel))))
-    out = ["block-beta", "  columns %d" % cols]
+    out = ["block", "  columns %d" % cols]
     for it in items:
         if it[0] == "space":
             out.append("  space" + (":%d" % it[1] if it[1] > 1 else ""))
