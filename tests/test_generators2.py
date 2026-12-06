@@ -506,3 +506,34 @@ def test_C4図():
     assert G2.c4([["a", "人", "x", "", "", "", "", ""]], 0, 1, 2, 3, 4, 5, 6, 7)[1]                       # 人には技術を書けない
     assert G2.c4([["a", "", "", "", "", "", "", ""]], 0, 1, 2, 3, 4, 5, 6, 7)[0].startswith("C4Context")
     assert G2.c4([["a", "コンポーネント", "", "", "", "", "", ""]], 0, 1, 2, 3, 4, 5, 6, 7)[0].startswith("C4Component")
+
+
+def test_C4動的図():
+    rows = [["利用者", "Web", "開く", "HTTPS", "人", "コンテナ"], ["Web", "DB", "読む", "", "", "コンテナDB"], ["Web", "Web", "x", "", "", ""], ["", "DB", "x", "", "", ""], ["DB", "利用者", "返す", "", "謎", ""]]
+    code, warns = G2.c4_dynamic(rows, 0, 1, 2, 3, 4, 5, "手順")
+    lines = code.splitlines()
+    assert lines[:2] == ["C4Dynamic", '  title "手順"']
+    assert '  Person(e1, "利用者", "")' in lines and '  Container(e2, "Web", "", "")' in lines and '  ContainerDb(e3, "DB", "", "")' in lines
+    assert '  RelIndex(1, e1, e2, "開く", "HTTPS")' in lines and '  RelIndex(2, e2, e3, "読む")' in lines and '  RelIndex(3, e3, e1, "返す")' in lines
+    assert any("自分自身" in w for w in warns) and any("空" in w for w in warns) and any("謎" in w for w in warns)
+
+
+def test_C4配置図():
+    rows = [["DC", "ノード", "", "東京", "", "", "", ""], ["サーバー", "", "DC", "Linux", "", "", "", ""], ["Web", "コンテナ", "サーバー", "Nginx", "画面", "DB", "読む", "SQL"],
+            ["DB", "コンテナDB", "サーバー", "PG", "", "", "", ""], ["迷子", "コンテナ", "いない", "", "", "", "", ""], ["子", "コンテナ", "Web", "", "", "", "", ""],
+            ["A", "ノード", "B", "", "", "", "", ""], ["B", "ノード", "A", "", "", "", "", ""], ["人", "人", "DC", "x", "", "", "", ""]]
+    code, warns = G2.c4_deployment(rows, 0, 1, 2, 3, 4, 5, 6, 7, "配置")
+    lines = code.splitlines()
+    assert lines[:2] == ["C4Deployment", '  title "配置"']
+    assert '  Deployment_Node(e1, "DC", "東京", "") {' in lines and '    Deployment_Node(e2, "サーバー", "Linux", "") {' in lines
+    assert '      Container(e3, "Web", "Nginx", "画面")' in lines and '      ContainerDb(e4, "DB", "PG", "")' in lines and '  Rel(e3, e4, "読む", "SQL")' in lines
+    assert '  Container(e5, "迷子", "", "")' in lines and '        Person(e9, "人", "")' not in lines
+    assert any("いない" in w for w in warns) and any("ノードではありません" in w for w in warns) and any("輪" in w for w in warns) and any("技術" in w for w in warns)
+    assert "(e7," not in code and "(e8," not in code                                  # 入れ物が輪になる 2 つは、描かない
+
+
+def test_C4配置図_空のノードとノードへの関係は描かない():
+    rows = [["空", "ノード", "", "", "", "", "", ""], ["親", "ノード", "", "", "", "子", "x", ""], ["子", "コンテナ", "親", "", "", "", "", ""]]
+    code, warns = G2.c4_deployment(rows, 0, 1, 2, 3, 4, 5, 6, 7)
+    assert "e1" not in code and any("「空」" in w and "中に要素" in w for w in warns)
+    assert "Rel(" not in code and any("ノードを線で結べない" in w for w in warns)

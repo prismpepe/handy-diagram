@@ -42,6 +42,8 @@ TABLE2 = {
     "treemap": (["name"], lambda b, h, c, t, x: G2.treemap(b, c["name"], c.get("parent"), c.get("value"), t)),
     "block": (["name"], lambda b, h, c, t, x: G2.block(b, c["name"], c.get("shape"), c.get("width"), c.get("to"), c.get("elabel"), x)),
     "c4": (["name"], lambda b, h, c, t, x: G2.c4(b, c["name"], c.get("kind"), c.get("tech"), c.get("desc"), c.get("boundary"), c.get("to"), c.get("rlabel"), c.get("rtech"), t)),
+    "c4dynamic": (["src", "dst"], lambda b, h, c, t, x: G2.c4_dynamic(b, c["src"], c["dst"], c.get("rlabel"), c.get("rtech"), c.get("skind"), c.get("dkind"), t)),
+    "c4deploy": (["name"], lambda b, h, c, t, x: G2.c4_deployment(b, c["name"], c.get("kind"), c.get("parent"), c.get("tech"), c.get("desc"), c.get("to"), c.get("rlabel"), c.get("rtech"), t)),
     "packet": (["start"], lambda b, h, c, t, x: G2.packet(b, c["start"], c.get("end"), c.get("name"), t)),
     "sankey": (["src", "dst"], lambda b, h, c, t, x: G2.sankey(b, c["src"], c["dst"], c.get("value"))),
     "xychart": (["label"], lambda b, h, c, t, x: G2.xychart(b, h, c["label"], t, x)),

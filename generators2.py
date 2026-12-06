@@ -1484,6 +1484,150 @@ def c4(rows, name, kind=None, tech=None, desc=None, boundary=None, to=None, rlab
     return chr(10).join(out), warns
 
 
+def _c4_el(fn, eid, name, tech, desc, has_tech, pad):
+    """C4 の 1 要素の行。技術は、コンテナ・コンポーネント・ノードだけにある引数。"""
+    args = [eid, name] + ([tech] if has_tech else []) + [desc]
+    return "%s%s(%s)" % (pad, fn, ", ".join(a if a == eid else '"%s"' % label(a) for a in args))
+
+
+def c4_dynamic(rows, src, dst, rlabel=None, rtech=None, skind=None, dkind=None, title=""):
+    """各行が 1 つの手順（元の要素・先の要素・ラベル・技術）。上の行から順に、1・2・3…と番号が付く。
+    要素の種類は、元の種類・先の種類の列に書く（同じ名前は、最初に書いた種類を使う。空ならシステム）。"""
+    warns, els, steps = [], {}, []
+
+    def reg(n, k, no):
+        if not n:
+            return False
+        fn, has_tech = C4_KINDS.get(_norm(k), (None, False)) if k else (None, False)
+        if k and fn is None:
+            warns.append("%d 行目（%s）: 種類「%s」を読めないので、無視しました（%s）" % (no, n, k, "・".join(C4_KIND_NAMES)))
+        if n not in els:
+            els[n] = {"id": "e%d" % (len(els) + 1), "fn": fn, "tech": has_tech}
+        elif fn and not els[n]["fn"]:
+            els[n].update(fn=fn, tech=has_tech)
+        elif fn and els[n]["fn"] != fn:
+            warns.append("%d 行目（%s）: 先に書いた種類と違うので、先の種類を使います" % (no, n))
+        return True
+    for no, row in enumerate(rows, 1):
+        a, b = _one_line(_cell(row, src)), _one_line(_cell(row, dst))
+        if not a or not b:
+            warns.append("%d 行目: 元か先が空なので、読み飛ばしました" % no)
+            continue
+        if a == b:
+            warns.append("%d 行目（%s）: 自分自身への手順は、描けないので読み飛ばしました" % (no, a))
+            continue
+        reg(a, _cell(row, skind), no)
+        reg(b, _cell(row, dkind), no)
+        steps.append((a, b, _one_line(_cell(row, rlabel)), _one_line(_cell(row, rtech))))
+    out = ["C4Dynamic"]
+    t = _one_line(title)
+    if t:
+        out.append('  title "%s"' % label(t))
+    for n, e in els.items():
+        out.append(_c4_el(e["fn"] or "System", e["id"], n, "", "", e["tech"], "  "))
+    for i, (a, b, lb, rt) in enumerate(steps, 1):
+        out.append('  RelIndex(%d, %s, %s, "%s"%s)' % (i, els[a]["id"], els[b]["id"], label(lb), (', "%s"' % label(rt)) if rt else ""))
+    if not steps:
+        warns.append("描ける手順がありません")
+    return chr(10).join(out), warns
+
+
+C4_NODE = "ノード"
+
+
+def c4_deployment(rows, name, kind=None, parent=None, tech=None, desc=None, to=None, rlabel=None, rtech=None, title=""):
+    """各行が 1 つの要素（名前・種類・入れ物のノード・技術・説明・つなぎ先・関係のラベル・関係の技術）。
+    種類が「ノード」の行は、入れ物になれる（ノードの中にノード、コンテナなどを入れられる）。「入れ物」に、ノードの名前を書く。"""
+    warns, els, links = [], {}, []
+    for no, row in enumerate(rows, 1):
+        n = _one_line(_cell(row, name))
+        if not n:
+            warns.append("%d 行目: 名前が空なので、読み飛ばしました" % no)
+            continue
+        if n in els:
+            warns.append("%d 行目（%s）: 同じ名前が 2 回出てきます（後のほうを読み飛ばしました）" % (no, n))
+            continue
+        k = _cell(row, kind)
+        if not k or _norm(k) == _norm(C4_NODE):
+            fn, has_tech, is_node = "Deployment_Node", True, True
+        else:
+            fn, has_tech = C4_KINDS.get(_norm(k), (None, False))
+            is_node = False
+            if fn is None:
+                warns.append("%d 行目（%s）: 種類「%s」を読めないので、ノードにしました（%s・%s）" % (no, n, k, C4_NODE, "・".join(C4_KIND_NAMES)))
+                fn, has_tech, is_node = "Deployment_Node", True, True
+        tc = _one_line(_cell(row, tech))
+        if tc and not has_tech:
+            warns.append("%d 行目（%s）: 「%s」には技術を書けないので、無視しました" % (no, n, k))
+            tc = ""
+        els[n] = {"id": "e%d" % (len(els) + 1), "fn": fn, "tech": tc, "has_tech": has_tech, "node": is_node, "desc": _one_line(_cell(row, desc)),
+                  "parent": _one_line(_cell(row, parent))}
+        for t in re.split(r"[、,，]", _cell(row, to)):
+            if t.strip():
+                links.append((n, t.strip(), _one_line(_cell(row, rlabel)), _one_line(_cell(row, rtech))))
+    kids = {}
+    for n, e in els.items():
+        p = e["parent"]
+        if p and (p not in els or not els[p]["node"]):
+            warns.append("「%s」の入れ物「%s」が、%s（最上位にしました）" % (n, p, "表の中にありません" if p not in els else "ノードではありません"))
+            p = ""
+        e["parent"] = p
+        kids.setdefault(p, []).append(n)
+    loop = set()
+    for n in els:
+        path, cur = [], n
+        while cur and cur not in path:
+            path.append(cur)
+            cur = els[cur]["parent"]
+        if cur and cur in path:
+            loop.update(path[path.index(cur):])
+    for n in els:
+        if n in loop:
+            warns.append("「%s」は、入れ物をたどると輪になるので、読み飛ばしました" % n)
+    out = ["C4Deployment"]
+    t = _one_line(title)
+    if t:
+        out.append('  title "%s"' % label(t))
+
+    def drawable(n):
+        """中に、描ける要素を持つノード、または要素そのもの。中身の無いノードは、Mermaid が読めないので描かない"""
+        if not els[n]["node"]:
+            return True
+        return any(drawable(c) for c in kids.get(n, []) if c not in loop)
+
+    def emit(n, depth):
+        e, pad = els[n], "  " * (depth + 1)
+        ch = [c for c in kids.get(n, []) if c not in loop]
+        if not drawable(n):
+            warns.append("ノード「%s」は、中に要素が無いので、描けません（読み飛ばしました）" % n)
+            return
+        line = _c4_el(e["fn"], e["id"], n, e["tech"], e["desc"], e["has_tech"], pad)
+        if e["node"]:
+            out.append(line + " {")
+            for c in ch:
+                emit(c, depth + 1)
+            out.append(pad + "}")
+        else:
+            out.append(line)
+    for n in kids.get("", []):
+        if n not in loop:
+            emit(n, 0)
+    for a, b, lb, rt in links:
+        if b not in els or a in loop or b in loop:
+            warns.append("つなぎ先「%s」が、%s（関係を読み飛ばしました）" % (b, "表の中にありません" if b not in els else "描けません"))
+            continue
+        if els[a]["node"] or els[b]["node"]:
+            warns.append("「%s」と「%s」の関係は、ノードを線で結べないので読み飛ばしました（ノードの中の要素どうしを結んでください）" % (a, b))
+            continue
+        if a == b:
+            warns.append("「%s」から自分自身への関係は、描けないので読み飛ばしました" % a)
+            continue
+        out.append('  Rel(%s, %s, "%s"%s)' % (els[a]["id"], els[b]["id"], label(lb), (', "%s"' % label(rt)) if rt else ""))
+    if not els:
+        warns.append("描ける要素がありません")
+    return chr(10).join(out), warns
+
+
 # ---------------------------------------------------------------- パケット図
 def packet(rows, start, end=None, name=None, title=""):
     """各行が 1 つの欄（開始ビット・終了ビット・名前）。終了ビットが空なら 1 ビット。ビットは 0 から途切れずに並べる必要があるので、
