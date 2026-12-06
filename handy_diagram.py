@@ -38,6 +38,9 @@ TABLE2 = {
     "requirement": (["id"], lambda b, h, c, t, x: G2.requirement(b, c["id"], c.get("type"), c.get("text"), c.get("risk"), c.get("verify"), c.get("target"), c.get("relkind"))),
     "usecase": (["case"], lambda b, h, c, t, x: G2.usecase(b, c.get("actor"), c["case"], c.get("system"), c.get("rel"), c.get("target"), c.get("shape"), c.get("note"), c.get("ltype"), c.get("llabel"))),
     "agentflow": (["name"], lambda b, h, c, t, x: G2.agentflow(b, c.get("flow"), c["name"], c.get("shape"), c.get("next"), c.get("ref"), str(x.get("direction") or "TB"), c.get("fail"))),
+    "journey": (["task"], lambda b, h, c, t, x: G2.journey(b, c.get("section"), c["task"], c.get("score"), c.get("actors"), t)),
+    "treemap": (["name"], lambda b, h, c, t, x: G2.treemap(b, c["name"], c.get("parent"), c.get("value"), t)),
+    "packet": (["start"], lambda b, h, c, t, x: G2.packet(b, c["start"], c.get("end"), c.get("name"), t)),
     "xychart": (["label"], lambda b, h, c, t, x: G2.xychart(b, h, c["label"], t, x)),
     "kanban": (["column", "card"], lambda b, h, c, t, x: G2.kanban(b, c["column"], c["card"], c.get("assigned"), c.get("ticket"), c.get("priority"), x)),
     "architecture": (["name"], lambda b, h, c, t, x: G2.architecture(b, c["name"], c.get("icon"), c.get("group"), c.get("to"), x)),
@@ -48,6 +51,29 @@ OUTLINE2 = {
     "mindmap": lambda items, t, x: G2.mindmap(items, t, x),
     "ishikawa": lambda items, t, x: G2.ishikawa(items, t),
 }
+PROJECT_FORMAT = "HandyDiagram-input"      # 入力データのファイルの種別（ほかの JSON や、別の図のデータを読み込まないための印）
+PROJECT_VERSION = 1
+
+
+def parse_project(text):
+    """入力データのファイル（JSON）を読む。戻り値は (データ, エラーの文)。種別の印と版を確かめる。"""
+    import json
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None, "JSON として読めません（壊れているか、別のファイルです）"
+    if not isinstance(data, dict) or data.get("format") != PROJECT_FORMAT:
+        return None, "Handy Diagram の入力データではありません（別の JSON ファイルです）"
+    v = data.get("version")
+    if not isinstance(v, int) or v < 1:
+        return None, "入力データの版を読めません"
+    if v > PROJECT_VERSION:
+        return None, "新しい版の Handy Diagram で保存したデータです（このアプリを更新してください）"
+    if not isinstance(data.get("kind"), str) or not isinstance(data.get("text", ""), str):
+        return None, "入力データの中身を読めません"
+    return data, ""
+
+
 NEEDS_12 = ("usecase", "agentflow")          # Mermaid 12 でだけ描ける図
 KINDS = TABLE_KINDS + ("outline", "folder") + tuple(OUTLINE2) + tuple(TABLE2)
 MAX_INPUT = 2 * 1024 * 1024          # 貼り付けの上限（これ以上は、図にしても読めない）
@@ -238,7 +264,7 @@ class Api:
 
     def save_text(self, kind, name, text):
         """名前を付けて保存。kind は mmd・md・svg。戻り値は、保存したパス（取り消しなら空）。"""
-        if kind not in ("mmd", "md", "svg"):
+        if kind not in ("mmd", "md", "svg", "json"):
             return {"error": "知らない形式です"}
         path = dialogs.pick_save(None, name or ("diagram." + kind), kind)
         if not path:
@@ -249,6 +275,23 @@ class Api:
         except OSError as e:
             return {"error": "保存できませんでした: %s" % e}
         return {"path": path}
+
+    def open_input(self):
+        """入力データ（JSON）を、ファイルから読み込む。戻り値は {path, data}（取り消しなら path が空）か {error}。"""
+        path = dialogs.pick_data(None)
+        if not path:
+            return {"path": ""}
+        try:
+            if os.path.getsize(path) > 20_000_000:
+                return {"error": "大きすぎるファイルです（20MB まで）"}
+            with open(path, "r", encoding="utf-8-sig") as f:
+                text = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            return {"error": "読み込めませんでした: %s" % e}
+        data, err = parse_project(text)
+        if err:
+            return {"error": err}
+        return {"path": path, "data": data}
 
     def save_bytes(self, kind, name, data_b64):
         """バイナリ（PNG 画像）を、名前を付けて保存。data_b64 は base64 の文字。PNG の印（先頭の 8 バイト）を確かめてから書く。"""

@@ -128,6 +128,8 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
 <div id="toolbar">
   <span class="brand">__APP_NAME__</span>
   <span id="tabs"></span>
+  <button id="btnSaveInput" title="いまの入力（表・オプションなど）を、ファイル（JSON）に保存します">入力を保存</button>
+  <button id="btnLoadInput" title="保存した入力のファイルを読み込みます（図の種類も、ファイルのとおりに切り替わります）">入力を読み込む</button>
   <button id="btnAbout" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button>
 </div>
 <div id="main">
@@ -325,6 +327,18 @@ Object.assign(KINDS, {
     table: true, roles: [['id', 'ID（名前）', 0], ['type', '種類', 1], ['text', '内容', 1], ['risk', 'リスク', 1], ['verify', '検証方法', 1], ['target', '関係先', 1], ['relkind', '関係', 1]],
     sample: 'ID\t種類\t内容\tリスク\t検証方法\t関係先\t関係\nR1\t要求\tログインできる\t高\tテスト\t\t\nR2\t機能要求\t2 段階認証を使える\t中\t検査\tR1\t派生\nD1\t要素\tシステム設計書\t\t\tR1\t満たす',
     options: [] },
+  journey: { label: 'ユーザージャーニー', hint: '1 行が 1 つの場面（タスク）です。満足度は 1〜5。セクションの欄が空なら、直前のセクションの続きです。担当者は、読点・カンマで区切って複数書けます。表題は、下の「表題」に書きます。',
+    table: true, roles: [['section', 'セクション', 1], ['task', 'タスク', 0], ['score', '満足度（1〜5）', 1], ['actors', '担当者（読点・カンマで区切る）', 1]], title: true,
+    sample: 'セクション\tタスク\t満足度\t担当者\n通勤\t電車に乗る\t2\t私\n通勤\tコーヒーを買う\t4\t私\n仕事\t会議に出る\t3\t私、同僚\n仕事\t資料を書く\t5\t私\n帰宅\t夕食を作る\t4\t私、家族',
+    options: [] },
+  treemap: { label: 'ツリーマップ', hint: '1 行が 1 つの項目です。「親」に、親の項目の名前を書くと、その中に入ります（空なら最上位）。値は、いちばん下の項目に書きます（面積になります）。親の項目は、別の行に書きます。表題は、下の「表題」に書きます。',
+    table: true, roles: [['name', '名前', 0], ['parent', '親（親の項目の名前。空なら最上位）', 1], ['value', '値（いちばん下の項目だけ）', 1]], title: true,
+    sample: '名前\t親\t値\n支出\t\t\n住居\t支出\t\n家賃\t住居\t90000\n光熱費\t住居\t15000\n食費\t支出\t45000\n交通\t支出\t12000',
+    options: [] },
+  packet: { label: 'パケット図', hint: '1 行が 1 つの欄です。開始ビットと終了ビット（空なら 1 ビット）を書きます。開始ビットの順に並べ替え、空いているビットは「（空き）」で埋めます。重なる欄は読み飛ばします。表題は、下の「表題」に書きます。',
+    table: true, roles: [['start', '開始ビット', 0], ['end', '終了ビット（空なら 1 ビット）', 1], ['name', '名前', 1]], title: true,
+    sample: '開始ビット\t終了ビット\t名前\n0\t15\t送信元ポート\n16\t31\t宛先ポート\n32\t47\t長さ\n48\t63\tチェックサム',
+    options: [] },
   usecase: { label: 'ユースケース図', hint: 'Mermaid 12 で描く図です。1 行が、アクターとユースケースの 1 組です。「関連のラベル」と「関連の線」（矢印・線・逆矢印・丸・ばつ）は、アクターとユースケースを結ぶ線に付きます。「関係」と「関係先」に別のユースケースを書くと、点線で結びます（含む・拡張する は、この行のユースケース→関係先、拡張される は、関係先→この行）。「形」と「ノート」は、アクターを書いた行ではアクターに、アクターを空にした行ではユースケースに付きます（同じものは、最初に書いた形）。「システム」を書くと、その境界の中に置きます。',
     table: true, needs12: true, roles: [['actor', 'アクター', 1], ['case', 'ユースケース', 0], ['system', 'システム（境界）', 1], ['llabel', '関連のラベル', 1], ['ltype', '関連の線（空なら矢印）', 1], ['rel', '関係（含む・拡張する・拡張される）', 1], ['target', '関係先（別のユースケース）', 1], ['shape', '形（アクターの行はアクターの形、アクターが空の行はユースケースの形）', 1], ['note', 'ノート（アクターの行はアクターに、アクターが空の行はユースケースに付く）', 1]],
     sample: 'アクター\tユースケース\tシステム\t関連のラベル\t関連の線\t関係\t関係先\t形\tノート\n利用者\t注文する\t通販システム\t注文を出す\t\t含む\t支払う\t\t\n利用者\t注文を取り消す\t通販システム\t\t線\t\t\t\t\n管理者\t在庫を管理する\t通販システム\t\t\t\t\tシルエット\t\n\t注文する\t通販システム\t\t\t拡張される\tクーポンを使う\t\t在庫を確認してから確定\n\t在庫を管理する\t通販システム\t\t\t\t\t四角\t',
@@ -506,6 +520,7 @@ const COLUMN_CHOICES = {
   agentflow: { shape: ['入力', '作業', '道具', '判断', '資料', '実行'] },
   class: { rel: ['継承', '実現', '関連', '依存', '集約', 'コンポジション', 'リンク'] },
   er: { key: ['主キー', '外部キー', '一意'], rel: ['1対1', '0または1対1', '1対0または1', '0または1対0または1', '1対多', '1対多（1以上）', '0または1対多', '多対多'] },
+  journey: { score: ['1', '2', '3', '4', '5'] },
   usecase: { ltype: ['矢印', '線', '逆矢印', '丸', 'ばつ'], rel: ['含む', '拡張する', '拡張される'], shape: UC_ACTOR_SHAPES.concat(UC_CASE_SHAPES.filter(v => !UC_ACTOR_SHAPES.includes(v))) },
   architecture: { icon: ['クラウド', 'データベース', 'ディスク', 'インターネット', 'サーバー'] },
 };
@@ -602,7 +617,7 @@ function buildCols(a) {
     $('colNote').hidden = true;
     if (KINDS[kind].fixed) {            // 列の役割が決まっている図は、選ばせない（並びで読む）
       $('colNote').hidden = false; $('colNoteBody').textContent = KINDS[kind].fixedText || KINDS[kind].fixedHeads.map((h, i) => (i + 1) + ' 列目＝' + h).join('\n');
-      applyHeaderClass(); regenerate(); return;
+      pendingCols = null; applyHeaderClass(); regenerate(); return;
     }
     for (const [role, label, optional, need] of KINDS[kind].roles) {
       const row = document.createElement('label'); row.className = 'row';
@@ -620,9 +635,11 @@ function buildCols(a) {
       if (auto === -1) auto = null;
       const keep = old[role] !== undefined && (old[role] === '' ? !!optional : (Number(old[role]) < names.length && usable(Number(old[role]))));
       sel.value = keep ? old[role] : (auto === null || auto === undefined ? '' : String(auto));
+      if (pendingCols && pendingCols[role] !== undefined && [...sel.options].some(x => x.value === String(pendingCols[role]) && !x.disabled)) sel.value = String(pendingCols[role]);   // 読み込んだ入力の、列の選び
       sel.onchange = () => { updateGridHeads(); regenerate(); };
       row.appendChild(sel); box.appendChild(row);
     }
+    pendingCols = null;
     applyHeaderClass(); updateGridHeads();
     regenerate();
   });
@@ -809,10 +826,57 @@ async function save(kindName, name, text) {
 }
 $('btnCopy').onclick = async () => { status((await api.copy_text($('code').value)) ? 'コードをコピーしました' : 'コピーできませんでした', 4000); };
 $('btnCopyMd').onclick = async () => { status((await api.copy_text(fence($('code').value))) ? 'Markdown 用にコピーしました（```mermaid で囲んでいます）' : 'コピーできませんでした', 4000); };
-$('btnSaveMmd').onclick = () => save('mmd', 'diagram.mmd', $('code').value + '\n');
-$('btnSaveMd').onclick = () => save('md', 'diagram.md', fence($('code').value));
+// 保存するファイルの名前は、表題があれば表題、なければ図の種類の名前（毎回の改名を減らす）
+function baseName() {
+  const d = KINDS[kind], t = d.title ? $('title').value.trim() : '';
+  let n = (t || d.label.replace(/[（(].*$/, '')).replace(/[\\/:*?"<>|\r\n\t]/g, '_').replace(/[. ]+$/, '').slice(0, 80).trim();
+  return n || 'diagram';
+}
+// 入力データ（表・表題・オプション・列の選び）を、ファイルへ保存・読み込む。種別の印（format）と図の種類を入れて、別のファイルや別の図のデータを読み込まないようにする
+const INPUT_CONTROLS = ['dir', 'shape', 'icons', 'decide', 'term', 'folder', 'depth', 'dirsOnly', 'hasHeader', 'pUnit', 'pUnitPos', 'pHole', 'pText', 'pLegend', 'pShow', 'gFont', 'gBar', 'gGap'];
+let pendingCols = null;
+function inputSnapshot() {
+  saveText();
+  const d = KINDS[kind], controls = {}, cols = {};
+  for (const id of INPUT_CONTROLS) { const el = $(id); controls[id] = el.type === 'checkbox' ? el.checked : el.value; }
+  document.querySelectorAll('#cols select').forEach(s => { cols[s.dataset.role] = s.value; });
+  return { format: 'HandyDiagram-input', version: 1, kind, kindLabel: d.label, title: $('title').value,
+    text: d.table ? $('txt').value : d.outline ? $('txtOutline').value : '', controls, xopts: Object.assign({}, xvals[kind] || {}, readX()), columns: cols };
+}
+function currentInputText(k) { const d = KINDS[k]; return k === kind ? (d.table ? $('txt').value : d.outline ? $('txtOutline').value : '') : texts[k]; }
+async function saveInput() {
+  await save('json', baseName() + '.json', JSON.stringify(inputSnapshot(), null, 2) + '\n');
+}
+async function loadInput() {
+  const r = await api.open_input();
+  if (r.error) { status(r.error, 8000); return; }
+  if (!r.path) return;
+  const o = r.data, k = o.kind;
+  if (!KINDS[k]) { status('知らない種類の図のデータです（' + k + '）', 8000); return; }
+  const cur = currentInputText(k), d = KINDS[k];
+  if ((d.table || d.outline) && cur !== undefined && cur.trim() !== '' && cur !== d.sample &&
+      !confirm((k === kind ? '「' + d.label + '」の' : 'ファイルは「' + d.label + '」のデータです。その図に切り替えて、') + 'いまの入力を、ファイルの内容で置き換えます。よろしいですか？')) return;
+  titles[k] = o.title || '';
+  if (d.table || d.outline) texts[k] = o.text || '';
+  xvals[k] = Object.assign({}, o.xopts || {});
+  pendingCols = o.columns || null;
+  selectKind(k);
+  for (const [id, v] of Object.entries(o.controls || {})) {
+    const el = INPUT_CONTROLS.includes(id) ? $(id) : null; if (!el) continue;
+    if (el.type === 'checkbox') el.checked = !!v;
+    else if (el.tagName !== 'SELECT' || [...el.options].some(x => x.value === String(v))) el.value = v;
+  }
+  if (o.controls && 'hasHeader' in o.controls) { headerTouched = true; $('hasHeader').checked = !!o.controls.hasHeader; }
+  updateOptionState();
+  regenerate();
+  status('読み込みました: ' + r.path, 8000);
+}
+$('btnSaveInput').onclick = saveInput;
+$('btnLoadInput').onclick = loadInput;
+$('btnSaveMmd').onclick = () => save('mmd', baseName() + '.mmd', $('code').value + '\n');
+$('btnSaveMd').onclick = () => save('md', baseName() + '.md', fence($('code').value));
 $('btnSaveSvg').onclick = async () => {
-  try { await save('svg', 'diagram.svg', await svgForExport()); } catch (e) { status('SVG にできませんでした: ' + ((e && e.message) || e), 8000); }
+  try { await save('svg', baseName() + '.svg', await svgForExport()); } catch (e) { status('SVG にできませんでした: ' + ((e && e.message) || e), 8000); }
 };
 // SVG を、PNG の画像にする（白い背景。scale は倍率）。書き出し用の SVG（文字が foreignObject でないもの）を、画像として読み込み、canvas に描く
 async function pngForExport(scale) {
@@ -833,7 +897,7 @@ async function pngForExport(scale) {
 $('btnSavePng').onclick = async () => {
   try {
     const p = await pngForExport(Number($('pngScale').value) || 2);
-    const r = await api.save_bytes('png', 'diagram.png', p.data);
+    const r = await api.save_bytes('png', baseName() + '.png', p.data);
     if (r.error) status(r.error, 8000); else if (r.path) status('保存しました（' + p.width + ' × ' + p.height + ' px）: ' + r.path, 8000);
   } catch (e) { status('PNG にできませんでした: ' + ((e && e.message) || e), 8000); }
 };

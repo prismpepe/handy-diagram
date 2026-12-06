@@ -393,3 +393,45 @@ def test_エージェントフロー_失敗時の線():
     rows = [["書く", "作業", "調べる", "", "指針"], ["調べる", "道具", "", "書く", ""], ["指針", "資料", "", "", ""]]
     code, warns = G2.agentflow(rows, None, 0, 1, 2, 4, "TB", 3)
     assert "p1 --> p2" in code and "p2 --x p1" in code and "p1 -.- p3" in code and not warns
+
+
+def test_ユーザージャーニー():
+    rows = [["通勤", "電車:乗る", "4", "私、猫"], ["", "歩く", "9", ""], ["帰宅", "寝る", "", ""], ["", "", "3", ""]]
+    code, warns = G2.journey(rows, 0, 1, 2, 3, "私の一日")
+    assert code.splitlines()[:3] == ["journey", "  title 私の一日", "  section 通勤"]
+    assert "    電車：乗る: 4: 私, 猫" in code and "    歩く: 5" in code and "    寝る: 3" in code and code.count("section") == 2
+    assert len(warns) == 3                                            # 範囲外・満足度が空・タスクが空
+    assert "x #35;1 y#59;z: 3" in G2.journey([["", "x #1 y;z", "3", ""]], 0, 1, 2, 3)[0]       # 「#」「;」は、文字コードにする
+
+
+def test_ツリーマップ():
+    rows = [["支出", "", ""], ["住居", "支出", ""], ["家賃", "住居", "90,000"], ["食費", "支出", "4.5"], ["迷子", "いない親", "1"], ["A", "B", ""], ["B", "A", ""]]
+    code, warns = G2.treemap(rows, 0, 1, 2, "家計")
+    lines = code.splitlines()
+    assert lines[:2] == ["treemap-beta", "  title 家計"]
+    assert '    "住居"' in lines and '      "家賃": 90000' in lines and '    "食費": 4.5' in lines and '  "迷子": 1' in lines
+    assert "A" not in code.replace("treemap-beta", "") and any("輪" in w for w in warns) and any("いない親" in w for w in warns)
+
+
+def test_パケット図_並べ替えと空きと重なり():
+    rows = [["16", "31", "宛先"], ["0", "15", "送信元"], ["40", "", "フラグ"], ["20", "22", "重なり"], ["x", "", "壊れ"]]
+    code, warns = G2.packet(rows, 0, 1, 2, "UDP")
+    assert code.splitlines() == ["packet-beta", "  title UDP", '  0-15: "送信元"', '  16-31: "宛先"', '  32-39: "（空き）"', '  40: "フラグ"']
+    assert any("重なる" in w for w in warns) and any("空いている" in w for w in warns) and any("開始ビット" in w for w in warns)
+
+
+def test_入力データのファイル_種別と版を確かめる():
+    ok = '{"format": "HandyDiagram-input", "version": 1, "kind": "gantt", "text": "x"}'
+    d, err = app.parse_project(ok)
+    assert err == "" and d["kind"] == "gantt"
+    for bad in ["{", '{"a": 1}', '[1]', '{"format": "HandyDiagram-input", "version": 99, "kind": "gantt"}',
+                '{"format": "HandyDiagram-input", "version": 1}', '{"format": "other", "version": 1, "kind": "gantt"}']:
+        assert app.parse_project(bad)[1] != "", bad
+
+
+def test_新しい図は_入口から描ける():
+    T = "\t"
+    for k, text, head in (("journey", "通勤" + T + "電車" + T + "3" + T + "私\n", "journey"), ("treemap", "A" + T + T + "\nB" + T + "A" + T + "3\n", "treemap-beta"),
+                          ("packet", "0" + T + "7" + T + "x\n", "packet-beta")):
+        r = gen(k, text, {n: i for i, n in enumerate({"journey": ["section", "task", "score", "actors"], "treemap": ["name", "parent", "value"], "packet": ["start", "end", "name"]}[k])})
+        assert r["error"] == "" and r["code"].startswith(head), (k, r)

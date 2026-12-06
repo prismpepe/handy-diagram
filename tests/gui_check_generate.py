@@ -372,10 +372,10 @@ def drive():
     N, T = chr(10), chr(9)
     # ---- その 2 の図: すべての種類が、サンプルで描け、特殊な文字を入れても描ける（12 でだけ描ける図は、12 で）
     NEW = ['mindmap', 'ishikawa', 'sequence', 'class', 'state', 'quadrant', 'requirement', 'usecase', 'agentflow',
-           'xychart', 'kanban', 'architecture', 'radar', 'venn', 'er']
+           'xychart', 'kanban', 'architecture', 'radar', 'venn', 'er', 'journey', 'treemap', 'packet']
     HEAD = {'mindmap': 'mindmap', 'ishikawa': 'ishikawa-beta', 'sequence': 'sequenceDiagram', 'class': 'classDiagram', 'state': 'stateDiagram-v2',
             'quadrant': 'quadrantChart', 'requirement': 'requirementDiagram', 'usecase': 'usecase-beta', 'agentflow': 'agentflow',
-            'xychart': 'xychart-beta', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta', 'er': 'erDiagram'}
+            'xychart': 'xychart-beta', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta', 'er': 'erDiagram', 'journey': 'journey', 'treemap': 'treemap-beta', 'packet': 'packet-beta'}
     for k in NEW:
         tab(k)
         ok = wait("(function(){ const c = document.getElementById('code').value; return c.indexOf('%s') >= 0 && document.querySelectorAll('#preview svg').length >= 1; })()" % HEAD[k], 40)
@@ -400,6 +400,9 @@ def drive():
         'architecture': 'Web [本番] (A)' + T + 'サーバー' + T + 'グループ "1" (x)' + T + 'DB: 1' + N + 'DB: 1' + T + 'データベース' + T + 'グループ "1" (x)' + T + N,
         'radar': '国語 (A) "x"' + T + '80' + T + '60' + N + '数学 [b]' + T + '70' + T + '95' + N + '英語: c' + T + '90' + T + '75' + N,
         'er': '顧客 (A)' + T + 'int' + T + 'ID "x"' + T + '主キー' + T + '説明 "q" #1; (x)' + T + '注文 [b]' + T + '1対多' + T + 'ラベル: "y"' + N,
+        'journey': '通勤 (A)' + T + '電車: 乗る "x" #1' + T + '4' + T + '私、猫' + N + T + '歩く [b]' + T + '9' + T + N,
+        'treemap': '支出 "A" (x)' + T + T + N + '家賃: 1 #2' + T + '支出 "A" (x)' + T + '100' + N,
+        'packet': '0' + T + '15' + T + '送信元 "x" (A): #1' + N + '40' + T + T + 'フラグ [b]' + N,
         'venn': 'A "x"' + T + '集合 (A) "q"' + T + '20' + N + 'B' + T + '集合 B' + T + '15' + N + 'A "x",B' + T + '共通 #1: x' + T + '5' + N,
     }
     for k in NEW:
@@ -463,6 +466,36 @@ def drive():
     js("document.getElementById('code').value = 'flowchart LR\\n  A --> \\n  B[[['; document.getElementById('code').dispatchEvent(new Event('input')); null")
     wait("!!document.getElementById('perr')", 20)
     check("手で直したコードが読めないときは、エラーを出す（図は消える）", [state()['err'], state()['svg']], [True, 0])
+
+    # 入力の保存・読み込み: ファイル名・種別の印・図の種類の切り替え・オプションの復元
+    js("window.confirm = () => true; null")
+    tab('quadrant'); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    js("document.getElementById('title').value = '四半期の施策'; document.getElementById('title').dispatchEvent(new Event('input')); null")
+    js("(function(){ const el = document.querySelector('[data-xid=x_left]'); el.value = '手間が小さい'; el.dispatchEvent(new Event('input')); })(); null")
+    js("document.getElementById('txt').value = " + json.dumps('名前' + T + 'X' + T + 'Y' + N + '保存の確認' + T + '4' + T + '6') + "; document.getElementById('txt').dispatchEvent(new Event('input')); null")
+    check("保存の名前: 表題があれば、表題", js("baseName()"), '四半期の施策')
+    js("document.getElementById('title').value = ''; null")
+    check("保存の名前: 表題が空なら、図の種類の名前", js("baseName()"), '象限図')
+    js("document.getElementById('title').value = 'a/b:c*d?e'; null")
+    check("保存の名前: ファイル名に使えない文字は、取り除く", js("baseName()"), 'a_b_c_d_e')
+    js("document.getElementById('title').value = '四半期の施策'; null")
+    js("window.__snap = inputSnapshot(); null")
+    snap = json.loads(js("JSON.stringify(window.__snap)"))
+    check("保存: 種別の印・版・図の種類が入る", [snap['format'], snap['version'], snap['kind'], '保存の確認' in snap['text'], snap['xopts'].get('x_left')], ['HandyDiagram-input', 1, 'quadrant', True, '手間が小さい'])
+    tab('kanban'); wait("document.getElementById('code').value.indexOf('kanban') >= 0", 30)
+    js("api.open_input = async () => ({ path: 'mock.json', data: window.__snap }); loadInput(); null")
+    wait("kind === 'quadrant' && document.getElementById('txt').value.indexOf('保存の確認') >= 0 && document.getElementById('code').value.indexOf('保存の確認') >= 0", 30)
+    time.sleep(1)
+    check("読み込み: 図の種類が切り替わり、表・表題・オプションが戻る", [js("kind"), js("document.getElementById('title').value"), js("document.querySelector('[data-xid=x_left]').value"), '手間が小さい' in js("document.getElementById('code').value")], ['quadrant', '四半期の施策', '手間が小さい', True])
+    js("api.open_input = async () => ({ path: 'mock.json', data: { format: 'HandyDiagram-input', version: 1, kind: 'ない図', text: '' } }); loadInput(); null")
+    time.sleep(1)
+    check("読み込み: 知らない種類のデータは、図を切り替えず、知らせる", [js("kind"), '知らない' in js("document.getElementById('status').textContent")], ['quadrant', True])
+
+    # ユーザージャーニー: 「#」「;」は、文字コードにしても、図には、そのまま出る
+    tab('journey'); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    js("document.getElementById('hasHeader').checked = false; headerTouched = true; document.getElementById('txt').value = " + json.dumps('A' + T + '案件 #1; 確認' + T + '4' + T + '私') + "; document.getElementById('txt').dispatchEvent(new Event('input')); null")
+    wait("document.getElementById('code').value.indexOf('#35;') >= 0 && document.querySelectorAll('#preview svg').length >= 1", 30); time.sleep(1)
+    check("ユーザージャーニー: 「#」「;」を含む語が、図の中でも、そのまま読める", [state()['err'], '案件 #1; 確認' in js("document.getElementById('preview').textContent")], [False, True])
 
     # SVG 書き出し（portable: foreignObject を使わない）
     tab('flowchart')

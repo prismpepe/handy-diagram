@@ -1205,3 +1205,158 @@ def venn(rows, sets, name_label=None, size=None, title="", fill=None, stroke=Non
     if not ids:
         warns.append("描ける集合がありません")
     return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- ユーザージャーニー
+def _one_line(text):
+    return re.sub(r"\s+", " ", str(text)).strip()
+
+
+def _jtext(text):
+    """ユーザージャーニーの文字。「:」は区切りなので全角にし、「#」「;」は構文を壊すので、文字コード（#35; #59;）にする（図には、そのまま出る）。"""
+    return re.sub(r"[#;]", lambda m: "#%d;" % ord(m.group()), _one_line(text).replace(":", "："))
+
+
+def journey(rows, section, task, score=None, actors=None, title=""):
+    """各行が 1 つの場面（タスク）。満足度は 1〜5（空・読めない値は 3、範囲外は丸める）。担当者は、読点・カンマで区切る。
+    セクションの欄が空なら、直前のセクションの続き。"""
+    warns, out, last = [], ["journey"], None
+    t = _jtext(title)
+    if t:
+        out.append("  title " + t)
+    n = 0
+    for no, row in enumerate(rows, 1):
+        k = _jtext(_cell(row, task))
+        if not k:
+            warns.append("%d 行目: タスクが空なので、読み飛ばしました" % no)
+            continue
+        sec = _jtext(_cell(row, section))
+        if sec and sec != last:
+            out.append("  section " + sec)
+            last = sec
+        raw = _cell(row, score)
+        v = _num(raw) if raw else None
+        if v is None:
+            warns.append("%d 行目（%s）: 満足度%s、3 にしました（1〜5 の数）" % (no, k, "「%s」を読めないので" % raw if raw else "が空なので"))
+            v = 3
+        elif not 1 <= v <= 5:
+            warns.append("%d 行目（%s）: 満足度「%s」は 1〜5 の範囲外なので、丸めました" % (no, k, raw))
+        v = min(5, max(1, int(round(v))))
+        who = [_jtext(w) for w in re.split(r"[、,，;；/／]", _cell(row, actors)) if w.strip()]
+        out.append("    %s: %d%s" % (k, v, (": " + ", ".join(who)) if who else ""))
+        n += 1
+    if not n:
+        warns.append("描けるタスクがありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- ツリーマップ
+def treemap(rows, name, parent=None, value=None, title=""):
+    """各行が 1 つの項目（名前・親・値）。親が空なら最上位。値は、いちばん下の項目に書く（面積になる）。
+    親の項目は、別の行に書く（親の項目の行は、値を空にする）。"""
+    warns, order, par, val = [], [], {}, {}
+    for no, row in enumerate(rows, 1):
+        n = _one_line(_cell(row, name))
+        if not n:
+            warns.append("%d 行目: 名前が空なので、読み飛ばしました" % no)
+            continue
+        if n in par:
+            warns.append("%d 行目（%s）: 同じ名前が 2 回出てきます（後のほうを読み飛ばしました）" % (no, n))
+            continue
+        par[n] = _one_line(_cell(row, parent))
+        order.append(n)
+        raw = _cell(row, value)
+        if raw:
+            v = _num(raw)
+            if v is None or v < 0:
+                warns.append("%d 行目（%s）: 値「%s」を読めないので、値なしにしました（0 以上の数）" % (no, n, raw))
+            else:
+                val[n] = v
+    kids = {}
+    for n in order:
+        p = par[n]
+        if p and p not in par:
+            warns.append("「%s」の親「%s」が、表の中にありません（最上位にしました）" % (n, p))
+            p = ""
+        par[n] = p
+        kids.setdefault(p, []).append(n)
+    # 親をたどって輪になるもの（A の親が B、B の親が A）は描けない
+    seen_ok, loop = set(), set()
+    for n in order:
+        path, cur = [], n
+        while cur and cur not in seen_ok and cur not in path:
+            path.append(cur)
+            cur = par[cur]
+        if cur and cur in path:
+            loop.update(path[path.index(cur):])
+        seen_ok.update(path)
+    for n in order:
+        if n in loop:
+            warns.append("「%s」は、親をたどると輪になるので、読み飛ばしました" % n)
+    out = ["treemap-beta"]
+    t = _one_line(title)
+    if t:
+        out.append("  title " + t)
+
+    def q(s):
+        return '"%s"' % s.replace('"', "'")
+
+    def emit(n, depth):
+        pad = "  " * (depth + 1)
+        ch = [c for c in kids.get(n, []) if c not in loop]
+        if ch:
+            if n in val:
+                warns.append("「%s」は、中に項目があるので、値を使いません（値は、いちばん下の項目に書きます）" % n)
+            out.append(pad + q(n))
+            for c in ch:
+                emit(c, depth + 1)
+        else:
+            if n in val:
+                v = val[n]
+                out.append("%s%s: %s" % (pad, q(n), ("%d" % v) if v == int(v) else ("%g" % v)))
+            else:
+                warns.append("「%s」は、値がありません（面積が決まりません）" % n)
+                out.append(pad + q(n))
+    tops = [c for c in kids.get("", []) if c not in loop]
+    for n in tops:
+        emit(n, 0)
+    if not tops:
+        warns.append("描ける項目がありません")
+    return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- パケット図
+def packet(rows, start, end=None, name=None, title=""):
+    """各行が 1 つの欄（開始ビット・終了ビット・名前）。終了ビットが空なら 1 ビット。ビットは 0 から途切れずに並べる必要があるので、
+    開始ビットの順に並べ替え、空いている範囲は「（空き）」で埋める（警告に出す）。重なる欄は、読み飛ばす。"""
+    warns, fields = [], []
+    for no, row in enumerate(rows, 1):
+        s = _num(_cell(row, start))
+        if s is None or s < 0 or s != int(s):
+            warns.append("%d 行目: 開始ビット「%s」を読めないので、読み飛ばしました（0 以上の整数）" % (no, _cell(row, start)))
+            continue
+        raw = _cell(row, end)
+        e = _num(raw) if raw else s
+        if e is None or e < s or e != int(e):
+            warns.append("%d 行目: 終了ビット「%s」を読めないので、読み飛ばしました（開始以上の整数）" % (no, raw))
+            continue
+        fields.append((int(s), int(e), _one_line(_cell(row, name)) or "（名前なし）", no))
+    fields.sort()
+    out = ["packet-beta"]
+    t = _one_line(title)
+    if t:
+        out.append("  title " + t)
+    nxt, n = 0, 0
+    for s, e, nm, no in fields:
+        if s < nxt:
+            warns.append("%d 行目（%s）: ビット %d〜%d が、前の欄と重なるので、読み飛ばしました" % (no, nm, s, e))
+            continue
+        if s > nxt:
+            warns.append("ビット %d〜%d が空いているので、「（空き）」で埋めました" % (nxt, s - 1))
+            out.append('  %s: "（空き）"' % (("%d-%d" % (nxt, s - 1)) if s - 1 > nxt else str(nxt)))
+        out.append('  %s: "%s"' % (("%d-%d" % (s, e)) if e > s else str(s), nm.replace('"', "'")))
+        nxt = e + 1
+        n += 1
+    if not n:
+        warns.append("描ける欄がありません")
+    return "\n".join(out), warns
