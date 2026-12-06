@@ -1539,26 +1539,6 @@ def block(text, x=None):
     return chr(10).join(out), warns
 
 
-LEGACY_BETA = ("block", "packet", "sankey", "xychart", "agentflow")          # 公式は -beta なし。古い Mermaid では -beta が要る
-
-
-def with_beta(code):
-    """コードの先頭行の図の種類に -beta を付ける（古い Mermaid 向け）。前置きの設定（--- … ---）と、コメント行は飛ばす。"""
-    lines, front = code.split(chr(10)), False
-    for i, ln in enumerate(lines):
-        t = ln.strip()
-        if t == "---":
-            front = not front
-            continue
-        if front or not t or t.startswith("%%"):
-            continue
-        head, _, rest = ln.partition(" ")
-        if head in LEGACY_BETA:
-            lines[i] = head + "-beta" + ((" " + rest) if rest else "")
-        break
-    return chr(10).join(lines)
-
-
 # ---------------------------------------------------------------- C4 図
 C4_KINDS = {"人": ("Person", False), "外部の人": ("Person_Ext", False), "システム": ("System", False), "外部システム": ("System_Ext", False),
             "システムdb": ("SystemDb", False), "外部システムdb": ("SystemDb_Ext", False),
@@ -2049,6 +2029,15 @@ def _wq(s):
     return '"%s"' % _one_line(s).replace('"', "'")
 
 
+def _wardley_offset(text):
+    """ラベルの位置（横, 縦）。「-30, 10」「-30 10」「-30、10」。2 つの整数に読めなければ None。"""
+    parts = [p for p in re.split(r"[,、\s]+", unicodedata.normalize("NFKC", str(text)).strip()) if p]
+    if len(parts) != 2:
+        return None
+    a, b = _num(parts[0]), _num(parts[1])
+    return None if a is None or b is None else (int(round(a)), int(round(b)))
+
+
 def _wardley_stages(text, warns):
     """段階の名前（「->」か「→」で区切る。「名前 / 別名」で 2 段書き、「名前@0.3」で境界の位置）を、引用符つきの書き方へ。日本語は、引用符が要る。"""
     parts = [p.strip() for p in re.split(r"->|→", unicodedata.normalize("NFKC", text).replace("－>", "->")) if p.strip()]
@@ -2067,7 +2056,7 @@ def _wardley_stages(text, warns):
     return " -> ".join(out)
 
 
-def wardley(rows, op, name=None, vis=None, evo=None, to=None, style=None, label=None, how=None, inertia=None, title="", x=None):
+def wardley(rows, op, name=None, vis=None, evo=None, to=None, style=None, label=None, how=None, inertia=None, lpos=None, title="", x=None):
     """ウォードリーマップ。1 行が 1 つの要素（コンポーネント・アンカー・つなぎ・進化・注記・加速・減速・注釈・パイプライン）。
     位置は 0〜1（見える度は上ほど大きく、進化は右ほど大きい）。x: width・height・stages（段階の名前。「->」か「→」で区切る）。"""
     warns = []
@@ -2083,7 +2072,7 @@ def wardley(rows, op, name=None, vis=None, evo=None, to=None, style=None, label=
 
     for no, row in enumerate(rows, 1):
         raw = _cell(row, op)
-        cells = [_cell(row, i) for i in (name, vis, evo, to, style, label, how, inertia) if i is not None]
+        cells = [_cell(row, i) for i in (name, vis, evo, to, style, label, how, inertia, lpos) if i is not None]
         if not raw:
             if any(cells):
                 warns.append("%d 行目: 種類が空なので、読み飛ばしました" % no)
@@ -2108,6 +2097,13 @@ def wardley(rows, op, name=None, vis=None, evo=None, to=None, style=None, label=
                 anchors.append("anchor %s [%s, %s]" % (_wq(n), v, e))
                 continue
             line = "component %s [%s, %s]" % (_wq(n), v, e)
+            lp_raw = _cell(row, lpos)
+            if lp_raw:
+                lp = _wardley_offset(lp_raw)
+                if lp:
+                    line += " label [%d, %d]" % lp
+                else:
+                    warns.append("%d 行目: ラベルの位置「%s」を読めないので、付けませんでした（「-30, 10」のように、横と縦の 2 つの数。右・下が正）" % (no, lp_raw))
             h_raw = _cell(row, how)
             if h_raw:
                 h = WARDLEY_HOW.get(unicodedata.normalize("NFKC", h_raw).strip().lower())
@@ -2193,6 +2189,14 @@ def wardley(rows, op, name=None, vis=None, evo=None, to=None, style=None, label=
     stages = _wardley_stages(str(_opt(x, "stages", "")), warns)
     if stages:
         head.append("evolution %s" % stages)
+    ap = str(_opt(x, "annos_pos", "")).strip()
+    if annos and ap:
+        parts = [p for p in re.split(r"[,、\s]+", unicodedata.normalize("NFKC", ap)) if p]
+        vals = [_num(p) for p in parts]
+        if len(vals) == 2 and all(v is not None and 0 <= v <= 1 for v in vals):
+            annos.insert(0, "annotations [%s, %s]" % (_fmt(round(vals[0], 4)), _fmt(round(vals[1], 4))))
+        else:
+            warns.append("注釈の番号の位置「%s」は、「0.1, 0.9」のように、0〜1 の 2 つの数で書いてください（付けませんでした）" % ap)
     body = anchors + comps + pipe_lines + link_lines + evo_lines + forces + notes + annos
     if not (anchors or comps):
         warns.append("描けるコンポーネントがありません")

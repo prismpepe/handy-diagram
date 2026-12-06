@@ -41,7 +41,7 @@ TABLE2 = {
     "journey": (["task"], lambda b, h, c, t, x: G2.journey(b, c.get("section"), c["task"], c.get("score"), c.get("actors"), t)),
     "treemap": (["name"], lambda b, h, c, t, x: G2.treemap(b, c["name"], c.get("parent"), c.get("value"), t)),
     "gitgraph": (["op"], lambda b, h, c, t, x: G2.git_graph(b, c["op"], c.get("branch"), c.get("id"), c.get("src"), c.get("tag"), c.get("type"), c.get("order"), x)),
-    "wardley": (["op"], lambda b, h, c, t, x: G2.wardley(b, c["op"], c.get("name"), c.get("vis"), c.get("evo"), c.get("to"), c.get("style"), c.get("label"), c.get("how"), c.get("inertia"), t, x)),
+    "wardley": (["op"], lambda b, h, c, t, x: G2.wardley(b, c["op"], c.get("name"), c.get("vis"), c.get("evo"), c.get("to"), c.get("style"), c.get("label"), c.get("how"), c.get("inertia"), c.get("lpos"), t, x)),
     "c4": (["name"], lambda b, h, c, t, x: G2.c4(b, c["name"], c.get("kind"), c.get("tech"), c.get("desc"), c.get("boundary"), c.get("to"), c.get("rlabel"), c.get("rtech"), t)),
     "c4dynamic": (["src", "dst"], lambda b, h, c, t, x: G2.c4_dynamic(b, c["src"], c["dst"], c.get("rlabel"), c.get("rtech"), c.get("skind"), c.get("dkind"), t)),
     "c4deploy": (["name"], lambda b, h, c, t, x: G2.c4_deployment(b, c["name"], c.get("kind"), c.get("parent"), c.get("tech"), c.get("desc"), c.get("to"), c.get("rlabel"), c.get("rtech"), t)),
@@ -110,10 +110,8 @@ def _with_root(items, title):
 
 def generate(kind, text, opts):
     """画面から呼ぶ中心の関数。{"code", "warnings", "error"} を返す。
-    opts の legacy_beta が真なら、公式で -beta の無い図（ブロック図・パケット図・サンキー図・XY チャート・エージェントフロー）の先頭行に -beta を付ける（古い Mermaid 向け）。"""
+    opts の theme が dark・forest・neutral・base なら、コードの先頭に、そのテーマの設定を足す。"""
     r = _generate(kind, text, opts)
-    if r.get("code") and (opts or {}).get("legacy_beta") in (True, "true", 1):
-        r["code"] = G2.with_beta(r["code"])
     if r.get("code"):
         r["code"] = G2.with_theme(r["code"], (opts or {}).get("theme"))
     return r

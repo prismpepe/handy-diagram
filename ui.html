@@ -225,7 +225,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     <div id="preview"><div id="empty">左で入力すると、ここに図が出ます。</div></div>
     <div id="vsplit" role="separator" aria-orientation="horizontal" title="ドラッグして、チャートとコードの高さを変えます（ダブルクリックで元の高さ）"></div>
     <div class="codebar">
-      <label class="mmver" title="古い Mermaid（ブロック図は 11.x 前半など）や、-beta を付ける書き方のツールで使うときに付けます。公式では -beta の無い図（ブロック図・パケット図・サンキー図・XY チャート・エージェントフロー）の、先頭行だけが変わります"><input type="checkbox" id="legacyBeta"> -beta を付ける</label><label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><label class="mmver" title="図の配色。自動は、OS の設定に合わせます（書き出す SVG・PNG は、デフォルトです）。デフォルト以外を選ぶと、コードの先頭にも書きます（貼り付け先でも同じ配色になります）。すべての図に効きます"><select id="mmTheme"><option value="auto">テーマ: 自動</option><option value="default">デフォルト</option><option value="dark">ダーク</option><option value="forest">フォレスト</option><option value="neutral">ニュートラル</option><option value="base">ベース</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
+      <label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><label class="mmver" title="図の配色。自動は、OS の設定に合わせます（書き出す SVG・PNG は、デフォルトです）。デフォルト以外を選ぶと、コードの先頭にも書きます（貼り付け先でも同じ配色になります）。すべての図に効きます"><select id="mmTheme"><option value="auto">テーマ: 自動</option><option value="default">デフォルト</option><option value="dark">ダーク</option><option value="forest">フォレスト</option><option value="neutral">ニュートラル</option><option value="base">ベース</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
       <span class="grow"></span>
       <button id="btnCopy">コードをコピー</button>
       <button id="btnCopyMd">Markdown 用にコピー</button>
@@ -351,11 +351,11 @@ Object.assign(KINDS, {
     table: true, roles: [['name', '名前', 0], ['parent', '親（親の項目の名前。空なら最上位）', 1], ['value', '値（いちばん下の項目だけ）', 1]], title: true,
     sample: '名前\t親\t値\n支出\t\t\n住居\t支出\t\n家賃\t住居\t90000\n光熱費\t住居\t15000\n食費\t支出\t45000\n交通\t支出\t12000',
     options: [] },
-  packet: { label: 'パケット図', hint: '1 行が 1 つの欄です。開始ビットと終了ビット（空なら 1 ビット）を書きます。開始ビットの順に並べ替え、空いているビットは「（空き）」で埋めます。重なる欄は読み飛ばします。表題は、入力欄の「表題」に書きます。',
+  packet: { label: 'パケット図', hint: '1 行が 1 つの欄です。開始ビットと終了ビット（空なら 1 ビット）を書きます。開始ビットの順に並べ替え、空いているビットは「（空き）」で埋めます。重なる欄は読み飛ばします。表題は、入力欄の「表題」に書きます。 古い Mermaid（11.x の前半など）や、-beta 付きの書き方のツールで使うときは、コードの先頭行の「packet」を「packet-beta」に書き換えてください。',
     table: true, roles: [['start', '開始ビット', 0], ['end', '終了ビット（空なら 1 ビット）', 1], ['name', '名前', 1]], title: true,
     sample: '開始ビット\t終了ビット\t名前\n0\t15\t送信元ポート\n16\t31\t宛先ポート\n32\t47\t長さ\n48\t63\tチェックサム',
     options: [] },
-  sankey: { label: 'サンキー図', hint: '1 行が 1 本の流れ（元から先へ、量）です。【名前は、半角の英数字・記号だけです。日本語は使えません】（描画ライブラリ Mermaid の制限です。日本語の行は、読み飛ばして警告に出します）。量は 0 以上の数です。',
+  sankey: { label: 'サンキー図', hint: '1 行が 1 本の流れ（元から先へ、量）です。【名前は、半角の英数字・記号だけです。日本語は使えません】（描画ライブラリ Mermaid の制限です。日本語の行は、読み飛ばして警告に出します）。量は 0 以上の数です。 古い Mermaid（11.x の前半など）や、-beta 付きの書き方のツールで使うときは、コードの先頭行の「sankey」を「sankey-beta」に書き換えてください。',
     table: true, roles: [['src', '元（半角の英数字・記号のみ）', 0], ['dst', '先（半角の英数字・記号のみ）', 0], ['value', '量（0 以上の数）', 0]],
     sample: 'Source\tTarget\tValue\nElectricity\tHome\t30\nElectricity\tFactory\t50\nGas\tHome\t20\nGas\tFactory\t10\nHome\tHeating\t35\nHome\tLighting\t15',
     options: [] },
@@ -363,11 +363,11 @@ Object.assign(KINDS, {
     table: true, needs12: true, roles: [['actor', 'アクター', 1], ['case', 'ユースケース', 0], ['system', 'システム（境界）', 1], ['llabel', '関連のラベル', 1], ['ltype', '関連の線（空なら矢印）', 1], ['rel', '関係（含む・拡張する・拡張される）', 1], ['target', '関係先（別のユースケース）', 1], ['shape', '形（アクターの行はアクターの形、アクターが空の行はユースケースの形）', 1], ['note', 'ノート（アクターの行はアクターに、アクターが空の行はユースケースに付く）', 1]],
     sample: 'アクター\tユースケース\tシステム\t関連のラベル\t関連の線\t関係\t関係先\t形\tノート\n利用者\t注文する\t通販システム\t注文を出す\t\t含む\t支払う\t\t\n利用者\t注文を取り消す\t通販システム\t\t線\t\t\t\t\n管理者\t在庫を管理する\t通販システム\t\t\t\t\tシルエット\t\n\t注文する\t通販システム\t\t\t拡張される\tクーポンを使う\t\t在庫を確認してから確定\n\t在庫を管理する\t通販システム\t\t\t\t\t四角\t',
     options: [] },
-  agentflow: { label: 'エージェントフロー', hint: 'Mermaid 12 で描く図です。1 行が 1 つのノードです。「フロー」を書くと、そのまとまり（エージェント）の中に置きます。形は、入力・作業・道具・判断・資料・実行。「次のノード」（実線の矢印）・「失敗時のノード」（×の線）・「参照するノード」（点線）には、別のノードかフローの名前を書きます。',
+  agentflow: { label: 'エージェントフロー', hint: 'Mermaid 12 で描く図です。1 行が 1 つのノードです。「フロー」を書くと、そのまとまり（エージェント）の中に置きます。形は、入力・作業・道具・判断・資料・実行。「次のノード」（実線の矢印）・「失敗時のノード」（×の線）・「参照するノード」（点線）には、別のノードかフローの名前を書きます。 古い Mermaid（11.x の前半など）や、-beta 付きの書き方のツールで使うときは、コードの先頭行の「agentflow」を「agentflow-beta」に書き換えてください。',
     table: true, needs12: true, roles: [['flow', 'フロー（エージェント）', 1], ['name', 'ノードの名前', 0], ['shape', '形', 1], ['next', '次のノード（実線の矢印）', 1], ['fail', '失敗時のノード（×の線）', 1], ['ref', '参照するノード（点線）', 1]],
     sample: 'フロー\tノードの名前\t形\t次のノード\t失敗時のノード\t参照するノード\n\t依頼\t入力\t下書きを書く\t\t\n執筆エージェント\t下書きを書く\t作業\t過去の記事を検索\t\t文体の指針\n執筆エージェント\t過去の記事を検索\t道具\t内容は十分か\t\t\n執筆エージェント\t内容は十分か\t判断\t公開\t下書きを書く\t\n執筆エージェント\t文体の指針\t資料\t\t\t\n\t公開\t実行\t\t\t',
     options: [{ id: 'direction', label: '向き', type: 'select', value: 'TB', choices: DIR_TB_LR }] },
-  xychart: { label: 'XY チャート', hint: '先頭の列が項目名、ほかの数値の列が、それぞれ 1 つの系列です。棒・折れ線を選べます。',
+  xychart: { label: 'XY チャート', hint: '先頭の列が項目名、ほかの数値の列が、それぞれ 1 つの系列です。棒・折れ線を選べます。 古い Mermaid（11.x の前半など）や、-beta 付きの書き方のツールで使うときは、コードの先頭行の「xychart」を「xychart-beta」に書き換えてください。',
     table: true, roles: [['label', '項目名の列', 0]], title: true,
     sample: '月\t売上\t利益\n1月\t120\t30\n2月\t150\t45\n3月\t180\t60\n4月\t160\t52',
     options: [
@@ -391,7 +391,7 @@ Object.assign(KINDS, {
     table: true, roles: [['column', '列', 0], ['card', 'カード', 0], ['assigned', '担当', 1], ['ticket', 'チケット', 1], ['priority', '優先度', 1]],
     sample: '列\tカード\t担当\tチケット\t優先度\n未着手\t設計書を書く\t田中\tDOC-1\t高\n未着手\t見積を取る\t佐藤\t\t\n作業中\t画面を作る\t鈴木\tUI-7\t最高\n完了\t要件を整理する\t田中\t\t低',
     options: [{ id: 'ticket_url', label: '共通の URL', type: 'text', value: '', placeholder: 'https://example.com/#TICKET#（チケットが番号のとき・任意）' }] },
-  block: { label: 'ブロック図', hint: 'ブロック図は、2 つの表で作ります。上の「配置」の表は、図の格子そのものです（セルに、下の「内容」の表のブロックの名前を入れます）。同じ名前が横に続くと、その幅になります。空のセルは、空きです。形を「グループ」にしたブロックは、枠になります（配置の表の上の選択で「グループ『名前』の中」を選ぶと、枠の中の配置を決められます）。形を矢印にすると、向きのある太い矢印のブロックになります（右・左・上・下・左右・上下。「矢印（右、下）」のように組み合わせてもかまいません。文字は、表示文字、空なら名前）。つなぎ先に別のブロックの名前を書くと、細い矢印で結びます（複数は読点で区切ります）。矢印にラベルを付けるときは、間に空きのセルを入れてください（ラベルが重なります）。ブロックの名前は、重ならないようにしてください（縦の結合はできません）。色は、色の名前か #rrggbb です。', layout: true,
+  block: { label: 'ブロック図', hint: 'ブロック図は、2 つの表で作ります。上の「配置」の表は、図の格子そのものです（セルに、下の「内容」の表のブロックの名前を入れます）。同じ名前が横に続くと、その幅になります。空のセルは、空きです。形を「グループ」にしたブロックは、枠になります（配置の表の上の選択で「グループ『名前』の中」を選ぶと、枠の中の配置を決められます）。形を矢印にすると、向きのある太い矢印のブロックになります（右・左・上・下・左右・上下。「矢印（右、下）」のように組み合わせてもかまいません。文字は、表示文字、空なら名前）。つなぎ先に別のブロックの名前を書くと、細い矢印で結びます（複数は読点で区切ります）。矢印にラベルを付けるときは、間に空きのセルを入れてください（ラベルが重なります）。ブロックの名前は、重ならないようにしてください（縦の結合はできません）。色は、色の名前か #rrggbb です。 古い Mermaid（11.x の前半など）や、-beta 付きの書き方のツールで使うときは、コードの先頭行の「block」を「block-beta」に書き換えてください。', layout: true,
     table: true, roles: [['name', 'ブロックの名前', 0], ['label', '表示文字（空なら名前）', 1], ['shape', '形', 1], ['color', '色（塗り）', 1], ['to', 'つなぎ先（矢印の先）', 1], ['elabel', '矢印のラベル（線の上の文字）', 1]],
     sample: '#配置\n画面\t要求\tAPI\t保存\tDB\n\t\t監視\t監視\t監視\n#配置:監視\nメトリクス\tログ\tアラート\n#内容\n画面\t\t四角\t薄緑\n要求\t\t矢印（右）\nAPI\t\t四角\t薄紫\tログ\t記録\n保存\t\t矢印（右）\nDB\t\tデータベース\t薄橙\n監視\t\tグループ\nメトリクス\nログ\nアラート' },
   c4: { label: 'C4 図', hint: '1 行が 1 つの要素です。種類は、人・システム・コンテナ・コンポーネントと、その外部版・DB 版から選びます。技術は、コンテナとコンポーネントだけに書けます。囲みに同じ名前を書いた要素は、1 つの枠でまとめます。つなぎ先に別の要素の名前を書くと、関係の線で結びます（複数は読点で区切ります。ラベルと技術は、その行の全部の線に付きます）。図の種類（コンテキスト・コンテナ・コンポーネント）は、要素の種類から決まります。名前は、重ならないようにしてください。',
@@ -422,11 +422,12 @@ Object.assign(KINDS, {
       { id: 'show_labels', label: 'コミットのID', type: 'check', value: true, text: 'コミットのIDを表示する' },
       { id: 'parallel', label: '並行のコミット', type: 'check', value: false, text: '並行のコミットを同じ位置に並べる', tip: '別のブランチのコミットを、時間の順にずらさず、同じ位置に並べます' }] },
   wardley: { label: 'ウォードリーマップ', hint: '1 行が 1 つの要素で、種類は、コンポーネント・アンカー・つなぎ・進化・注記・加速・減速・注釈・パイプラインです。位置は 0〜1 で書きます（見える度は、上ほど利用者に近く大きい。進化は、右ほど成熟して大きい）。「つなぎ」の行は、名前が元、つなぎ先が先です。「進化」の行は、名前のコンポーネントが、進化の列の位置へ動く予定を表します。「パイプライン」の行は、名前が子、つなぎ先が親のコンポーネントで、進化の列が子の位置です。注記・加速・減速・注釈は、名前が文言です。表題は、入力欄の「表題」に書きます。',
-    table: true, title: true, roles: [['op', '種類', 0], ['name', '名前（つなぎの元・進化の対象・パイプラインの子・注記などの文言）', 1], ['vis', '見える度（0〜1。上ほど大きい）', 1], ['evo', '進化（0〜1。右ほど大きい。進化の行では、動く先）', 1], ['to', 'つなぎ先（パイプラインの行では、親のコンポーネント）', 1], ['style', 'つなぎの種類（空なら依存）', 1], ['label', 'つなぎのラベル（流れの線に付ける文字）', 1], ['how', '調達（コンポーネントの調達の仕方）', 1], ['inertia', '慣性（あり、と書くと、変わりにくい印）', 1]],
+    table: true, title: true, roles: [['op', '種類', 0], ['name', '名前（つなぎの元・進化の対象・パイプラインの子・注記などの文言）', 1], ['vis', '見える度（0〜1。上ほど大きい）', 1], ['evo', '進化（0〜1。右ほど大きい。進化の行では、動く先）', 1], ['to', 'つなぎ先（パイプラインの行では、親のコンポーネント）', 1], ['style', 'つなぎの種類（空なら依存）', 1], ['label', 'つなぎのラベル（流れの線に付ける文字）', 1], ['how', '調達（コンポーネントの調達の仕方）', 1], ['inertia', '慣性（あり、と書くと、変わりにくい印）', 1], ['lpos', 'ラベルの位置（コンポーネントの文字をずらす。例: -30, 10）', 1]],
     sample: '種類\t名前\t見える度\t進化\tつなぎ先\tつなぎの種類\tつなぎのラベル\t調達\t慣性\nアンカー\t事業\t0.95\t0.63\nコンポーネント\tお茶\t0.79\t0.61\nコンポーネント\t茶葉\t0.63\t0.81\t\t\t\t購入\nコンポーネント\tお湯\t0.52\t0.80\nコンポーネント\tやかん\t0.43\t0.35\t\t\t\t自社開発\tあり\nコンポーネント\t電力\t0.10\t0.70\t\t\t\t市場\nつなぎ\t事業\t\t\tお茶\nつなぎ\tお茶\t\t\t茶葉\nつなぎ\tお茶\t\t\tお湯\nつなぎ\tお湯\t\t\tやかん\nつなぎ\tやかん\t\t\t電力\t流れ\t給電\n進化\tやかん\t\t0.62\n進化\t電力\t\t0.89\n注記\t電力の標準化で、やかんの進化が早まる\t0.30\t0.49',
     options: [
       { id: 'width', label: '幅', type: 'number', min: 300, max: 5000, value: '', unit: 'px（空なら既定の 1100）', placeholder: '1100' },
       { id: 'height', label: '高さ', type: 'number', min: 200, max: 5000, value: '', unit: 'px（空なら既定の 600）', placeholder: '600' },
+      { id: 'annos_pos', label: '注釈の番号の位置', type: 'text', value: '', placeholder: '0.1, 0.9', tip: '注釈の番号を、まとめて並べる位置です（見える度, 進化。0〜1）。空なら Mermaid の既定の位置です' },
       { id: 'stages', label: '進化の段階', type: 'text', value: '', placeholder: '原始 -> 独自 -> 製品 -> コモディティ', tip: '4 つを「->」か「→」で区切ります。「名前 / 別名」で 2 段書け、「名前@0.3」で境界の位置を決められます。空なら Mermaid の既定（Genesis・Custom・Product・Commodity）です' }] },
   radar: { label: 'レーダー', hint: '先頭の列が軸の名前（行が軸）、ほかの数値の列が、それぞれ 1 つの系列です。軸は 3 つ以上必要です。',
     table: true, roles: [['axis', '軸の名前の列', 0]], title: true,
@@ -458,7 +459,7 @@ const OPT_GROUPS = {
   sequence: [{ ids: ['autonumber', 'auto_activate'] }],
   state: [{ ids: ['direction', 'terminals'] }],
   architecture: [{ ids: ['direction', 'arrow'] }],
-  wardley: [{ ids: ['width', 'height'] }, { ids: ['stages'] }],
+  wardley: [{ ids: ['width', 'height'] }, { ids: ['stages', 'annos_pos'] }],
   gitgraph: [{ ids: ['direction', 'main_branch'] }, { ids: ['show_branches', 'show_labels', 'parallel'] }],
   er: [{ ids: ['direction', 'attr_mode', 'show_comment'] }],
 };
@@ -817,7 +818,7 @@ function options() {
   const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, x: readX(), icons: $('icons').checked, pie_unit: $('pUnit').value, pie_unit_pos: $('pUnitPos').value, pie_hole: $('pHole').value, pie_text: $('pText').value, pie_legend: $('pLegend').value, pie_show_data: $('pShow').checked, pie_highlight: $('pHighlight').value,
     gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked, terminals: $('term').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
-    has_header: $('hasHeader').checked, legacy_beta: $('legacyBeta').checked, theme: mmTheme, columns: {} };
+    has_header: $('hasHeader').checked, theme: mmTheme, columns: {} };
   document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
   if (KINDS[kind].fixed) KINDS[kind].fixed.forEach((r, i) => o.columns[r] = String(i));
   return o;
@@ -1550,7 +1551,6 @@ new ResizeObserver(() => {
   }, 150);
 }).observe($('preview'));
 
-$('legacyBeta').addEventListener('change', () => { try { api.set_prefs({ legacyBeta: $('legacyBeta').checked }); } catch (e) { } regenerate(); });
 $('mmTheme').addEventListener('change', () => { mmTheme = $('mmTheme').value; try { api.set_prefs({ mmTheme }); } catch (e) { } initMermaid(false); applyPreviewBg(); regenerate(); });
 $('mmVer').addEventListener('change', () => { mmMode = $('mmVer').value; try { api.set_prefs({ mmVer: mmMode }); } catch (e) { } renderCode(); });
 
@@ -1562,7 +1562,6 @@ async function boot() {
   $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;
   const prefs = await api.get_prefs();
   window.restoreLeftWidth(prefs.leftW); window.restoreCodeHeight(prefs.codeH);
-  if (prefs.legacyBeta === true) $('legacyBeta').checked = true;
   if (['auto', '11', '12'].includes(prefs.mmVer)) { mmMode = prefs.mmVer; $('mmVer').value = mmMode; }
   if (['auto', 'default', 'dark', 'forest', 'neutral', 'base'].includes(prefs.mmTheme)) { mmTheme = prefs.mmTheme; $('mmTheme').value = mmTheme; applyPreviewBg(); }
   for (const id of Object.keys(G_DEFAULT)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];

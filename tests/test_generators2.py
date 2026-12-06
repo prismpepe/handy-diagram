@@ -670,18 +670,6 @@ def test_Git_グラフ_向きと設定():
     assert app.generate("gitgraph", "コミット\tmain\tA", {"has_header": False, "columns": {"op": 0, "branch": 1, "id": 2}})["code"].startswith("gitGraph")
 
 
-def test_先頭行に_beta_を付ける():
-    f, N = G2.with_beta, chr(10)
-    assert f("block" + N + "  columns 2") == "block-beta" + N + "  columns 2"
-    front = N.join(["---", "config:", "  x: 1", "---"])
-    assert f(front + N + "xychart horizontal" + N + "  bar [1]") == front + N + "xychart-beta horizontal" + N + "  bar [1]"
-    assert f("%% c" + N + "packet" + N + "  0-1: x").splitlines()[1] == "packet-beta"
-    assert f("radar-beta" + N + "  x") == "radar-beta" + N + "  x" and f("pie" + N + "  a: 1") == "pie" + N + "  a: 1" and f("sankey" + N + N + "A,B,1").startswith("sankey-beta")
-    base = {"has_header": False, "columns": {"name": 0}}
-    assert app.generate("block", "A", dict(base, legacy_beta=True))["code"].startswith("block-beta")
-    assert app.generate("block", "A", base)["code"].splitlines()[0] == "block"
-
-
 def test_Git_グラフ_最初のブランチの順序():
     rows = [("コミット", "", "A"), ("ブランチ", "main", "", "", "", "", "2"), ("ブランチ", "d", "", "", "", "", "1"), ("コミット", "", "B")]
     code, warns = _gg(rows)
@@ -703,7 +691,7 @@ def test_テーマをコード先頭へ足す():
 
 
 def _wd(rows, x=None, title=""):
-    return G2.wardley(rows, 0, 1, 2, 3, 4, 5, 6, 7, 8, title, x)
+    return G2.wardley(rows, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, title, x)
 
 
 def test_ウォードリーマップ_基本():
@@ -734,3 +722,12 @@ def test_ウォードリーマップ_パイプライン():
     rows = [("コンポーネント", "DB", "0.4", "0.6"), ("パイプライン", "ファイル", "", "0.25", "DB"), ("パイプライン", "SQL", "", "0.5", "DB")]
     code, warns = _wd(rows)
     assert not warns and 'pipeline "DB" {\n  component "ファイル" [0.25]\n  component "SQL" [0.5]\n}' in code
+
+
+def test_ウォードリーマップ_ラベルの位置と注釈の位置():
+    rows = [("コンポーネント", "A", "0.5", "0.5", "", "", "", "購入", "あり", "-30、10"), ("コンポーネント", "B", "0.4", "0.4", "", "", "", "", "", "右"), ("注釈", "要点", "0.5", "0.5")]
+    code, warns = _wd(rows, {"annos_pos": "0.1, 0.9"})
+    assert 'component "A" [0.5, 0.5] label [-30, 10] (buy) (inertia)' in code and 'component "B" [0.4, 0.4]' in code.splitlines()
+    assert any("ラベルの位置" in w for w in warns) and code.splitlines()[-2:] == ["annotations [0.1, 0.9]", 'annotation 1,[0.5, 0.5] "要点"']
+    assert any("注釈の番号の位置" in w for w in _wd(rows, {"annos_pos": "あ"})[1]) and "annotations [" not in _wd(rows, {"annos_pos": "2, 1"})[0]
+    assert "annotations [" not in _wd(rows[:2], {"annos_pos": "0.1, 0.9"})[0]

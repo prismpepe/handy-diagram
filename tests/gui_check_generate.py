@@ -514,22 +514,6 @@ def drive():
     wait("document.getElementById('code').value.indexOf('#35;') >= 0 && document.querySelectorAll('#preview svg').length >= 1", 30); time.sleep(1)
     check("ユーザージャーニー: 「#」「;」を含む語が、図の中でも、そのまま読める", [state()['err'], '案件 #1; 確認' in js("document.getElementById('preview').textContent")], [False, True])
 
-    # 「-beta を付ける」: 公式で -beta の無い図の先頭行だけが変わり、描ける
-    tab('block')
-    wait("document.getElementById('code').value.startsWith('block') && document.querySelectorAll('#preview svg').length >= 1", 30)
-    js("document.getElementById('legacyBeta').click(); null")
-    wait("document.getElementById('code').value.startsWith('block-beta')", 20)
-    time.sleep(1)
-    st = state()
-    check("-beta を付ける: ブロック図の先頭行が block-beta になり、描ける", [st['code'].startswith('block-beta'), st['err'], st['svg'] >= 1], [True, False, True])
-    tab('treemap')
-    wait("document.getElementById('code').value.startsWith('treemap')", 20)
-    check("-beta を付ける: 元から -beta の図は、変わらない", js("document.getElementById('code').value.split(String.fromCharCode(10))[0]"), 'treemap-beta')
-    js("document.getElementById('legacyBeta').click(); null")
-    tab('block')
-    wait("document.getElementById('code').value.startsWith('block')", 20)
-    check("-beta を付ける: 外すと、先頭行が block に戻る", js("document.getElementById('code').value.split(String.fromCharCode(10))[0]"), 'block')
-
     # Git グラフ: ブランチ・元・ID の列は、表の中身から候補を出す（チェリーピックの行だけ、ID と元にコミットの ID）
     tab('gitgraph')
     wait("document.getElementById('code').value.startsWith('gitGraph') && document.querySelectorAll('#preview svg').length >= 1", 30)
