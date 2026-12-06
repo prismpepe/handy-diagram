@@ -729,6 +729,8 @@ async function regenerate() {
 
 async function fillShapeHelp() {
   const rows = await api.flowchart_shapes();
+  KINDS.flowchart.fixedChoices = [null, rows.map(r => r[0]), null, null];     // 形の列は、候補から選べる（別名で打ってもよい。一覧は、下の「形（種類）の列に書ける言葉」）
+  if (kind === 'flowchart') renderGrid();
   const t = $('shapeTable'); t.innerHTML = '';
   for (const [name, aliases] of rows) {
     const tr = t.insertRow(); tr.insertCell().textContent = name; const c = tr.insertCell(); c.textContent = aliases; c.style.color = 'var(--muted)';

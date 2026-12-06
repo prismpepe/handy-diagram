@@ -293,6 +293,8 @@ def drive():
     order = js("JSON.stringify([...document.querySelectorAll('#tabs .tab')].map(b => b.dataset.k))")
     ks = json.loads(order)
     check("メニュー: Mermaid 12 でだけ描ける図は、末尾に並ぶ", ks[-2:], ['usecase', 'agentflow'])
+    tab('flowchart'); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
+    check("流れ図: 形の列が、候補から選べる（全部の形が並ぶ）", js("(KINDS.flowchart.fixedChoices && KINDS.flowchart.fixedChoices[1] || []).length >= 19 && document.querySelectorAll('#grid td.choice').length > 0"), True)
     check("入力欄の概要: どの図にも、短い 1 行の概要がある", js("Object.keys(KINDS).filter(k => !KIND_SUMMARY[k] || KIND_SUMMARY[k].length > 45).length"), 0)
     hs = js("JSON.stringify([...document.querySelectorAll('#tabs .tab')].map(b => Math.round(b.getBoundingClientRect().height)))")
     check("メニュー: どの項目も、文字の途中で折り返さない（高さがそろう）", len(set(json.loads(hs))), 1)
