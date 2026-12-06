@@ -39,7 +39,7 @@ h2 { margin: 0 0 4px; font-size: 21px; }
 .inhead { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .inhead h2 { margin: 0; }
 .inhead .grow { flex: 1; }
-.hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+.hint { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
 #mmUsed { color: var(--muted); margin: 0 8px; }
 #shapeTable td { padding: 1px 12px 1px 0; font-size: 12px; }
 #pstyle { display: none; }
@@ -69,8 +69,10 @@ label.cell select, label.cell input[type=text] { min-width: 0; box-sizing: borde
 #vsplit { flex: none; height: 7px; margin: -3px 0; cursor: row-resize; position: relative; z-index: 5; touch-action: none; }
 #vsplit::after { content: ''; position: absolute; top: 3px; left: 0; right: 0; height: 1px; background: var(--border); }
 #vsplit:hover::after, #vsplit.drag::after { height: 3px; top: 2px; background: var(--accent); }
-#kHintList { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
-#kHintList li { margin: 2px 0; }
+#kHintList, #kHintItems, #colNoteBody { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+#kHintList li, #kHintItems li, #colNoteBody li { margin: 3px 0; }
+#kHintBox summary { cursor: pointer; font-size: 14px; }
+#kHintBox { margin: 10px 0 0; }
 label.row.off, label.cell.off { opacity: .45; }
 label.row.off *, label.cell.off * { cursor: not-allowed; }
 label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
@@ -103,9 +105,8 @@ table.grid td.choice input.gc { min-width: 0; }
 table.grid th.rn { position: static; width: 26px; min-width: 26px; text-align: center; font-weight: 400; }
 table.grid th.role { color: var(--fg, inherit); background: rgba(139, 92, 246, .2); }
 table.grid th.role.opt { background: rgba(139, 92, 246, .08); font-weight: 400; }
-#colNote { margin: 2px 0 8px; font-size: 12px; color: var(--muted); }
+#colNote { margin: 2px 0 8px; font-size: 14px; color: var(--muted); }
 #colNote summary { cursor: pointer; }
-#colNote div { white-space: pre-wrap; margin-top: 4px; }
 input.gc { width: 100%; min-width: 72px; box-sizing: border-box; border: 0; border-radius: 0; padding: 4px 6px; background: transparent; font-family: inherit; font-size: 13px; line-height: 1.3; outline: none; }
 input.gc:focus { background: rgba(139, 92, 246, .1); box-shadow: inset 0 0 0 2px #8b5cf6; }
 tr.hd input.gc { font-weight: 700; background: var(--panel); }
@@ -142,7 +143,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
       <p class="hint" style="margin:0 0 4px">Excel・CSV・Markdown の表は、セルを選んで貼り付けると、そのまま表になります（Ctrl+V）。</p>
       <div id="gridwrap"><div id="grid"></div></div>
       <div class="gridbar"><button id="gridInsert" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="gridDelete" title="いま選んでいるセルの行を消します">行を削除</button><button id="gridClear">表を空にする</button><button id="gridCopy" title="表の中身を、Excel などに貼り付けられる形でコピーします">表をコピー（Excel 用）</button><button id="gridCopyHead" title="列の役割の名前（見出し）を 1 行目につけて、コピーします" hidden>見出し付きでコピー</button></div>
-      <details id="colNote" hidden><summary>各列の説明</summary><div id="colNoteBody"></div></details>
+      <details id="colNote" hidden><summary>各列の説明</summary><ul id="colNoteBody"></ul></details>
       <textarea id="txt" spellcheck="false" hidden></textarea>
       <label class="row"><input type="checkbox" id="hasHeader"> 1 行目は見出し</label>
       <div id="cols"></div>
@@ -202,7 +203,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     </details>
     <div><button id="btnSample">サンプルを入れる</button></div>
     <div id="warns"></div>
-    <details id="kHintBox" hidden><summary>くわしい説明</summary><p class="hint" id="kHintText" style="margin:6px 0 0"></p><ul id="kHintList"></ul></details>
+    <details id="kHintBox" hidden><summary>くわしい説明</summary><ul id="kHintItems"></ul><ul id="kHintList"></ul></details>
   </section>
 
   <div id="splitter" role="separator" aria-orientation="vertical" title="ドラッグして、入力欄とチャートの幅を変えます（ダブルクリックで元の幅）"></div>
@@ -505,6 +506,22 @@ const KIND_SUMMARY = {
   agentflow: 'ノードのつながりから、エージェントフローを作ります。', xychart: '項目ごとの数値から、棒・折れ線グラフを作ります。', kanban: 'カードを列に並べた、かんばんを作ります。',
   architecture: 'システムの部品とつながりから、アーキテクチャ図を作ります。', radar: '軸ごとの数値から、レーダーチャートを作ります。', venn: '集合とその重なりから、ベン図を作ります。',
 };
+// 長い説明を、文ごとの箇条書きにする（「。」で切る。ただし、括弧の中の「。」では切らない）
+function bulletize(text) {
+  const out = []; let depth = 0, cur = '';
+  for (const ch of text) {
+    if ('（(【「『'.includes(ch)) depth++; else if ('）)】」』'.includes(ch)) depth = Math.max(0, depth - 1);
+    cur += ch;
+    if (ch === '。' && depth === 0) { if (cur.trim()) out.push(cur.trim()); cur = ''; }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function setList(ul, items) {
+  ul.innerHTML = '';
+  for (const t of items) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
+  ul.hidden = !items.length;
+}
 let kind = 'gantt', kindShown = false;    // kindShown: まだ何も表示していない間は、入力を「記憶」しない（空の入力が、ガントの記憶になってしまう）
 const titles = {};             // 種類ごとの表題（ほかの図へ引き継がない）
 const texts = {};              // 種類ごとの入力（切り替えても、消えないように）
@@ -578,7 +595,7 @@ function selectKind(k) {
   const d = KINDS[k];
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   $('kTitle').textContent = d.label; $('kHint').textContent = KIND_SUMMARY[k] || ''; $('kHint').hidden = !KIND_SUMMARY[k];
-  $('kHintText').textContent = d.hint || ''; $('kHintText').hidden = !d.hint;
+  setList($('kHintItems'), bulletize(d.hint || ''));
   const hl = $('kHintList'); hl.innerHTML = ''; $('kHintBox').hidden = !(d.hintList || d.hint);
   for (const t of d.hintList || []) { const li = document.createElement('li'); li.textContent = t; hl.appendChild(li); }
   $('subTable').classList.toggle('on', !!d.table);
@@ -634,7 +651,7 @@ function buildCols(a) {
     const box = $('cols'); box.innerHTML = '';
     $('colNote').hidden = true;
     if (KINDS[kind].fixed) {            // 列の役割が決まっている図は、選ばせない（並びで読む）
-      $('colNote').hidden = false; $('colNoteBody').textContent = KINDS[kind].fixedText || KINDS[kind].fixedHeads.map((h, i) => (i + 1) + ' 列目＝' + h).join('\n');
+      $('colNote').hidden = false; setList($('colNoteBody'), (KINDS[kind].fixedText || KINDS[kind].fixedHeads.map((h, i) => (i + 1) + ' 列目＝' + h).join('\n')).split(/\n|／/).map(t => t.trim()).filter(Boolean));
       pendingCols = null; applyHeaderClass(); regenerate(); return;
     }
     for (const [role, label, optional, need] of KINDS[kind].roles) {

@@ -58,7 +58,7 @@ try {
     await until(`document.querySelectorAll('#tabs .tab').length > 10`, 30);
     for (const k of (process.argv[4] ? process.argv[4].split(',') : ['usecase'])) {
       await pick(k);
-      await ev(`document.getElementById('left').scrollTop = 99999`); await sleep(300);
+      await ev(`document.getElementById('kHintBox').open = true; document.getElementById('colNote').open = true; document.getElementById('left').scrollTop = 99999`); await sleep(300);
       const r = await send('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(process.argv[3], `layout-${k}.png`), Buffer.from(r.result.data, 'base64'));
       console.log('撮影', k);
