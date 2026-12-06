@@ -149,7 +149,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
       <div id="layoutBox" hidden>
         <div class="lhead"><b>① 配置</b><span class="grow"></span><select id="layoutSel" title="配置を決める場所。グループの中の配置は、グループを選んで決めます"></select></div>
         <div id="layoutwrap"><div id="layout"></div></div>
-        <div class="gridbar"><button id="layoutClear" title="いま表示している配置のセルを、すべて空にします">配置を空にする</button></div>
+        <div class="gridbar"><button id="layoutInsRow" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="layoutDelRow" title="いま選んでいるセルの行を消します">行を削除</button><button id="layoutInsCol" title="いま選んでいるセルの列の左に、空の列を入れます">列を挿入</button><button id="layoutDelCol" title="いま選んでいるセルの列を消します">列を削除</button><button id="layoutClear" title="いま表示している配置のセルを、すべて空にします">配置を空にする</button><button id="layoutCopy" title="いま表示している配置を、Excel などに貼り付けられる形でコピーします">配置をコピー</button></div>
         <div class="lhead"><b>② 内容</b><span class="hint" style="margin:0">ブロックごとの形・色・つなぎ先</span></div>
       </div>
       <div id="gridwrap"><div id="grid"></div></div>
@@ -1238,6 +1238,7 @@ gridEl.addEventListener('keydown', e => {
 // ---- 配置の表（ブロック図）。セルが図の格子そのもの。セルには、内容の表のブロックの名前を入れる
 const LAYOUT_MIN_COLS = 3, LAYOUT_MAX_COLS = 12;
 const layoutEl = $('layout');
+let layoutFocus = { r: 0, c: 0 };
 function groupNames() {
   const out = [];
   for (const r of grid) { const n = (r[0] || '').trim(), sh = (r[2] || '').trim(); if (n && ['グループ', '枠', 'まとまり'].includes(sh) && !out.includes(n)) out.push(n); }
@@ -1310,7 +1311,7 @@ layoutEl.addEventListener('input', e => {
 // 打ち終えて、そのセルを離れたときに足す（打っている途中の文字では足さない。表を作り直すと、入力欄が入れ替わるので、change は当てにできない）
 layoutEl.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('gc') && e.target.isConnected) commitLayoutName(e.target.value); });
 layoutEl.addEventListener('compositionend', e => { const el = e.target; setTimeout(() => { if (document.body.contains(el)) growLayoutIfNeeded(el); }, 0); });
-layoutEl.addEventListener('focusin', e => { if (e.target.classList.contains('gc')) { if (!popSuppress) popList(e.target, contentNames()); } });
+layoutEl.addEventListener('focusin', e => { if (e.target.classList.contains('gc')) { layoutFocus = { r: Number(e.target.dataset.r), c: Number(e.target.dataset.c) }; if (!popSuppress) popList(e.target, contentNames()); } });
 layoutEl.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('gc') && !popSuppress) popList(e.target, contentNames()); });
 layoutEl.addEventListener('focusout', () => { setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains('gc')) hideChoices(); }, 0); });
 layoutEl.addEventListener('scroll', hideChoices, true);
@@ -1335,6 +1336,12 @@ layoutEl.addEventListener('paste', e => {
   renderGrid(); renderLayout(); syncGrid(); focusLayout(r0, c0);
 });
 $('layoutSel').onchange = () => { layoutKey = $('layoutSel').value; renderLayout(); };
+const layoutEdit = fn => () => { const rows = layouts[layoutKey] = layouts[layoutKey] || []; fn(rows, layoutFocus); renderLayout(); syncGrid(); focusLayout(layoutFocus.r, layoutFocus.c); };
+$('layoutInsRow').onclick = layoutEdit((rows, f) => { if (f.r < rows.length) rows.splice(f.r, 0, []); });
+$('layoutDelRow').onclick = layoutEdit((rows, f) => { if (f.r < rows.length) rows.splice(f.r, 1); });
+$('layoutInsCol').onclick = layoutEdit((rows, f) => { rows.forEach(r => { if (f.c < r.length) r.splice(f.c, 0, ''); }); });
+$('layoutDelCol').onclick = layoutEdit((rows, f) => { rows.forEach(r => { if (f.c < r.length) r.splice(f.c, 1); }); });
+$('layoutCopy').onclick = async () => { const t = rowsToText(layouts[layoutKey] || []); status(t && (await api.copy_text(t)) ? '配置の表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '配置の表が空です'), 4000); };
 $('layoutClear').onclick = () => { layouts[layoutKey] = []; renderLayout(); syncGrid(); focusLayout(0, 0); };
 $('gridInsert').onclick = () => { grid.splice(gridFocus.r, 0, []); renderGrid(); syncGrid(); focusCell(gridFocus.r, gridFocus.c); };
 $('gridDelete').onclick = () => { if (gridFocus.r < grid.length) grid.splice(gridFocus.r, 1); renderGrid(); syncGrid(); focusCell(gridFocus.r, gridFocus.c); };

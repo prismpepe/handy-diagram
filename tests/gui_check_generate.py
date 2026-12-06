@@ -540,6 +540,12 @@ def drive():
     check("ブロック図: 保存する文字（#txt）に、配置と内容の節が入る", js("const t = document.getElementById('txt').value; t.indexOf('#配置') === 0 && t.indexOf('#配置:監視') > 0 && t.indexOf('#内容') > 0"), True)
     js("document.getElementById('layoutSel').value = '監視'; document.getElementById('layoutSel').dispatchEvent(new Event('change')); null")
     check("ブロック図: グループ「監視」を選ぶと、中の配置（1 行目 1 列目がメトリクス）を編集できる", js("document.querySelector('#layout input[data-r=\"0\"][data-c=\"0\"]').value"), 'メトリクス')
+    js("layoutFocus = { r: 0, c: 1 }; document.getElementById('layoutInsCol').click(); null")
+    check("ブロック図: 配置の表で列を挿入すると、2 列目が空き、元の 2 列目が 3 列目へ動く", js("document.querySelector('#layout input[data-r=\"0\"][data-c=\"1\"]').value + '|' + document.querySelector('#layout input[data-r=\"0\"][data-c=\"2\"]').value"), '|ログ')
+    js("layoutFocus = { r: 0, c: 1 }; document.getElementById('layoutDelCol').click(); layoutFocus = { r: 0, c: 0 }; document.getElementById('layoutInsRow').click(); null")
+    check("ブロック図: 配置の表で行を挿入すると、1 行目が空になり、元の 1 行目が 2 行目へ動く", js("document.querySelector('#layout input[data-r=\"0\"][data-c=\"0\"]').value + '|' + document.querySelector('#layout input[data-r=\"1\"][data-c=\"0\"]').value"), '|メトリクス')
+    js("layoutFocus = { r: 0, c: 0 }; document.getElementById('layoutDelRow').click(); null")
+    check("ブロック図: 配置の表で行を削除すると、元に戻る", js("document.querySelector('#layout input[data-r=\"0\"][data-c=\"0\"]').value"), 'メトリクス')
     tab('gantt')
     check("ブロック図以外では、配置の表を出さない", js("document.getElementById('layoutBox').hidden"), True)
 
