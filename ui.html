@@ -418,9 +418,9 @@ Object.assign(KINDS, {
     options: [
       { id: 'direction', label: '向き', type: 'select', value: 'LR', choices: [['LR', '左から右へ'], ['TB', '上から下へ'], ['BT', '下から上へ']] },
       { id: 'main_branch', label: '最初のブランチ', type: 'text', value: 'main', placeholder: 'main' },
-      { id: 'show_branches', label: 'ブランチ名', type: 'check', value: true, text: '表示する' },
-      { id: 'show_labels', label: 'コミットのID', type: 'check', value: true, text: '表示する' },
-      { id: 'parallel', label: '並行のコミット', type: 'check', value: false, text: '別のブランチのコミットを、同じ位置に並べる' }] },
+      { id: 'show_branches', label: 'ブランチ名', type: 'check', value: true, text: 'ブランチ名を表示する' },
+      { id: 'show_labels', label: 'コミットのID', type: 'check', value: true, text: 'コミットのIDを表示する' },
+      { id: 'parallel', label: '並行のコミット', type: 'check', value: false, text: '並行のコミットを同じ位置に並べる', tip: '別のブランチのコミットを、時間の順にずらさず、同じ位置に並べます' }] },
   radar: { label: 'レーダー', hint: '先頭の列が軸の名前（行が軸）、ほかの数値の列が、それぞれ 1 つの系列です。軸は 3 つ以上必要です。',
     table: true, roles: [['axis', '軸の名前の列', 0]], title: true,
     sample: '科目\t太郎\t花子\n国語\t80\t60\n数学\t70\t95\n英語\t90\t75\n理科\t65\t80\n社会\t85\t70',
