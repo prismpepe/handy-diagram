@@ -414,7 +414,7 @@ def drive():
         'treemap': '支出 "A" (x)' + T + T + N + '家賃: 1 #2' + T + '支出 "A" (x)' + T + '100' + N,
         'packet': '0' + T + '15' + T + '送信元 "x" (A): #1' + N + '40' + T + T + 'フラグ [b]' + N,
         'sankey': 'A "x" (y)' + T + 'B, c #1' + T + '10' + N + 'B, c #1' + T + 'C: d' + T + '4.5' + N,
-        'block': 'A "x" (y)' + T + '四角' + T + '2' + T + 'B [c] #1' + T + 'ラベル: "z"' + N + 'B [c] #1' + T + T + T + T + N,
+        'block': 'A "x" (y)' + T + '四角' + T + '2' + T + T + T + 'B [c] #1' + T + 'ラベル: "z"' + T + '薄青' + N + 'B [c] #1' + T + '矢印（右）' + T + T + T + T + T + T + '赤' + N + T + '矢印（下）' + N + 'G "g"' + T + 'グループ' + T + '2' + T + T + '2' + N + 'C: d' + T + T + T + 'G "g"' + N,
         'c4': 'A "x" (y)' + T + '人' + T + T + 'd: [z] #1 "q"' + T + T + 'B, c' + T + 'ラベル: "z" (1)' + T + T + N + 'B, c' + T + 'システム' + T + T + T + T + T + T + T + N,
         'c4dynamic': 'A "x" (y)' + T + 'B, c #1' + T + 'ラベル: "z" (1)' + T + 'HTTP [s]' + T + '人' + T + 'コンテナ' + N,
         'c4deploy': 'A "x" (y)' + T + 'ノード' + T + T + 'B: [t] #1' + T + 'd "q"' + T + 'C, d' + T + 'ラベル: "z"' + T + T + N + 'C, d' + T + 'コンテナ' + T + 'A "x" (y)' + T + T + T + T + T + T + N,
@@ -511,6 +511,22 @@ def drive():
     js("document.getElementById('hasHeader').checked = false; headerTouched = true; document.getElementById('txt').value = " + json.dumps('A' + T + '案件 #1; 確認' + T + '4' + T + '私') + "; document.getElementById('txt').dispatchEvent(new Event('input')); null")
     wait("document.getElementById('code').value.indexOf('#35;') >= 0 && document.querySelectorAll('#preview svg').length >= 1", 30); time.sleep(1)
     check("ユーザージャーニー: 「#」「;」を含む語が、図の中でも、そのまま読める", [state()['err'], '案件 #1; 確認' in js("document.getElementById('preview').textContent")], [False, True])
+
+    # 「-beta を付ける」: 公式で -beta の無い図の先頭行だけが変わり、描ける
+    tab('block')
+    wait("document.getElementById('code').value.startsWith('block') && document.querySelectorAll('#preview svg').length >= 1", 30)
+    js("document.getElementById('legacyBeta').click(); null")
+    wait("document.getElementById('code').value.startsWith('block-beta')", 20)
+    time.sleep(1)
+    st = state()
+    check("-beta を付ける: ブロック図の先頭行が block-beta になり、描ける", [st['code'].startswith('block-beta'), st['err'], st['svg'] >= 1], [True, False, True])
+    tab('treemap')
+    wait("document.getElementById('code').value.startsWith('treemap')", 20)
+    check("-beta を付ける: 元から -beta の図は、変わらない", js("document.getElementById('code').value.split(String.fromCharCode(10))[0]"), 'treemap-beta')
+    js("document.getElementById('legacyBeta').click(); null")
+    tab('block')
+    wait("document.getElementById('code').value.startsWith('block')", 20)
+    check("-beta を付ける: 外すと、先頭行が block に戻る", js("document.getElementById('code').value.split(String.fromCharCode(10))[0]"), 'block')
 
     # SVG 書き出し（portable: foreignObject を使わない）
     tab('flowchart')

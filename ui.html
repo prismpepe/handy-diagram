@@ -211,7 +211,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     <div id="preview"><div id="empty">左で入力すると、ここに図が出ます。</div></div>
     <div id="vsplit" role="separator" aria-orientation="horizontal" title="ドラッグして、チャートとコードの高さを変えます（ダブルクリックで元の高さ）"></div>
     <div class="codebar">
-      <label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
+      <label class="mmver" title="古い Mermaid（ブロック図は 11.x 前半など）や、-beta を付ける書き方のツールで使うときに付けます。公式では -beta の無い図（ブロック図・パケット図・サンキー図・XY チャート・エージェントフロー）の、先頭行だけが変わります"><input type="checkbox" id="legacyBeta"> -beta を付ける</label><label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
       <span class="grow"></span>
       <button id="btnCopy">コードをコピー</button>
       <button id="btnCopyMd">Markdown 用にコピー</button>
@@ -377,10 +377,10 @@ Object.assign(KINDS, {
     table: true, roles: [['column', '列', 0], ['card', 'カード', 0], ['assigned', '担当', 1], ['ticket', 'チケット', 1], ['priority', '優先度', 1]],
     sample: '列\tカード\t担当\tチケット\t優先度\n未着手\t設計書を書く\t田中\tDOC-1\t高\n未着手\t見積を取る\t佐藤\t\t\n作業中\t画面を作る\t鈴木\tUI-7\t最高\n完了\t要件を整理する\t田中\t\t低',
     options: [{ id: 'ticket_url', label: '共通の URL', type: 'text', value: '', placeholder: 'https://example.com/#TICKET#（チケットが番号のとき・任意）' }] },
-  block: { label: 'ブロック図', hint: '1 行が 1 つのブロックです。ブロックは、書いた順に左上から並べ、列の数（下の「列の数」）ごとに折り返します。矢印にラベルを付けるときは、ブロックどうしを隣り合わせにせず、間に空きを入れてください（ラベルが重なります）。幅に 2 以上を書くと、その列数ぶんの横幅になります。名前を空にして幅だけを書くと、その幅の空きになります。つなぎ先に別のブロックの名前を書くと、矢印で結びます（複数は読点で区切ります）。ブロックの名前は、重ならないようにしてください。',
-    table: true, roles: [['name', 'ブロックの名前', 1], ['shape', '形', 1], ['width', '幅（列の数）', 1], ['to', 'つなぎ先（矢印の先）', 1], ['elabel', '矢印のラベル', 1]],
-    sample: 'ブロック\t形\t幅\tつなぎ先\t矢印のラベル\n利用者\t丸角\t\t画面\t操作\n\t\t1\t\t\n画面\t\t\t処理\t要求\n\t\t1\t\t\n処理\t\t\tDB\t\n\t\t4\t\t\nDB\tデータベース\t\t\t',
-    options: [{ id: 'columns', label: '列の数', type: 'number', value: 5, min: 1, max: 12, unit: '（1 行に並べる数。既定 5）' }] },
+  block: { label: 'ブロック図', hint: '1 行が 1 つのブロックです。ブロックは、書いた順に左上から並べ、列の数（下の「列の数」）ごとに折り返します。幅に 2 以上を書くと、その列数ぶんの横幅になります。名前を空にして幅だけを書くと、その幅の空きになります。形を「グループ」にした行は、中にブロックを入れられる枠になります（枠の中に入れたいブロックの「入れ物」に、グループの名前を書きます。枠の中の列の数は、グループの行の「列の数」）。形を矢印にすると、向きのある太い矢印のブロックになります（名前は空でかまいません）。色は、色の名前か #rrggbb で、ブロックの塗りにします。つなぎ先に別のブロックの名前を書くと、細い矢印で結びます（複数は読点で区切ります）。矢印にラベルを付けるときは、ブロックどうしを隣り合わせにせず、間に空きを入れてください（ラベルが重なります）。ブロックの名前は、重ならないようにしてください。',
+    table: true, roles: [['name', 'ブロックの名前', 1], ['shape', '形', 1], ['width', '幅（列の数）', 1], ['parent', '入れ物（グループの名前）', 1], ['gcols', '列の数（グループの行だけ）', 1], ['to', 'つなぎ先（矢印の先）', 1], ['elabel', '矢印のラベル', 1], ['color', '色（塗り）', 1]],
+    sample: '名前\t形\t幅\t入れ物\t列の数\tつなぎ先\t矢印のラベル\t色\n画面\t四角\t\t\t\t\t\t薄緑\n\t矢印（右）\t\t\t\t\t\t\nAPI\t四角\t\t\t\t\t\t薄紫\n\t\t2\t\t\t\t\t\n\t矢印（下）\t\t\t\t\t\t\nディスク\t四角\t\t\t\t\t\t\n\t矢印（左）\t\t\t\t\t\t\nDB\tデータベース\t\t\t\t\t\t薄紫\n監視\tグループ\t3\t\t3\t\t\t薄黄\nメトリクス\t\t\t監視\t\t\t\t薄青\nログ\t\t\t監視\t\t\t\t薄青\nアラート\t\t\t監視\t\t\t\t薄青',
+    options: [{ id: 'columns', label: '列の数', type: 'number', value: 3, min: 1, max: 12, unit: '（いちばん外側で、1 行に並べる数。既定 3）' }] },
   c4: { label: 'C4 図', hint: '1 行が 1 つの要素です。種類は、人・システム・コンテナ・コンポーネントと、その外部版・DB 版から選びます。技術は、コンテナとコンポーネントだけに書けます。囲みに同じ名前を書いた要素は、1 つの枠でまとめます。つなぎ先に別の要素の名前を書くと、関係の線で結びます（複数は読点で区切ります。ラベルと技術は、その行の全部の線に付きます）。図の種類（コンテキスト・コンテナ・コンポーネント）は、要素の種類から決まります。名前は、重ならないようにしてください。',
     table: true, roles: [['name', '名前', 0], ['kind', '種類（空ならシステム）', 1], ['tech', '技術（コンテナ・コンポーネントのみ）', 1], ['desc', '説明', 1], ['boundary', '囲み（枠の名前）', 1], ['to', 'つなぎ先', 1], ['rlabel', '関係のラベル', 1], ['rtech', '関係の技術', 1]], title: true,
     sample: '名前\t種類\t技術\t説明\t囲み\tつなぎ先\t関係のラベル\t関係の技術\n利用者\t人\t\t注文する人\t\tWeb\t注文する\t\nWeb\tコンテナ\tReact\t画面\t本体\tAPI\t呼ぶ\tHTTPS\nAPI\tコンテナ\tJava\t業務処理\t本体\tDB、決済\t使う\t\nDB\tコンテナDB\tPostgreSQL\t注文の保存\t本体\t\t\t\n決済\t外部コンテナ\t\tカード決済\t\t\t\t',
@@ -565,6 +565,7 @@ function buildTabs() {
 const UC_ACTOR_SHAPES = ['標準', '中抜き', 'シルエット', 'ビジネス', 'ビジネス中抜き'], UC_CASE_SHAPES = ['楕円', '四角', 'ビジネス'];   // 形の候補は、アクターの有無で切り替える
 const VENN_COLORS = ['赤', '青', '緑', '黄', '橙', '紫', 'ピンク', '水色', '茶', '灰', '黒', '白', '薄赤', '薄青', '薄緑', '薄黄'];
 const C4_KINDS_UI = ['人', '外部の人', 'システム', '外部システム', 'システムDB', '外部システムDB', 'コンテナ', '外部コンテナ', 'コンテナDB', '外部コンテナDB', 'コンポーネント', '外部コンポーネント', 'コンポーネントDB'];
+const BLOCK_COLORS = ['薄青', '薄緑', '薄赤', '薄黄', '薄紫', '薄橙', '薄灰', '青', '緑', '赤', '黄', '橙', '紫', '灰', '白'];
 const COLUMN_CHOICES = {
   sequence: {
     kind: ['同期', '応答', '非同期', '失敗'],
@@ -573,7 +574,7 @@ const COLUMN_CHOICES = {
   gantt: { status: ['完了', '進行中', '重要', 'マイルストーン'] },
   kanban: { priority: ['最高', '高', '中', '低', '最低'] },
   venn: { fill: VENN_COLORS, stroke: VENN_COLORS, color: VENN_COLORS },
-  block: { shape: ['四角', '丸角', 'スタジアム', 'サブルーチン', 'データベース', '円', 'ひし形', '六角', '旗'] },
+  block: { shape: ['四角', '丸角', 'スタジアム', 'サブルーチン', 'データベース', '円', 'ひし形', '六角', '旗', '矢印（右）', '矢印（左）', '矢印（上）', '矢印（下）', 'グループ'], color: BLOCK_COLORS },
   c4: { kind: C4_KINDS_UI },
   c4dynamic: { skind: C4_KINDS_UI, dkind: C4_KINDS_UI },
   c4deploy: { kind: ['ノード'].concat(C4_KINDS_UI) },
@@ -736,7 +737,7 @@ function options() {
   const o = { title: $('title').value, direction: $('dir').value, shape: $('shape').value, x: readX(), icons: $('icons').checked, pie_unit: $('pUnit').value, pie_unit_pos: $('pUnitPos').value, pie_hole: $('pHole').value, pie_text: $('pText').value, pie_legend: $('pLegend').value, pie_show_data: $('pShow').checked, pie_highlight: $('pHighlight').value,
     gantt_font: $('gFont').value, gantt_bar: $('gBar').value, gantt_gap: $('gGap').value, decisions: $('decide').checked, terminals: $('term').checked,
     folder: $('folder').value, depth: Number($('depth').value), dirs_only: $('dirsOnly').checked,
-    has_header: $('hasHeader').checked, columns: {} };
+    has_header: $('hasHeader').checked, legacy_beta: $('legacyBeta').checked, columns: {} };
   document.querySelectorAll('#cols select').forEach(s => o.columns[s.dataset.role] = s.value);
   if (KINDS[kind].fixed) KINDS[kind].fixed.forEach((r, i) => o.columns[r] = String(i));
   return o;
@@ -1304,6 +1305,7 @@ new ResizeObserver(() => {
   }, 150);
 }).observe($('preview'));
 
+$('legacyBeta').addEventListener('change', () => { try { api.set_prefs({ legacyBeta: $('legacyBeta').checked }); } catch (e) { } regenerate(); });
 $('mmVer').addEventListener('change', () => { mmMode = $('mmVer').value; try { api.set_prefs({ mmVer: mmMode }); } catch (e) { } renderCode(); });
 
 // ---- 起動
@@ -1314,6 +1316,7 @@ async function boot() {
   $('aRepo').textContent = info.repo; $('aRepo').href = info.repo;
   const prefs = await api.get_prefs();
   window.restoreLeftWidth(prefs.leftW); window.restoreCodeHeight(prefs.codeH);
+  if (prefs.legacyBeta === true) $('legacyBeta').checked = true;
   if (['auto', '11', '12'].includes(prefs.mmVer)) { mmMode = prefs.mmVer; $('mmVer').value = mmMode; }
   for (const id of Object.keys(G_DEFAULT)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
   for (const id of Object.keys(P_NUM)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];

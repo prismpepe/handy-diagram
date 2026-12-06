@@ -483,15 +483,38 @@ def test_ツリーマップ_最上位が全部親か全部値なら親を足さ�
 
 
 def test_ブロック図():
-    rows = [["利用者", "丸角", "", "画面", "操作"], ["画面", "", "2", "処理、DB", ""], ["", "", "1", "", ""], ["処理", "謎", "5", "いない先", ""], ["DB", "データベース", "", "DB", ""], ["画面", "", "", "", ""]]
-    code, warns = G2.block(rows, 0, 1, 2, 3, 4, {"columns": 3})
+    R = lambda *c: list(c) + [""] * (8 - len(c))
+    rows = [R("利用者", "丸角", "", "", "", "画面", "操作"), R("", "", "1"), R("画面", "", "2", "", "", "処理、DB"), R("処理", "謎", "5", "", "", "いない先"),
+            R("DB", "データベース", "", "", "", "DB"), R("画面")]
+    code, warns = G2.block(rows, 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 3})
     lines = code.splitlines()
     assert lines[:2] == ["block", "  columns 3"]
-    assert '  b1("利用者")' in lines and '  b2["画面"]:2' in lines and "  space" in lines and '  b3["処理"]:3' in lines and '  b4[("DB")]' in lines
+    assert '  b1("利用者")' in lines and "  space" in lines and '  b2["画面"]:2' in lines and '  b3["処理"]:3' in lines and '  b4[("DB")]' in lines
     assert '  b1 -- "操作" --> b2' in lines and "  b2 --> b3" in lines and "  b2 --> b4" in lines
     assert any("謎" in w for w in warns) and any("いない先" in w for w in warns) and any("自分自身" in w for w in warns)
     assert any("同じ名前" in w for w in warns) and any("幅 5" in w for w in warns)
-    assert 'b1["a#quot;b"]' in G2.block([['a"b', "", "", "", ""]], 0, 1, 2, 3, 4)[0]
+    assert 'b1["a#quot;b"]' in G2.block([R('a"b')], 0, 1, 2, 3, 4, 5, 6, 7)[0]
+
+
+def test_ブロック図_グループ_矢印_色():
+    R = lambda *c: list(c) + [""] * (8 - len(c))
+    rows = [R("画面", "四角", "", "", "", "", "", "薄緑"), R("", "矢印（右）"), R("監視", "グループ", "2", "", "2"), R("ログ", "", "", "監視"), R("アラート", "", "", "監視", "", "", "", "ふしぎ色"),
+            R("迷子", "", "", "いない"), R("A", "グループ", "", "B"), R("B", "グループ", "", "A")]
+    code, warns = G2.block(rows, 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 3})
+    lines = code.splitlines()
+    assert '  b1["画面"]' in lines and '  a2<[" "]>(right)' in lines and "  block:b2:2" in lines and "    columns 2" in lines
+    assert '    b3["ログ"]' in lines and "  end" in lines and "  style b1 fill:#b2f2bb,stroke:#333" in lines
+    assert any("ふしぎ色" in w for w in warns) and any("いない" in w for w in warns) and any("輪" in w for w in warns)
+    assert "block:b6" not in code and "block:b7" not in code
+
+
+def test_ブロック図_隣り合うブロックのラベルは重なるので警告する():
+    R = lambda *c: list(c) + [""] * (8 - len(c))
+    rows = [R("A", "", "", "", "", "B", "x"), R("", "", "1"), R("B", "", "", "", "", "C", "y"), R("C")]
+    _, warns = G2.block(rows, 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 5})
+    assert not any("「A」と「B」" in w for w in warns)
+    assert any("「B」と「C」" in w for w in warns)
+    assert not G2.block([R("A", "", "", "", "", "B"), R("B")], 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 5})[1]
 
 
 def test_C4図():
@@ -539,9 +562,13 @@ def test_C4配置図_空のノードとノードへの関係は描かない():
     assert "Rel(" not in code and any("ノードを線で結べない" in w for w in warns)
 
 
-def test_ブロック図_隣り合うブロックのラベルは重なるので警告する():
-    rows = [["A", "", "", "B", "x"], ["", "", "1", "", ""], ["B", "", "", "C", "y"], ["C", "", "", "", ""]]
-    _, warns = G2.block(rows, 0, 1, 2, 3, 4, {"columns": 5})
-    assert any("「A」と「B」" in w for w in warns) is False                   # A と B の間に空きがある
-    assert any("「B」と「C」" in w for w in warns)                             # B と C は隣り合っている
-    assert not G2.block([["A", "", "", "B", ""], ["B", "", "", "", ""]], 0, 1, 2, 3, 4, {"columns": 5})[1]   # ラベルが無ければ警告しない
+def test_先頭行に_beta_を付ける():
+    f, N = G2.with_beta, chr(10)
+    assert f("block" + N + "  columns 2") == "block-beta" + N + "  columns 2"
+    front = N.join(["---", "config:", "  x: 1", "---"])
+    assert f(front + N + "xychart horizontal" + N + "  bar [1]") == front + N + "xychart-beta horizontal" + N + "  bar [1]"
+    assert f("%% c" + N + "packet" + N + "  0-1: x").splitlines()[1] == "packet-beta"
+    assert f("radar-beta" + N + "  x") == "radar-beta" + N + "  x" and f("pie" + N + "  a: 1") == "pie" + N + "  a: 1" and f("sankey" + N + N + "A,B,1").startswith("sankey-beta")
+    base = {"has_header": False, "columns": {"name": 0}}
+    assert app.generate("block", "A", dict(base, legacy_beta=True))["code"].startswith("block-beta")
+    assert app.generate("block", "A", base)["code"].splitlines()[0] == "block"

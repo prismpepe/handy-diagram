@@ -1133,7 +1133,7 @@ def radar(rows, header, axiscol, title="", x=None):
 # ---------------------------------------------------------------- ベン図
 JP_COLORS = {"赤": "#e03131", "青": "#1c7ed6", "緑": "#2f9e44", "黄": "#fcc419", "黄色": "#fcc419", "橙": "#f76707", "オレンジ": "#f76707", "紫": "#7048e8",
              "ピンク": "#f06595", "桃": "#f06595", "水色": "#74c0fc", "茶": "#8d6e63", "灰": "#868e96", "グレー": "#868e96", "黒": "#212529", "白": "#ffffff",
-             "薄赤": "#ffa8a8", "薄青": "#a5d8ff", "薄緑": "#b2f2bb", "薄黄": "#ffec99"}
+             "薄赤": "#ffa8a8", "薄紫": "#d0bfff", "薄橙": "#ffd8a8", "薄灰": "#dee2e6", "薄青": "#a5d8ff", "薄緑": "#b2f2bb", "薄黄": "#ffec99"}
 
 
 def _color(text):
@@ -1351,19 +1351,30 @@ def treemap(rows, name, parent=None, value=None, title=""):
 
 # ---------------------------------------------------------------- ブロック図
 BLOCK_SHAPES = {"四角": ('[', ']'), "丸角": ('(', ')'), "スタジアム": ('([', '])'), "サブルーチン": ('[[', ']]'), "データベース": ('[(', ')]'),
-                "円": ('((', '))'), "ひし形": ('{', '}'), "六角": ('{{', '}}'), "旗": ('>', ']')}
-BLOCK_SHAPE_ALIAS = {"箱": "四角", "長方形": "四角", "角丸": "丸角", "丸": "円", "db": "データベース", "dB": "データベース", "六角形": "六角", "菱形": "ひし形", "判断": "ひし形"}
+                "円": ('((', '))'), "ひし形": ('{', '}'), "六角": ('{{', '}}'), "旗": ('>', ']'),
+                "矢印（右）": ('<[', ']>(right)'), "矢印（左）": ('<[', ']>(left)'), "矢印（上）": ('<[', ']>(up)'), "矢印（下）": ('<[', ']>(down)')}
+BLOCK_GROUP = "グループ"
+BLOCK_SHAPE_ALIAS = {"箱": "四角", "長方形": "四角", "角丸": "丸角", "丸": "円", "db": "データベース", "六角形": "六角", "菱形": "ひし形", "判断": "ひし形",
+                     "矢印右": "矢印（右）", "矢印左": "矢印（左）", "矢印上": "矢印（上）", "矢印下": "矢印（下）", "枠": BLOCK_GROUP, "まとまり": BLOCK_GROUP}
 
 
-def block(rows, name, shape=None, width=None, to=None, elabel=None, x=None):
-    """各行が 1 つのブロック（名前・形・幅・つなぎ先・矢印のラベル）。ブロックは、書いた順に左上から、列の数ごとに折り返して並べる。
-    名前が空で幅だけの行は、空きになる。つなぎ先の名前を書くと、矢印で結ぶ（複数は読点で区切る）。
-    x: columns（1 行に並べる列の数）。"""
-    warns, blocks, links = [], {}, []
-    cols = _int(_opt(x, "columns", 5), 5, 1, 12)
-    items = []
+def block(rows, name, shape=None, width=None, parent=None, gcols=None, to=None, elabel=None, color=None, x=None):
+    """各行が 1 つのブロック（名前・形・幅・入れ物・列の数・つなぎ先・矢印のラベル・色）。ブロックは、書いた順に左上から、列の数ごとに折り返して並べる。
+    名前が空で幅だけの行は、空きになる。形が「グループ」の行は、中にブロックを入れられる入れ物（入れ物の列に、そのグループの名前を書いた行が中に入る。
+    グループの列の数は、列の数の欄）。形が矢印の行は、名前を空にできる（向きだけの矢印）。つなぎ先の名前を書くと、矢印で結ぶ（複数は読点で区切る）。
+    x: columns（いちばん外側の、1 行に並べる列の数）。"""
+    warns, recs = [], []
+    top_cols = _int(_opt(x, "columns", 3), 3, 1, 12)
+    names = {}
     for no, row in enumerate(rows, 1):
         n = _one_line(_cell(row, name))
+        sh = _cell(row, shape)
+        key = BLOCK_SHAPE_ALIAS.get(sh, BLOCK_SHAPE_ALIAS.get(sh.lower(), sh)) if sh else "四角"
+        is_group = key == BLOCK_GROUP
+        if not is_group and key not in BLOCK_SHAPES:
+            warns.append("%d 行目（%s）: 形「%s」を読めないので、四角にしました（%s・%s）" % (no, n, sh, "・".join(BLOCK_SHAPES), BLOCK_GROUP))
+            key = "四角"
+        arrow = key.startswith("矢印")
         w_raw = _cell(row, width)
         w = 1
         if w_raw:
@@ -1374,59 +1385,130 @@ def block(rows, name, shape=None, width=None, to=None, elabel=None, x=None):
             except ValueError:
                 warns.append("%d 行目（%s）: 幅「%s」を読めないので、1 にしました（1 以上の整数）" % (no, n, w_raw))
                 w = 1
-        if w > cols:
-            warns.append("%d 行目（%s）: 幅 %d が列の数（%d）より大きいので、%d にしました" % (no, n, w, cols, cols))
-            w = cols
+        par = _one_line(_cell(row, parent))
+        rec = {"name": n, "key": key, "w": w, "parent": par, "group": is_group, "arrow": arrow, "no": no, "color": _cell(row, color),
+               "gcols": None, "to": _cell(row, to), "elabel": _one_line(_cell(row, elabel)), "space": False}
         if not n:
-            if w_raw:
-                items.append(("space", w))
-            elif any(_cell(row, i) for i in (shape, to, elabel) if i is not None):
+            if arrow:
+                recs.append(rec)                                           # 名前の無い矢印（向きだけ）
+            elif w_raw:
+                rec["space"] = True
+                recs.append(rec)
+            elif any(_cell(row, i) for i in (shape, to, elabel, color) if i is not None):
                 warns.append("%d 行目: 名前が空なので、読み飛ばしました" % no)
             continue
-        if n in blocks:
+        if n in names:
             warns.append("%d 行目（%s）: 同じ名前が 2 回出てきます（後のほうを読み飛ばしました）" % (no, n))
             continue
-        sh = _cell(row, shape)
-        key = BLOCK_SHAPE_ALIAS.get(sh, sh) if sh else "四角"
-        if key not in BLOCK_SHAPES:
-            warns.append("%d 行目（%s）: 形「%s」を読めないので、四角にしました（%s）" % (no, n, sh, "・".join(BLOCK_SHAPES)))
-            key = "四角"
-        blocks[n] = "b%d" % (len(blocks) + 1)
-        items.append((n, w, key))
-        for t in re.split(r"[、,，]", _cell(row, to)):
-            if t.strip():
-                links.append((n, t.strip(), _one_line(_cell(row, elabel))))
-    out = ["block", "  columns %d" % cols]
-    pos, row, col = {}, 0, 0                     # 各ブロックの、行・左端の列（折り返しは Mermaid と同じ数え方）
-    for it in items:
-        w = it[1]
-        if col + w > cols:
-            row, col = row + 1, 0
-        if it[0] != "space":
-            pos[it[0]] = (row, col, w)
-        col += w
-        if col >= cols:
-            row, col = row + 1, 0
-    for it in items:
-        if it[0] == "space":
-            out.append("  space" + (":%d" % it[1] if it[1] > 1 else ""))
-        else:
-            n, w, key = it
-            o, c = BLOCK_SHAPES[key]
-            out.append('  %s%s"%s"%s%s' % (blocks[n], o, label(n), c, (":%d" % w) if w > 1 else ""))
+        if is_group:
+            g_raw = _cell(row, gcols)
+            if g_raw:
+                rec["gcols"] = _int(g_raw, 0, 1, 12) or None
+                if rec["gcols"] is None:
+                    warns.append("%d 行目（%s）: 列の数「%s」を読めないので、自動にしました（1〜12）" % (no, n, g_raw))
+        names[n] = rec
+        rec["id"] = "b%d" % len(names)
+        recs.append(rec)
+    kids = {}
+    for rec in recs:
+        p = rec["parent"]
+        if p and (p not in names or not names[p]["group"]):
+            warns.append("%s: 入れ物「%s」が、%s（いちばん外側にしました）" % (rec["name"] or "%d 行目" % rec["no"], p, "表の中にありません" if p not in names else "グループではありません"))
+            p = ""
+        rec["parent"] = p
+        kids.setdefault(p, []).append(rec)
+    loop = set()
+    for n in names:
+        path, cur = [], n
+        while cur and cur not in path:
+            path.append(cur)
+            cur = names[cur]["parent"]
+        if cur and cur in path:
+            loop.update(path[path.index(cur):])
+    for n in loop:
+        warns.append("「%s」は、入れ物をたどると輪になるので、読み飛ばしました" % n)
+    out = ["block", "  columns %d" % top_cols]
+    pos = {}
+
+    def lay(parent, cols, pad):
+        """parent の中身を出力し、各ブロックの位置（行・左端の列・幅）を覚える"""
+        row_i, col = 0, 0
+        for rec in kids.get(parent, []):
+            if rec["name"] in loop:
+                continue
+            w = rec["w"]
+            if cols and w > cols:
+                warns.append("%s: 幅 %d が列の数（%d）より大きいので、%d にしました" % (rec["name"] or "%d 行目" % rec["no"], w, cols, cols))
+                w = cols
+            if cols and col + w > cols:
+                row_i, col = row_i + 1, 0
+            if rec["name"]:
+                pos[rec["name"]] = (parent, row_i, col, w)
+            col += w
+            if cols and col >= cols:
+                row_i, col = row_i + 1, 0
+            wsuffix = (":%d" % w) if w > 1 else ""
+            if rec["space"]:
+                out.append(pad + "space" + wsuffix)
+            elif rec["group"]:
+                out.append("%sblock:%s%s" % (pad, rec["id"], wsuffix))
+                if rec["gcols"]:
+                    out.append("%s  columns %d" % (pad, rec["gcols"]))
+                lay(rec["name"], rec["gcols"], pad + "  ")
+                out.append(pad + "end")
+            else:
+                o, c = BLOCK_SHAPES[rec["key"]]
+                text = label(rec["name"]) if rec["name"] else " "
+                bid = rec["id"] if rec["name"] else "a%d" % rec["no"]
+                out.append('%s%s%s"%s"%s%s' % (pad, bid, o, text, c, wsuffix))
+    lay("", top_cols, "  ")
+    links = []
+    for rec in recs:
+        if rec["name"] and rec["name"] not in loop:
+            for t in re.split(r"[、,，]", rec["to"]):
+                if t.strip():
+                    links.append((rec["name"], t.strip(), rec["elabel"]))
     for a, b, lb in links:
-        if b not in blocks:
+        if b not in names or b in loop:
             warns.append("つなぎ先「%s」が、表の中にありません（矢印を読み飛ばしました）" % b)
             continue
         if a == b:
             warns.append("「%s」から自分自身への矢印は、描けないので読み飛ばしました" % a)
             continue
-        if lb and a in pos and b in pos and pos[a][0] == pos[b][0] and (pos[b][1] == pos[a][1] + pos[a][2] or pos[a][1] == pos[b][1] + pos[b][2]):
+        pa, pb = pos.get(a), pos.get(b)
+        if lb and pa and pb and pa[0] == pb[0] and pa[1] == pb[1] and (pb[2] == pa[2] + pa[3] or pa[2] == pb[2] + pb[3]):
             warns.append("「%s」と「%s」は隣り合っていて、矢印のラベルが重なります。間に空き（名前を空にして幅だけを書いた行）を入れてください" % (a, b))
-        out.append('  %s -- "%s" --> %s' % (blocks[a], label(lb), blocks[b]) if lb else "  %s --> %s" % (blocks[a], blocks[b]))
-    if not blocks:
+        out.append('  %s -- "%s" --> %s' % (names[a]["id"], label(lb), names[b]["id"]) if lb else "  %s --> %s" % (names[a]["id"], names[b]["id"]))
+    for rec in recs:
+        if rec["color"] and rec["name"] and rec["name"] not in loop:
+            c = _color(rec["color"])
+            if not c:
+                warns.append("%s: 色「%s」を読めないので、付けませんでした（色の名前・#rrggbb）" % (rec["name"], rec["color"]))
+            else:
+                out.append("  style %s fill:%s,stroke:#333" % (rec["id"], c))
+    if not any(r["name"] and not r["group"] for r in recs):
         warns.append("描けるブロックがありません")
     return chr(10).join(out), warns
+
+
+LEGACY_BETA = ("block", "packet", "sankey", "xychart", "agentflow")          # 公式は -beta なし。古い Mermaid では -beta が要る
+
+
+def with_beta(code):
+    """コードの先頭行の図の種類に -beta を付ける（古い Mermaid 向け）。前置きの設定（--- … ---）と、コメント行は飛ばす。"""
+    lines, front = code.split(chr(10)), False
+    for i, ln in enumerate(lines):
+        t = ln.strip()
+        if t == "---":
+            front = not front
+            continue
+        if front or not t or t.startswith("%%"):
+            continue
+        head, _, rest = ln.partition(" ")
+        if head in LEGACY_BETA:
+            lines[i] = head + "-beta" + ((" " + rest) if rest else "")
+        break
+    return chr(10).join(lines)
 
 
 # ---------------------------------------------------------------- C4 図
