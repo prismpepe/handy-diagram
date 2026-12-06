@@ -585,6 +585,19 @@ def drive():
     svg = js("window.__svg") or ''
     check("SVG の書き出し: XML 宣言と svg 要素があり、foreignObject を使わない", [svg.startswith('<?xml'), '<svg' in svg, 'foreignObject' not in svg, 'xmlns=' in svg[:400]], [True, True, True, True])
 
+    # テーマ: 選ぶと、描画・背景・書き出しに効く（ダークは背景も暗く、書き出しにも使う）
+    js("document.getElementById('mmTheme').value = 'dark'; document.getElementById('mmTheme').dispatchEvent(new Event('change')); null")
+    time.sleep(2)
+    js("window.__svg = null; svgForExport().then(s => { window.__svg = s; }); null")
+    wait("window.__svg !== null", 30)
+    svg = js("window.__svg") or ''
+    check("テーマ: ダークを選ぶと、プレビューの背景と書き出しが暗い", [js("themeName(true)"), js("document.getElementById('preview').style.background") != '', 'background:#1f2020' in svg], ['dark', True, True])
+    js("document.getElementById('mmTheme').value = 'forest'; document.getElementById('mmTheme').dispatchEvent(new Event('change')); null")
+    time.sleep(2)
+    check("テーマ: フォレストは、明るい背景で、書き出しに暗い背景を付けない", [js("themeName(true)"), js("themeBg(false)")], ['forest', '#ffffff'])
+    js("document.getElementById('mmTheme').value = 'auto'; document.getElementById('mmTheme').dispatchEvent(new Event('change')); null")
+    check("テーマ: 自動に戻すと、書き出しはデフォルト", [js("themeName(true)"), js("document.getElementById('preview').style.background")], ['default', ''])
+
     # このアプリについて: ライセンス表示を読める
     js("document.getElementById('btnAbout').click(); document.getElementById('aThird').click(); null")
     wait("document.getElementById('aNotices').textContent.length > 1000", 20)
@@ -597,7 +610,7 @@ def drive():
 
 
 def watchdog():
-    time.sleep(300)
+    time.sleep(600)
     print('NG 時間切れ（試験が止まったため、終了した）', flush=True)
     os._exit(1)
 

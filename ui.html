@@ -225,7 +225,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     <div id="preview"><div id="empty">左で入力すると、ここに図が出ます。</div></div>
     <div id="vsplit" role="separator" aria-orientation="horizontal" title="ドラッグして、チャートとコードの高さを変えます（ダブルクリックで元の高さ）"></div>
     <div class="codebar">
-      <label class="mmver" title="古い Mermaid（ブロック図は 11.x 前半など）や、-beta を付ける書き方のツールで使うときに付けます。公式では -beta の無い図（ブロック図・パケット図・サンキー図・XY チャート・エージェントフロー）の、先頭行だけが変わります"><input type="checkbox" id="legacyBeta"> -beta を付ける</label><label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
+      <label class="mmver" title="古い Mermaid（ブロック図は 11.x 前半など）や、-beta を付ける書き方のツールで使うときに付けます。公式では -beta の無い図（ブロック図・パケット図・サンキー図・XY チャート・エージェントフロー）の、先頭行だけが変わります"><input type="checkbox" id="legacyBeta"> -beta を付ける</label><label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><label class="mmver" title="図の配色。自動は、OS の設定に合わせます（書き出す SVG・PNG は、デフォルトです）。選んだテーマは、そのまま書き出す画像にも使います。すべての図に効きます"><select id="mmTheme"><option value="auto">テーマ: 自動</option><option value="default">デフォルト</option><option value="dark">ダーク</option><option value="forest">フォレスト</option><option value="neutral">ニュートラル</option><option value="base">ベース</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
       <span class="grow"></span>
       <button id="btnCopy">コードをコピー</button>
       <button id="btnCopyMd">Markdown 用にコピー</button>
@@ -826,10 +826,18 @@ async function fillShapeHelp() {
 // Mermaid は、2 つの版を同梱している。11 は従来の版（既定）。12 は、ユースケース図・エージェントフロー・整列した木の配置のため。
 // 設定（mmMode）が「自動」なら、11 で描き、11 が図の種類を知らないときだけ、12 で描く。どちらも、必要になったときに読み込む
 const mermaidLoads = {}, mermaidInst = {};
-let mmMode = 'auto', portableNow = false;
+let mmMode = 'auto', mmTheme = 'auto', portableNow = false;
+// 使うテーマ。自動は、OS がダークなら dark（書き出しは、どの画面でも読めるよう default）。選んだテーマは、書き出しにもそのまま使う
+function themeName(portable) {
+  if (mmTheme !== 'auto') return mmTheme;
+  return matchMedia('(prefers-color-scheme: dark)').matches && !portable ? 'dark' : 'default';
+}
+// ダークテーマは、薄い文字色の図なので、背景も暗くする（プレビュー・書き出しとも）
+const themeBg = portable => themeName(portable) === 'dark' ? '#1f2020' : '#ffffff';
+function applyPreviewBg() { $('preview').style.background = mmTheme === 'auto' ? '' : themeBg(false); }
 function mermaidConfig(portable) {
   const cfg = { startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true,
-    theme: matchMedia('(prefers-color-scheme: dark)').matches && !portable ? 'dark' : 'default',
+    theme: themeName(portable),
     fontFamily: '"Yu Gothic UI", "Segoe UI", sans-serif' };
   if (portable) { cfg.htmlLabels = false; cfg.flowchart = { htmlLabels: false }; }
   return cfg;
@@ -936,6 +944,7 @@ async function svgForExport() {
     const { svg } = await renderSized('mx' + (++mmSeq), $('code').value);
     let s = svg;
     if (!/xmlns=/.test(s.slice(0, 300))) s = s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    if (themeName(true) === 'dark') s = s.replace(/<svg([^>]*?)style="/, '<svg$1style="background:#1f2020;');
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + s + '\n';
   } finally { initMermaid(false); }
 }
@@ -1014,7 +1023,7 @@ async function pngForExport(scale) {
   await new Promise((ok, ng) => { img.onload = ok; img.onerror = () => ng(new Error('SVG を画像として読み込めませんでした')); img.src = url; });
   const s = Math.max(0.1, Math.min(scale, 8000 / Math.max(w, h)));       // 大きすぎる画像は作れないので、長いほうを 8000px までに収める
   const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
-  const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  const g = c.getContext('2d'); g.fillStyle = themeBg(true); g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
   return { data: c.toDataURL('image/png').split(',')[1], width: c.width, height: c.height };
 }
 $('btnSavePng').onclick = async () => {
@@ -1519,6 +1528,7 @@ new ResizeObserver(() => {
 }).observe($('preview'));
 
 $('legacyBeta').addEventListener('change', () => { try { api.set_prefs({ legacyBeta: $('legacyBeta').checked }); } catch (e) { } regenerate(); });
+$('mmTheme').addEventListener('change', () => { mmTheme = $('mmTheme').value; try { api.set_prefs({ mmTheme }); } catch (e) { } initMermaid(false); applyPreviewBg(); renderCode(); });
 $('mmVer').addEventListener('change', () => { mmMode = $('mmVer').value; try { api.set_prefs({ mmVer: mmMode }); } catch (e) { } renderCode(); });
 
 // ---- 起動
@@ -1531,6 +1541,7 @@ async function boot() {
   window.restoreLeftWidth(prefs.leftW); window.restoreCodeHeight(prefs.codeH);
   if (prefs.legacyBeta === true) $('legacyBeta').checked = true;
   if (['auto', '11', '12'].includes(prefs.mmVer)) { mmMode = prefs.mmVer; $('mmVer').value = mmMode; }
+  if (['auto', 'default', 'dark', 'forest', 'neutral', 'base'].includes(prefs.mmTheme)) { mmTheme = prefs.mmTheme; $('mmTheme').value = mmTheme; applyPreviewBg(); }
   for (const id of Object.keys(G_DEFAULT)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
   for (const id of Object.keys(P_NUM)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
   if (prefs.pLegend === 'right' || prefs.pLegend === 'bottom') $('pLegend').value = prefs.pLegend;
