@@ -1352,8 +1352,24 @@ def treemap(rows, name, parent=None, value=None, title=""):
 # ---------------------------------------------------------------- ブロック図
 BLOCK_SHAPES = {"四角": ('[', ']'), "丸角": ('(', ')'), "スタジアム": ('([', '])'), "サブルーチン": ('[[', ']]'), "データベース": ('[(', ')]'),
                 "円": ('((', '))'), "ひし形": ('{', '}'), "六角": ('{{', '}}'), "旗": ('>', ']'),
-                "矢印（右）": ('<[', ']>(right)'), "矢印（左）": ('<[', ']>(left)'), "矢印（上）": ('<[', ']>(up)'), "矢印（下）": ('<[', ']>(down)')}
+                "矢印（右）": ('<[', ']>(right)'), "矢印（左）": ('<[', ']>(left)'), "矢印（上）": ('<[', ']>(up)'), "矢印（下）": ('<[', ']>(down)'),
+                "矢印（左右）": ('<[', ']>(x)'), "矢印（上下）": ('<[', ']>(y)')}
 BLOCK_GROUP = "グループ"
+BLOCK_DIRS = {"右": "right", "左": "left", "上": "up", "下": "down", "左右": "x", "上下": "y", "x": "x", "y": "y"}
+
+
+def _block_arrow(key):
+    """「矢印（右）」「矢印（右、下）」「矢印（左右）」のような形を、Mermaid の向き（right, down など）にする。読めなければ None。"""
+    m = re.fullmatch(r"矢印[（(](.+)[）)]", unicodedata.normalize("NFKC", key).replace("（", "(").replace("）", ")").strip()) if key.startswith("矢印") else None
+    if not m:
+        return None
+    dirs = []
+    for d in re.split(r"[、,，・/／\s]+", m.group(1).strip().lower()):
+        if d not in BLOCK_DIRS:
+            return None
+        if BLOCK_DIRS[d] not in dirs:
+            dirs.append(BLOCK_DIRS[d])
+    return ("<[", "]>(%s)" % ", ".join(dirs)) if dirs else None
 BLOCK_SHAPE_ALIAS = {"箱": "四角", "長方形": "四角", "角丸": "丸角", "丸": "円", "db": "データベース", "六角形": "六角", "菱形": "ひし形", "判断": "ひし形",
                      "矢印右": "矢印（右）", "矢印左": "矢印（左）", "矢印上": "矢印（上）", "矢印下": "矢印（下）", "枠": BLOCK_GROUP, "まとまり": BLOCK_GROUP}
 
@@ -1363,7 +1379,7 @@ def block(rows, name, shape=None, width=None, parent=None, gcols=None, to=None, 
     名前が空で幅だけの行は、空きになる。形が「グループ」の行は、中にブロックを入れられる入れ物（入れ物の列に、そのグループの名前を書いた行が中に入る。
     グループの列の数は、列の数の欄）。形が矢印の行は、名前を空にできる（向きだけの矢印）。つなぎ先の名前を書くと、矢印で結ぶ（複数は読点で区切る）。
     x: columns（いちばん外側の、1 行に並べる列の数）。"""
-    warns, recs = [], []
+    warns, recs, shapes = [], [], dict(BLOCK_SHAPES)          # shapes: 組み合わせの矢印をここに足す（共通の表は変えない）
     top_cols = _int(_opt(x, "columns", 3), 3, 1, 12)
     names = {}
     for no, row in enumerate(rows, 1):
@@ -1371,8 +1387,10 @@ def block(rows, name, shape=None, width=None, parent=None, gcols=None, to=None, 
         sh = _cell(row, shape)
         key = BLOCK_SHAPE_ALIAS.get(sh, BLOCK_SHAPE_ALIAS.get(sh.lower(), sh)) if sh else "四角"
         is_group = key == BLOCK_GROUP
-        if not is_group and key not in BLOCK_SHAPES:
-            warns.append("%d 行目（%s）: 形「%s」を読めないので、四角にしました（%s・%s）" % (no, n, sh, "・".join(BLOCK_SHAPES), BLOCK_GROUP))
+        if not is_group and key not in shapes and _block_arrow(key):
+            shapes[key] = _block_arrow(key)                       # 「矢印（右、下）」など、組み合わせの向き
+        if not is_group and key not in shapes:
+            warns.append("%d 行目（%s）: 形「%s」を読めないので、四角にしました（%s・%s）" % (no, n, sh, "・".join(shapes), BLOCK_GROUP))
             key = "四角"
         arrow = key.startswith("矢印")
         w_raw = _cell(row, width)
@@ -1457,7 +1475,7 @@ def block(rows, name, shape=None, width=None, parent=None, gcols=None, to=None, 
                 lay(rec["name"], rec["gcols"], pad + "  ")
                 out.append(pad + "end")
             else:
-                o, c = BLOCK_SHAPES[rec["key"]]
+                o, c = shapes[rec["key"]]
                 text = label(rec["name"]) if rec["name"] else (label(rec["elabel"]) if rec["arrow"] and rec["elabel"] and not rec["to"] else " ")   # 名前の無い矢印ブロックは、矢印のラベルが文字になる
                 bid = rec["id"] if rec["name"] else "a%d" % rec["no"]
                 out.append('%s%s%s"%s"%s%s' % (pad, bid, o, text, c, wsuffix))

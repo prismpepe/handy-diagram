@@ -516,6 +516,14 @@ def test_ブロック図_矢印のラベルの使い道():
     assert any("A" in w and "つなぎ先がない" in w for w in warns) and not any("B" in w and "つなぎ先がない" in w for w in warns) and not any("1 行目" in w and "つなぎ先" in w for w in warns)
 
 
+def test_ブロック図_矢印の向きの組み合わせ():
+    R = lambda *c: list(c) + [""] * (8 - len(c))
+    code, warns = G2.block([R("", "矢印（左右）", "", "", "", "", "x"), R("", "矢印（右、下）", "", "", "", "", "rd"), R("", "矢印（斜め）", "", "", "", "", "bad")], 0, 1, 2, 3, 4, 5, 6, 7)
+    lines = code.splitlines()
+    assert '  a1<["x"]>(x)' in lines and '  a2<["rd"]>(right, down)' in lines and '  a3["bad"]' not in lines and any("斜め" in w for w in warns)
+    assert "矢印（右、下）" not in G2.BLOCK_SHAPES                      # 共通の表を書き換えない
+
+
 def test_ブロック図_隣り合うブロックのラベルは重なるので警告する():
     R = lambda *c: list(c) + [""] * (8 - len(c))
     rows = [R("A", "", "", "", "", "B", "x"), R("", "", "1"), R("B", "", "", "", "", "C", "y"), R("C")]
