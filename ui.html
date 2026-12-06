@@ -194,7 +194,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     </div>
     <details id="shapeHelp" style="display:none"><summary>形（種類）の列に書ける言葉</summary>
       <table id="shapeTable"></table>
-      <p class="hint">形（種類）の列は、その行の箱（1 列目）の形です。空なら四角（下のチェックがオンなら、分かれる箱はひし形、「開始」「終了」は端子）。次の箱が空の行は、矢印を引かずに、その箱だけを置きます。</p>
+      <p class="hint">形（種類）の列は、その行の箱（1 列目）の形です。空なら四角です（「分かれる箱をひし形に」「「開始」「終了」を端子に」のチェックがオンなら、分かれる箱はひし形、「開始」「終了」は端子になります）。次の箱が空の行は、矢印を引かずに、その箱だけを置きます。</p>
     </details>
     <details id="sqlBox" style="display:none"><summary>SQL（CREATE TABLE）から取り込む</summary>
       <textarea id="sqlText" rows="8" spellcheck="false" placeholder="CREATE TABLE customers (&#10;  id INT PRIMARY KEY,&#10;  name VARCHAR(100) NOT NULL&#10;);&#10;CREATE TABLE orders (&#10;  id INT PRIMARY KEY,&#10;  customer_id INT NOT NULL REFERENCES customers(id)&#10;);" style="width:100%;font-family:monospace;box-sizing:border-box"></textarea>
@@ -316,7 +316,7 @@ Object.assign(KINDS, {
     options: [
       { id: 'direction', label: '向き', type: 'select', value: 'LR', choices: [['LR', '左から右へ'], ['TB', '上から下へ']] },
       { id: 'terminals', label: '開始・終了', type: 'check', value: true, text: '「開始」「終了」を始まり・終わりの印にする' }] },
-  quadrant: { label: '象限図', hint: '1 行が 1 つの点です。X・Y は、0〜1、または 0〜10・0〜100 などの数値です（範囲は自動。固定もできます）。表題は、下の「表題」に書きます。',
+  quadrant: { label: '象限図', hint: '1 行が 1 つの点です。X・Y は、0〜1、または 0〜10・0〜100 などの数値です（範囲は自動。固定もできます）。表題は、入力欄の「表題」に書きます。',
     table: true, roles: [['name', '名前', 0], ['x', 'X の値', 0], ['y', 'Y の値', 0]], title: true,
     sample: '施策\t手間\t効果\n施策A\t3\t8\n施策B\t7\t5\n施策C\t2\t2\n施策D\t9\t9\n施策E\t5\t7',
     options: [
@@ -329,15 +329,15 @@ Object.assign(KINDS, {
     table: true, roles: [['id', 'ID（名前）', 0], ['type', '種類', 1], ['text', '内容', 1], ['risk', 'リスク', 1], ['verify', '検証方法', 1], ['target', '関係先', 1], ['relkind', '関係', 1]],
     sample: 'ID\t種類\t内容\tリスク\t検証方法\t関係先\t関係\nR1\t要求\tログインできる\t高\tテスト\t\t\nR2\t機能要求\t2 段階認証を使える\t中\t検査\tR1\t派生\nD1\t要素\tシステム設計書\t\t\tR1\t満たす',
     options: [] },
-  journey: { label: 'ユーザージャーニー', hint: '1 行が 1 つの場面（タスク）です。満足度は 1〜5。セクションの欄が空なら、直前のセクションの続きです。担当者は、読点・カンマで区切って複数書けます。表題は、下の「表題」に書きます。',
+  journey: { label: 'ユーザージャーニー', hint: '1 行が 1 つの場面（タスク）です。満足度は 1〜5。セクションの欄が空なら、直前のセクションの続きです。担当者は、読点・カンマで区切って複数書けます。表題は、入力欄の「表題」に書きます。',
     table: true, roles: [['section', 'セクション', 1], ['task', 'タスク', 0], ['score', '満足度（1〜5）', 1], ['actors', '担当者（読点・カンマで区切る）', 1]], title: true,
     sample: 'セクション\tタスク\t満足度\t担当者\n通勤\t電車に乗る\t2\t私\n通勤\tコーヒーを買う\t4\t私\n仕事\t会議に出る\t3\t私、同僚\n仕事\t資料を書く\t5\t私\n帰宅\t夕食を作る\t4\t私、家族',
     options: [] },
-  treemap: { label: 'ツリーマップ', hint: '1 行が 1 つの項目です。「親」に、親の項目の名前を書くと、その中に入ります（空なら最上位）。値は、いちばん下の項目に書きます（面積になります）。親の項目は、別の行に書きます。表題は、下の「表題」に書きます。',
+  treemap: { label: 'ツリーマップ', hint: '1 行が 1 つの項目です。「親」に、親の項目の名前を書くと、その中に入ります（空なら最上位）。値は、いちばん下の項目に書きます（面積になります）。親の項目は、別の行に書きます。表題は、入力欄の「表題」に書きます。',
     table: true, roles: [['name', '名前', 0], ['parent', '親（親の項目の名前。空なら最上位）', 1], ['value', '値（いちばん下の項目だけ）', 1]], title: true,
     sample: '名前\t親\t値\n支出\t\t\n住居\t支出\t\n家賃\t住居\t90000\n光熱費\t住居\t15000\n食費\t支出\t45000\n交通\t支出\t12000',
     options: [] },
-  packet: { label: 'パケット図', hint: '1 行が 1 つの欄です。開始ビットと終了ビット（空なら 1 ビット）を書きます。開始ビットの順に並べ替え、空いているビットは「（空き）」で埋めます。重なる欄は読み飛ばします。表題は、下の「表題」に書きます。',
+  packet: { label: 'パケット図', hint: '1 行が 1 つの欄です。開始ビットと終了ビット（空なら 1 ビット）を書きます。開始ビットの順に並べ替え、空いているビットは「（空き）」で埋めます。重なる欄は読み飛ばします。表題は、入力欄の「表題」に書きます。',
     table: true, roles: [['start', '開始ビット', 0], ['end', '終了ビット（空なら 1 ビット）', 1], ['name', '名前', 1]], title: true,
     sample: '開始ビット\t終了ビット\t名前\n0\t15\t送信元ポート\n16\t31\t宛先ポート\n32\t47\t長さ\n48\t63\tチェックサム',
     options: [] },
@@ -555,6 +555,7 @@ const COLUMN_CHOICES = {
   class: { rel: ['継承', '実現', '関連', '依存', '集約', 'コンポジション', 'リンク'] },
   er: { key: ['主キー', '外部キー', '一意'], rel: ['1対1', '0または1対1', '1対0または1', '0または1対0または1', '1対多', '1対多（1以上）', '0または1対多', '多対多'] },
   journey: { score: ['1', '2', '3', '4', '5'] },
+  requirement: { type: ['要求', '機能要求', '性能要求', 'インターフェース要求', '物理要求', '設計制約', '要素'], risk: ['高', '中', '低'], verify: ['分析', '検査', 'テスト', '実演'], relkind: ['満たす', '派生', '含む', '検証', '洗練', '複製', '追跡'] },
   usecase: { ltype: ['矢印', '線', '逆矢印', '丸', 'ばつ'], rel: ['含む', '拡張する', '拡張される'], shape: UC_ACTOR_SHAPES.concat(UC_CASE_SHAPES.filter(v => !UC_ACTOR_SHAPES.includes(v))) },
   architecture: { icon: ['クラウド', 'データベース', 'ディスク', 'インターネット', 'サーバー'] },
 };
