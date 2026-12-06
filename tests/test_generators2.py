@@ -680,3 +680,12 @@ def test_先頭行に_beta_を付ける():
     base = {"has_header": False, "columns": {"name": 0}}
     assert app.generate("block", "A", dict(base, legacy_beta=True))["code"].startswith("block-beta")
     assert app.generate("block", "A", base)["code"].splitlines()[0] == "block"
+
+
+def test_Git_グラフ_最初のブランチの順序():
+    rows = [("コミット", "", "A"), ("ブランチ", "d", "", "", "", "", "1"), ("コミット", "", "B")]
+    code, warns = _gg(rows, {"main_order": "2"})
+    assert not warns and code.splitlines()[:4] == ["---", "config:", "  gitGraph:", "    mainBranchOrder: 2"]
+    assert "mainBranchOrder" not in _gg(rows)[0] and "mainBranchOrder" not in _gg(rows, {"main_order": ""})[0]
+    code, warns = _gg(rows, {"main_order": "あ"})
+    assert any("順序" in w for w in warns) and "mainBranchOrder" not in code

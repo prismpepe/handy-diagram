@@ -418,6 +418,7 @@ Object.assign(KINDS, {
     options: [
       { id: 'direction', label: '向き', type: 'select', value: 'LR', choices: [['LR', '左から右へ'], ['TB', '上から下へ'], ['BT', '下から上へ']] },
       { id: 'main_branch', label: '最初のブランチ', type: 'text', value: 'main', placeholder: 'main' },
+      { id: 'main_order', label: '最初のブランチの順序', type: 'number', value: '', placeholder: '0', unit: '（空なら 0。ほかのブランチの「順序」と比べて並びます）' },
       { id: 'show_branches', label: 'ブランチ名', type: 'check', value: true, text: 'ブランチ名を表示する' },
       { id: 'show_labels', label: 'コミットのID', type: 'check', value: true, text: 'コミットのIDを表示する' },
       { id: 'parallel', label: '並行のコミット', type: 'check', value: false, text: '並行のコミットを同じ位置に並べる', tip: '別のブランチのコミットを、時間の順にずらさず、同じ位置に並べます' }] },
@@ -451,7 +452,7 @@ const OPT_GROUPS = {
   sequence: [{ ids: ['autonumber', 'auto_activate'] }],
   state: [{ ids: ['direction', 'terminals'] }],
   architecture: [{ ids: ['direction', 'arrow'] }],
-  gitgraph: [{ ids: ['direction', 'main_branch'] }, { ids: ['show_branches', 'show_labels', 'parallel'] }],
+  gitgraph: [{ ids: ['direction', 'main_branch', 'main_order'] }, { ids: ['show_branches', 'show_labels', 'parallel'] }],
   er: [{ ids: ['direction', 'attr_mode', 'show_comment'] }],
 };
 function renderXopts() {
