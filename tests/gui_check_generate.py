@@ -372,10 +372,10 @@ def drive():
     N, T = chr(10), chr(9)
     # ---- その 2 の図: すべての種類が、サンプルで描け、特殊な文字を入れても描ける（12 でだけ描ける図は、12 で）
     NEW = ['mindmap', 'ishikawa', 'sequence', 'class', 'state', 'quadrant', 'requirement', 'usecase', 'agentflow',
-           'xychart', 'kanban', 'architecture', 'radar', 'venn', 'er', 'journey', 'treemap', 'packet']
+           'xychart', 'kanban', 'architecture', 'radar', 'venn', 'er', 'journey', 'treemap', 'packet', 'sankey']
     HEAD = {'mindmap': 'mindmap', 'ishikawa': 'ishikawa-beta', 'sequence': 'sequenceDiagram', 'class': 'classDiagram', 'state': 'stateDiagram-v2',
             'quadrant': 'quadrantChart', 'requirement': 'requirementDiagram', 'usecase': 'usecase-beta', 'agentflow': 'agentflow',
-            'xychart': 'xychart-beta', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta', 'er': 'erDiagram', 'journey': 'journey', 'treemap': 'treemap-beta', 'packet': 'packet-beta'}
+            'xychart': 'xychart-beta', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta', 'er': 'erDiagram', 'journey': 'journey', 'treemap': 'treemap-beta', 'packet': 'packet-beta', 'sankey': 'sankey-beta'}
     for k in NEW:
         tab(k)
         ok = wait("(function(){ const c = document.getElementById('code').value; return c.indexOf('%s') >= 0 && document.querySelectorAll('#preview svg').length >= 1; })()" % HEAD[k], 40)
@@ -403,6 +403,7 @@ def drive():
         'journey': '通勤 (A)' + T + '電車: 乗る "x" #1' + T + '4' + T + '私、猫' + N + T + '歩く [b]' + T + '9' + T + N,
         'treemap': '支出 "A" (x)' + T + T + N + '家賃: 1 #2' + T + '支出 "A" (x)' + T + '100' + N,
         'packet': '0' + T + '15' + T + '送信元 "x" (A): #1' + N + '40' + T + T + 'フラグ [b]' + N,
+        'sankey': 'A "x" (y)' + T + 'B, c #1' + T + '10' + N + 'B, c #1' + T + 'C: d' + T + '4.5' + N,
         'venn': 'A "x"' + T + '集合 (A) "q"' + T + '20' + N + 'B' + T + '集合 B' + T + '15' + N + 'A "x",B' + T + '共通 #1: x' + T + '5' + N,
     }
     for k in NEW:

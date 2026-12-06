@@ -435,3 +435,10 @@ def test_新しい図は_入口から描ける():
                           ("packet", "0" + T + "7" + T + "x\n", "packet-beta")):
         r = gen(k, text, {n: i for i, n in enumerate({"journey": ["section", "task", "score", "actors"], "treemap": ["name", "parent", "value"], "packet": ["start", "end", "name"]}[k])})
         assert r["error"] == "" and r["code"].startswith(head), (k, r)
+
+
+def test_サンキー図_名前は半角の英数字だけ():
+    rows = [["A", "B", "10"], ["A", "C, d", "5.5"], ['q "x"', "B", "1"], ["電気", "B", "3"], ["A", "B", "x"], ["", "", ""]]
+    code, warns = G2.sankey(rows, 0, 1, 2)
+    assert code.splitlines() == ["sankey-beta", "", "A,B,10", 'A,"C, d",5.5', '"q ""x""",B,1']
+    assert len(warns) == 2 and any("日本語は使えません" in w for w in warns) and any("量" in w for w in warns)

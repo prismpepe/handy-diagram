@@ -1360,3 +1360,38 @@ def packet(rows, start, end=None, name=None, title=""):
     if not n:
         warns.append("描ける欄がありません")
     return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- サンキー図
+def _sankey_name(raw):
+    """名前を、CSV の 1 つの欄にする。Mermaid は、半角の英数字・記号（ASCII）しか読めない。読めない文字があれば None。"""
+    n = _one_line(raw)
+    if not n or any(not 0x20 <= ord(ch) <= 0x7E for ch in n):
+        return None
+    if any(ch in n for ch in ',"'):
+        return '"%s"' % n.replace('"', '""')
+    return n
+
+
+def sankey(rows, src, dst, value):
+    """各行が 1 本の流れ（元・先・量）。**名前は、半角の英数字・記号だけ**（Mermaid の制限。日本語の行は、読み飛ばして警告に出す）。量は 0 以上の数。"""
+    warns, out = [], ["sankey-beta", ""]
+    n = 0
+    for no, row in enumerate(rows, 1):
+        a, b, raw = _cell(row, src), _cell(row, dst), _cell(row, value)
+        if not (a or b or raw):
+            continue
+        sa, sb = _sankey_name(a), _sankey_name(b)
+        if sa is None or sb is None:
+            bad = a if sa is None else b
+            warns.append("%d 行目: 名前「%s」を読めないので、読み飛ばしました（サンキー図の名前は、半角の英数字・記号だけです。日本語は使えません）" % (no, bad) if bad.strip() else "%d 行目: 元か先が空なので、読み飛ばしました" % no)
+            continue
+        v = _num(raw)
+        if v is None or v < 0:
+            warns.append("%d 行目: 量「%s」を読めないので、読み飛ばしました（0 以上の数）" % (no, raw))
+            continue
+        out.append("%s,%s,%s" % (sa, sb, ("%d" % v) if v == int(v) else ("%g" % v)))
+        n += 1
+    if not n:
+        warns.append("描ける流れがありません")
+    return "\n".join(out), warns

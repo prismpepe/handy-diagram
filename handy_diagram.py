@@ -41,6 +41,7 @@ TABLE2 = {
     "journey": (["task"], lambda b, h, c, t, x: G2.journey(b, c.get("section"), c["task"], c.get("score"), c.get("actors"), t)),
     "treemap": (["name"], lambda b, h, c, t, x: G2.treemap(b, c["name"], c.get("parent"), c.get("value"), t)),
     "packet": (["start"], lambda b, h, c, t, x: G2.packet(b, c["start"], c.get("end"), c.get("name"), t)),
+    "sankey": (["src", "dst"], lambda b, h, c, t, x: G2.sankey(b, c["src"], c["dst"], c.get("value"))),
     "xychart": (["label"], lambda b, h, c, t, x: G2.xychart(b, h, c["label"], t, x)),
     "kanban": (["column", "card"], lambda b, h, c, t, x: G2.kanban(b, c["column"], c["card"], c.get("assigned"), c.get("ticket"), c.get("priority"), x)),
     "architecture": (["name"], lambda b, h, c, t, x: G2.architecture(b, c["name"], c.get("icon"), c.get("group"), c.get("to"), x)),
