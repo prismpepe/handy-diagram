@@ -530,9 +530,11 @@ def drive():
 
     # ブロック図の 2 つの表: 配置の表が出る。セルに内容の表に無い名前を打つと、内容の表へ行が足される。グループを選ぶと、中の配置を編集できる
     tab('block')
-    wait("document.getElementById('code').value.startsWith('block') && document.querySelectorAll('#preview svg').length >= 1", 30)
+    js("document.getElementById('btnSample').click(); null")
+    wait("document.getElementById('code').value.indexOf('メトリクス') >= 0 && document.querySelectorAll('#preview svg').length >= 1", 30)
+    time.sleep(1)
     check("ブロック図: 配置の表が出て、1 行目 1 列目が「画面」", js("!document.getElementById('layoutBox').hidden && document.querySelector('#layout input[data-r=\"0\"][data-c=\"0\"]').value"), '画面')
-    js("const el = document.querySelector('#layout input[data-r=\"2\"][data-c=\"0\"]'); el.value = '新規ブロック'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); null")
+    js("const el = document.querySelector('#layout input[data-r=\"2\"][data-c=\"0\"]'); el.value = '新規ブロック'; el.dispatchEvent(new Event('input', { bubbles: true })); const now = document.querySelector('#layout input[data-r=\"2\"][data-c=\"0\"]'); now.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); null")
     wait("document.getElementById('code').value.indexOf('新規ブロック') >= 0", 20)
     check("ブロック図: 配置の表に打った新しい名前が、内容の表に足され、図に出る", [js("grid.some(r => r[0] === '新規ブロック')"), '新規ブロック' in js("document.getElementById('code').value")], [True, True])
     check("ブロック図: 保存する文字（#txt）に、配置と内容の節が入る", js("const t = document.getElementById('txt').value; t.indexOf('#配置') === 0 && t.indexOf('#配置:監視') > 0 && t.indexOf('#内容') > 0"), True)

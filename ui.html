@@ -1197,7 +1197,8 @@ function popList(el, chs) {
     d.addEventListener('mousedown', ev => {
       ev.preventDefault();
       popSuppress = true; setTimeout(() => { popSuppress = false; }, 0);
-      el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
+      if (el.closest('#layout')) commitLayoutName(v);
       hideChoices();
     });
     pop.appendChild(d);
@@ -1291,7 +1292,7 @@ function growLayoutIfNeeded(el) {
   const t = layoutEl.querySelector('table'), shownRows = t.tBodies[0].rows.length, shownCols = t.tHead.rows[0].cells.length - 1;
   if (dim.rows !== shownRows || dim.cols !== shownCols) { renderLayout(); focusLayout(r, c, true); }
 }
-// 配置の表へ、内容の表に無い名前を打ったら、内容の表へ行を足す（書き忘れを防ぐ）
+// 配置の表へ、内容の表に無い名前を打ったら、内容の表へ行を足す（書き忘れを防ぐ）。グループ名など、すでにある名前は足さない
 function commitLayoutName(v) {
   v = (v || '').trim();
   if (!v || grid.some(r => (r[0] || '').trim() === v)) return;
@@ -1306,7 +1307,8 @@ layoutEl.addEventListener('input', e => {
   syncGrid();
   if (!e.isComposing) growLayoutIfNeeded(el);
 });
-layoutEl.addEventListener('change', e => { if (e.target.classList.contains('gc')) commitLayoutName(e.target.value); });
+// 打ち終えて、そのセルを離れたときに足す（打っている途中の文字では足さない。表を作り直すと、入力欄が入れ替わるので、change は当てにできない）
+layoutEl.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('gc') && e.target.isConnected) commitLayoutName(e.target.value); });
 layoutEl.addEventListener('compositionend', e => { const el = e.target; setTimeout(() => { if (document.body.contains(el)) growLayoutIfNeeded(el); }, 0); });
 layoutEl.addEventListener('focusin', e => { if (e.target.classList.contains('gc')) { if (!popSuppress) popList(e.target, contentNames()); } });
 layoutEl.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('gc') && !popSuppress) popList(e.target, contentNames()); });
