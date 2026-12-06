@@ -629,7 +629,7 @@ function loadSample(d) {
 }
 
 function selectKind(k) {
-  if (kindShown && kind !== k) saveText();
+  if (kindShown && kind !== k) { saveText(); saveSel(); }
   kindShown = true;
   kind = k;
   const d = KINDS[k];
@@ -640,7 +640,7 @@ function selectKind(k) {
   for (const t of d.hintList || []) { const li = document.createElement('li'); li.textContent = t; hl.appendChild(li); }
   $('subTable').classList.toggle('on', !!d.table);
   $('hasHeader').parentElement.style.display = d.layout ? 'none' : '';
-  layoutKey = '';
+  restoreSel(k);
   if (!d.table) $('colNote').hidden = true;
   $('subOutline').classList.toggle('on', !!d.outline);
   $('subFolder').classList.toggle('on', !!d.folder);
@@ -659,10 +659,22 @@ function selectKind(k) {
   if (d.dir) {
     $('dir').innerHTML = k === 'flowchart' ? '<option value="LR">左から右へ</option><option value="TD">上から下へ</option>' : '<option value="TD">上から下へ</option><option value="LR">左から右へ</option>';
   }
-  if (d.table) { if (texts[k] !== undefined) { $('txt').value = texts[k]; headerTouched = false; refreshTable(); } else loadSample(d); }
+  if (d.table) { if (texts[k] !== undefined) { const s = selState[k]; $('txt').value = texts[k]; headerTouched = !!(s && s.touched); if (headerTouched) $('hasHeader').checked = s.hdr; refreshTable(); } else loadSample(d); }
   else if (d.outline) { $('txtOutline').value = texts[k] !== undefined ? texts[k] : d.sample; regenerate(); }
   else regenerate();
   try { api && api.set_prefs({ kind: k }); } catch (e) { }
+}
+// 図ごとの、画面の選択状態（選んだ行・列、見出しの有無、列の選び）。図を切り替えても、ほかの図に持ち越さず、戻ったら元に戻す
+const selState = {};
+function saveSel() {
+  const cols = {}; document.querySelectorAll('#cols select').forEach(s => { cols[s.dataset.role] = s.value; });
+  selState[kind] = { gridRowMark, gridFocus: Object.assign({}, gridFocus), layoutFocus: Object.assign({}, layoutFocus), layoutMark, layoutKey, hdr: $('hasHeader').checked, touched: headerTouched, cols };
+}
+function restoreSel(k) {
+  const s = selState[k];
+  gridRowMark = s ? s.gridRowMark : null; gridFocus = s ? Object.assign({}, s.gridFocus) : { r: 0, c: 0 };
+  layoutFocus = s ? Object.assign({}, s.layoutFocus) : { r: 0, c: 0 }; layoutMark = s ? s.layoutMark : null; layoutKey = s ? s.layoutKey : '';
+  if (!pendingCols && s && Object.keys(s.cols).length) pendingCols = s.cols;
 }
 function saveText() {
   const d = KINDS[kind];
@@ -939,6 +951,7 @@ async function loadInput() {
   if (d.table || d.outline) texts[k] = o.text || '';
   xvals[k] = Object.assign({}, o.xopts || {});
   pendingCols = o.columns || null;
+  delete selState[k];                    // 読み込んだ入力が、選択状態も決める
   selectKind(k);
   for (const [id, v] of Object.entries(o.controls || {})) {
     const el = INPUT_CONTROLS.includes(id) ? $(id) : null; if (!el) continue;

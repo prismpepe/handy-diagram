@@ -555,6 +555,14 @@ def drive():
     check("かんばん: 行番号を押して行を選ぶと、選択リストの候補を出さずに、行を削除できる", [js("grid.length"), js("document.getElementById('gcPop').hidden")], [js("window.__n0") - 1, True])
     js("document.querySelector('#grid tbody tr[data-r=\"0\"] th.rn').click(); document.getElementById('gridInsert').click(); null")
     check("かんばん: 行番号を押して行を選ぶと、行を挿入できる（1 行目が空になる）", js("grid[0].join('')"), '')
+    check("かんばん: 行番号で選んだ行に、色が付いている", js("document.querySelectorAll('#grid tr.sel').length"), 1)
+    tab('pie')
+    time.sleep(0.5)
+    check("図を切り替えても、行の選択は、ほかの図に持ち越されない", js("document.querySelectorAll('#grid tr.sel').length"), 0)
+    tab('kanban')
+    time.sleep(0.5)
+    check("元の図に戻ると、その図で選んだ行の選択が残っている", js("document.querySelectorAll('#grid tr.sel').length"), 1)
+    tab('gantt')
     check("ブロック図以外では、配置の表を出さない", js("document.getElementById('layoutBox').hidden"), True)
 
     # SVG 書き出し（portable: foreignObject を使わない）
