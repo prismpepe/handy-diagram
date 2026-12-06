@@ -482,55 +482,80 @@ def test_ツリーマップ_最上位が全部親か全部値なら親を足さ�
     assert "全体" not in code and not warns
 
 
-def test_ブロック図():
-    R = lambda *c: list(c) + [""] * (8 - len(c))
-    rows = [R("利用者", "丸角", "", "", "", "画面", "操作"), R("", "", "1"), R("画面", "", "2", "", "", "処理、DB"), R("処理", "謎", "5", "", "", "いない先"),
-            R("DB", "データベース", "", "", "", "DB"), R("画面")]
-    code, warns = G2.block(rows, 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 3})
+def _bt(main, content, **groups):
+    """ブロック図の入力文字を作る（配置の表の行は、セルを | で区切って書く）。"""
+    T, N = chr(9), chr(10)
+    parts = ["#配置"] + [T.join(r.split("|")) for r in main]
+    for g, rows in groups.items():
+        parts += ["#配置:" + g] + [T.join(r.split("|")) for r in rows]
+    parts += ["#内容"] + [T.join(r.split("|")) for r in content]
+    return N.join(parts)
+
+
+def test_ブロック図_配置の表がそのまま格子になる():
+    text = _bt(["利用者|画面|画面", "||処理|DB", "A|A|A|A"],
+               ["利用者|お客様|丸角", "画面||四角|薄緑|処理、DB、いない先|操作", "処理|処理 #1|謎", "DB||データベース", "A"])
+    code, warns = G2.block(text)
+    lines = code.splitlines()
+    assert lines[:2] == ["block", "  columns 4"]
+    assert '  b1("お客様")' in lines and '  b2["画面"]:2' in lines and "  space:2" in lines and '  b3["処理 #1"]' in lines and '  b4[("DB")]' in lines
+    assert '  b5["A"]:4' in lines                                              # 同じ名前が横に続くと、その幅
+    assert '  b2 -- "操作" --> b3' in lines and '  b2 -- "操作" --> b4' in lines
+    assert "  style b2 fill:#b2f2bb,stroke:#333" in lines
+    assert any("謎" in w for w in warns) and any("いない先" in w for w in warns)
+    assert 'b1["a#quot;b"]' in G2.block(_bt(['a"b'], []))[0]
+
+
+def test_ブロック図_行の途中の空きと行末の空き():
+    code, _ = G2.block(_bt(["A||B", "C", "", "D"], ["A", "B", "C", "D"]))
     lines = code.splitlines()
     assert lines[:2] == ["block", "  columns 3"]
-    assert '  b1("利用者")' in lines and "  space" in lines and '  b2["画面"]:2' in lines and '  b3["処理"]:3' in lines and '  b4[("DB")]' in lines
-    assert '  b1 -- "操作" --> b2' in lines and "  b2 --> b3" in lines and "  b2 --> b4" in lines
-    assert any("謎" in w for w in warns) and any("いない先" in w for w in warns) and any("自分自身" in w for w in warns)
-    assert any("同じ名前" in w for w in warns) and any("幅 5" in w for w in warns)
-    assert 'b1["a#quot;b"]' in G2.block([R('a"b')], 0, 1, 2, 3, 4, 5, 6, 7)[0]
+    assert lines[2:] == ['  b1["A"]', "  space", '  b2["B"]', '  b3["C"]', "  space:2", "  space:3", '  b4["D"]', "  space:2"]
 
 
-def test_ブロック図_グループ_矢印_色():
-    R = lambda *c: list(c) + [""] * (8 - len(c))
-    rows = [R("画面", "四角", "", "", "", "", "", "薄緑"), R("", "矢印（右）"), R("監視", "グループ", "2", "", "2"), R("ログ", "", "", "監視"), R("アラート", "", "", "監視", "", "", "", "ふしぎ色"),
-            R("迷子", "", "", "いない"), R("A", "グループ", "", "B"), R("B", "グループ", "", "A")]
-    code, warns = G2.block(rows, 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 3})
+def test_ブロック図_グループの中の配置():
+    text = _bt(["画面|監視|監視", "||迷子"], ["画面||四角", "監視||グループ", "ログ", "アラート", "迷子"], 監視=["ログ|アラート"])
+    code, warns = G2.block(text)
     lines = code.splitlines()
-    assert '  b1["画面"]' in lines and '  a2<[" "]>(right)' in lines and "  block:b2:2" in lines and "    columns 2" in lines
-    assert '    b3["ログ"]' in lines and "  end" in lines and "  style b1 fill:#b2f2bb,stroke:#333" in lines
-    assert any("ふしぎ色" in w for w in warns) and any("いない" in w for w in warns) and any("輪" in w for w in warns)
-    assert "block:b6" not in code and "block:b7" not in code
+    assert "  block:b2:2" in lines and "    columns 2" in lines and '    b3["ログ"]' in lines and '    b4["アラート"]' in lines and "  end" in lines
+    assert lines.index("  block:b2:2") < lines.index('    b3["ログ"]') < lines.index("  end")
+    assert not warns
+    _, w = G2.block(_bt(["A|G"], ["A", "G||グループ"]))
+    assert any("グループ「G」" in x and "空" in x for x in w)
+    _, w = G2.block(_bt(["A"], ["A", "H||四角"], H=["B"]))
+    assert any("#配置:H" in x for x in w)
+    code, w = G2.block(_bt(["G"], ["G||グループ"], G=["G"]))
+    assert any("自分の中" in x for x in w) and "block:b1" in code
 
 
-def test_ブロック図_矢印のラベルの使い道():
-    R = lambda *c: list(c) + [""] * (8 - len(c))
-    rows = [R("", "矢印（右）", "", "", "", "", "はい"), R("A", "", "", "", "", "", "迷子のラベル"), R("B", "", "", "", "", "A", "線のラベル")]
-    code, warns = G2.block(rows, 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 3})
-    assert '  a1<["はい"]>(right)' in code.splitlines() and '  b2 -- "線のラベル" --> b1' in code.splitlines()
-    assert any("A" in w and "つなぎ先がない" in w for w in warns) and not any("B" in w and "つなぎ先がない" in w for w in warns) and not any("1 行目" in w and "つなぎ先" in w for w in warns)
+def test_ブロック図_置き方の誤りは警告して図を壊さない():
+    code, warns = G2.block(_bt(["A|B", "A|C"], ["A", "B", "C", "未配置", "B||四角", "||四角", "D||四角|||"]))
+    assert any("「A」が配置の表に 2 回" in w for w in warns) and any("未配置" in w and "置かれていない" in w for w in warns)
+    assert any("同じ名前が 2 回" in w for w in warns) and any("名前が空" in w for w in warns)
+    assert code.count('["A"]') == 1
+    code, warns = G2.block(_bt(["|".join("abcdefghijklmn")], []))
+    assert any("12" in w for w in warns) and "columns 12" in code
+    assert G2.block("A")[0] == "block" and any("置かれていない" in w for w in G2.block("A")[1])    # 印の無い文字は、内容の表
 
 
-def test_ブロック図_矢印の向きの組み合わせ():
-    R = lambda *c: list(c) + [""] * (8 - len(c))
-    code, warns = G2.block([R("", "矢印（左右）", "", "", "", "", "x"), R("", "矢印（右、下）", "", "", "", "", "rd"), R("", "矢印（斜め）", "", "", "", "", "bad")], 0, 1, 2, 3, 4, 5, 6, 7)
+def test_ブロック図_矢印():
+    text = _bt(["A|要求|B", "|下向き|", "|C|"], ["A", "要求||矢印（右）", "B", "下向き|押す|矢印（下）", "C", "左右||矢印（左右）", "組み|合わせ|矢印（右、下）", "斜め||矢印（斜め）"])
+    code, warns = G2.block(text)
     lines = code.splitlines()
-    assert '  a1<["x"]>(x)' in lines and '  a2<["rd"]>(right, down)' in lines and '  a3["bad"]' not in lines and any("斜め" in w for w in warns)
+    assert '  b2<["要求"]>(right)' in lines and '  b4<["押す"]>(down)' in lines
+    code, warns = G2.block(_bt(["左右|組み|斜め"], ["左右||矢印（左右）", "組み|合わせ|矢印（右、下）", "斜め||矢印（斜め）"]))
+    lines = code.splitlines()
+    assert '  b1<["左右"]>(x)' in lines and '  b2<["合わせ"]>(right, down)' in lines and '  b3["斜め"]' in lines and any("斜め" in w for w in warns)
     assert "矢印（右、下）" not in G2.BLOCK_SHAPES                      # 共通の表を書き換えない
 
 
-def test_ブロック図_隣り合うブロックのラベルは重なるので警告する():
-    R = lambda *c: list(c) + [""] * (8 - len(c))
-    rows = [R("A", "", "", "", "", "B", "x"), R("", "", "1"), R("B", "", "", "", "", "C", "y"), R("C")]
-    _, warns = G2.block(rows, 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 5})
+def test_ブロック図_矢印のラベルと重なり():
+    _, warns = G2.block(_bt(["A||B|C"], ["A||||B|x", "B||||C|y", "C"]))
     assert not any("「A」と「B」" in w for w in warns)
     assert any("「B」と「C」" in w for w in warns)
-    assert not G2.block([R("A", "", "", "", "", "B"), R("B")], 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 5})[1]
+    assert not G2.block(_bt(["A|B"], ["A||||B"]))[1]
+    _, warns = G2.block(_bt(["A"], ["A|||||迷子のラベル"]))
+    assert any("つなぎ先がない" in w for w in warns)
 
 
 def test_C4図():

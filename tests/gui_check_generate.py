@@ -414,7 +414,7 @@ def drive():
         'treemap': '支出 "A" (x)' + T + T + N + '家賃: 1 #2' + T + '支出 "A" (x)' + T + '100' + N,
         'packet': '0' + T + '15' + T + '送信元 "x" (A): #1' + N + '40' + T + T + 'フラグ [b]' + N,
         'sankey': 'A "x" (y)' + T + 'B, c #1' + T + '10' + N + 'B, c #1' + T + 'C: d' + T + '4.5' + N,
-        'block': 'A "x" (y)' + T + '四角' + T + '2' + T + T + T + 'B [c] #1' + T + 'ラベル: "z"' + T + '薄青' + N + 'B [c] #1' + T + '矢印（右）' + T + T + T + T + T + T + '赤' + N + T + '矢印（下）' + N + 'G "g"' + T + 'グループ' + T + '2' + T + T + '2' + N + 'C: d' + T + T + T + 'G "g"' + N,
+        'block': '#配置' + N + 'A "x" (y)' + T + 'B [c] #1' + T + '矢印' + N + T + 'G "g"' + T + 'G "g"' + N + '#配置:G "g"' + N + 'C: d' + T + 'D {e}' + N + '#内容' + N + 'A "x" (y)' + T + 'ラベル "q" (1)' + T + '四角' + T + '薄青' + T + 'B [c] #1' + T + 'ラベル: "z"' + N + 'B [c] #1' + T + T + '丸角' + T + '赤' + N + '矢印' + T + 'はい' + T + '矢印（右、下）' + N + 'G "g"' + T + T + 'グループ' + N + 'C: d' + N + 'D {e}',
         'c4': 'A "x" (y)' + T + '人' + T + T + 'd: [z] #1 "q"' + T + T + 'B, c' + T + 'ラベル: "z" (1)' + T + T + N + 'B, c' + T + 'システム' + T + T + T + T + T + T + T + N,
         'c4dynamic': 'A "x" (y)' + T + 'B, c #1' + T + 'ラベル: "z" (1)' + T + 'HTTP [s]' + T + '人' + T + 'コンテナ' + N,
         'c4deploy': 'A "x" (y)' + T + 'ノード' + T + T + 'B: [t] #1' + T + 'd "q"' + T + 'C, d' + T + 'ラベル: "z"' + T + T + N + 'C, d' + T + 'コンテナ' + T + 'A "x" (y)' + T + T + T + T + T + T + N,
@@ -527,6 +527,19 @@ def drive():
     tab('block')
     wait("document.getElementById('code').value.startsWith('block')", 20)
     check("-beta を付ける: 外すと、先頭行が block に戻る", js("document.getElementById('code').value.split(String.fromCharCode(10))[0]"), 'block')
+
+    # ブロック図の 2 つの表: 配置の表が出る。セルに内容の表に無い名前を打つと、内容の表へ行が足される。グループを選ぶと、中の配置を編集できる
+    tab('block')
+    wait("document.getElementById('code').value.startsWith('block') && document.querySelectorAll('#preview svg').length >= 1", 30)
+    check("ブロック図: 配置の表が出て、1 行目 1 列目が「画面」", js("!document.getElementById('layoutBox').hidden && document.querySelector('#layout input[data-r=\"0\"][data-c=\"0\"]').value"), '画面')
+    js("const el = document.querySelector('#layout input[data-r=\"2\"][data-c=\"0\"]'); el.value = '新規ブロック'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); null")
+    wait("document.getElementById('code').value.indexOf('新規ブロック') >= 0", 20)
+    check("ブロック図: 配置の表に打った新しい名前が、内容の表に足され、図に出る", [js("grid.some(r => r[0] === '新規ブロック')"), '新規ブロック' in js("document.getElementById('code').value")], [True, True])
+    check("ブロック図: 保存する文字（#txt）に、配置と内容の節が入る", js("const t = document.getElementById('txt').value; t.indexOf('#配置') === 0 && t.indexOf('#配置:監視') > 0 && t.indexOf('#内容') > 0"), True)
+    js("document.getElementById('layoutSel').value = '監視'; document.getElementById('layoutSel').dispatchEvent(new Event('change')); null")
+    check("ブロック図: グループ「監視」を選ぶと、中の配置（1 行目 1 列目がメトリクス）を編集できる", js("document.querySelector('#layout input[data-r=\"0\"][data-c=\"0\"]').value"), 'メトリクス')
+    tab('gantt')
+    check("ブロック図以外では、配置の表を出さない", js("document.getElementById('layoutBox').hidden"), True)
 
     # SVG 書き出し（portable: foreignObject を使わない）
     tab('flowchart')

@@ -92,6 +92,10 @@ label.row select, label.row input[type=text] { flex: 1; min-width: 0; }
 #status { padding: 3px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 24px; }
 #txt { display: none; }
 #txtOutline { display: block; width: 100%; box-sizing: border-box; height: clamp(240px, 45vh, 560px); min-height: 120px; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: vertical; white-space: pre; tab-size: 2; }
+#layoutwrap { height: 150px; min-height: 80px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+.lhead { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; font-size: 13px; }
+#layout input.gc { min-width: 40px; }
+#gridwrap.short { height: 200px; }
 #gridwrap { height: 260px; min-height: 100px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
 table.grid { border-collapse: collapse; width: 100%; table-layout: auto; }
 #gcPop { position: fixed; z-index: 50; background: var(--bg, #fff); color: var(--fg); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.2); padding: 2px 0; font-size: 12px; line-height: 1.3; max-height: 70vh; overflow: auto; }
@@ -142,6 +146,12 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
 
     <div class="sub" id="subTable">
       <p class="hint" style="margin:0 0 4px">Excel・CSV・Markdown の表は、セルを選んで貼り付けると、そのまま表になります（Ctrl+V）。</p>
+      <div id="layoutBox" hidden>
+        <div class="lhead"><b>① 配置</b><span class="grow"></span><select id="layoutSel" title="配置を決める場所。グループの中の配置は、グループを選んで決めます"></select></div>
+        <div id="layoutwrap"><div id="layout"></div></div>
+        <div class="gridbar"><button id="layoutClear" title="いま表示している配置のセルを、すべて空にします">配置を空にする</button></div>
+        <div class="lhead"><b>② 内容</b><span class="hint" style="margin:0">ブロックごとの形・色・つなぎ先</span></div>
+      </div>
       <div id="gridwrap"><div id="grid"></div></div>
       <div class="gridbar"><button id="gridInsert" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="gridDelete" title="いま選んでいるセルの行を消します">行を削除</button><button id="gridClear">表を空にする</button><button id="gridCopy" title="表の中身を、Excel などに貼り付けられる形でコピーします">表をコピー（Excel 用）</button><button id="gridCopyHead" title="列の役割の名前（見出し）を 1 行目につけて、コピーします" hidden>見出し付きでコピー</button></div>
       <details id="colNote" hidden><summary>各列の説明</summary><ul id="colNoteBody"></ul></details>
@@ -378,10 +388,9 @@ Object.assign(KINDS, {
     table: true, roles: [['column', '列', 0], ['card', 'カード', 0], ['assigned', '担当', 1], ['ticket', 'チケット', 1], ['priority', '優先度', 1]],
     sample: '列\tカード\t担当\tチケット\t優先度\n未着手\t設計書を書く\t田中\tDOC-1\t高\n未着手\t見積を取る\t佐藤\t\t\n作業中\t画面を作る\t鈴木\tUI-7\t最高\n完了\t要件を整理する\t田中\t\t低',
     options: [{ id: 'ticket_url', label: '共通の URL', type: 'text', value: '', placeholder: 'https://example.com/#TICKET#（チケットが番号のとき・任意）' }] },
-  block: { label: 'ブロック図', hint: '1 行が 1 つのブロックです。ブロックは、書いた順に左上から並べ、列の数（下の「列の数」）ごとに折り返します。幅に 2 以上を書くと、その列数ぶんの横幅になります。名前を空にして幅だけを書くと、その幅の空きになります。形を「グループ」にした行は、中にブロックを入れられる枠になります（枠の中に入れたいブロックの「入れ物」に、グループの名前を書きます。枠の中の列の数は、グループの行の「列の数」）。形を矢印にすると、向きのある太い矢印のブロックになります（右・左・上・下・左右・上下。「矢印（右、下）」のように、向きを組み合わせてもかまいません。名前は空でかまいません。名前を空にして「矢印のラベル」を書くと、それが矢印の中の文字になります）。色は、色の名前か #rrggbb で、ブロックの塗りにします。つなぎ先に別のブロックの名前を書くと、細い矢印で結びます（複数は読点で区切ります）。矢印にラベルを付けるときは、ブロックどうしを隣り合わせにせず、間に空きを入れてください（ラベルが重なります）。ブロックの名前は、重ならないようにしてください。',
-    table: true, roles: [['name', 'ブロックの名前', 1], ['shape', '形', 1], ['width', '幅（列の数）', 1], ['parent', '入れ物（グループの名前）', 1], ['gcols', '列の数（グループの行だけ）', 1], ['to', 'つなぎ先（矢印の先）', 1], ['elabel', '矢印のラベル（線の上の文字。矢印ブロックでは中の文字）', 1], ['color', '色（塗り）', 1]],
-    sample: '名前\t形\t幅\t入れ物\t列の数\tつなぎ先\t矢印のラベル\t色\n画面\t四角\t\t\t\t\t\t薄緑\n\t矢印（右）\t\t\t\t\t要求\t\nAPI\t四角\t\t\t\t\t\t薄紫\n\t\t2\t\t\t\t\t\n\t矢印（下）\t\t\t\t\t保存\t\nディスク\t四角\t\t\t\t\t\t\n\t矢印（左）\t\t\t\t\t読む\t\nDB\tデータベース\t\t\t\t\t\t薄紫\n監視\tグループ\t3\t\t3\t\t\t薄黄\nメトリクス\t\t\t監視\t\t\t\t薄青\nログ\t\t\t監視\t\t\t\t薄青\nアラート\t\t\t監視\t\t\t\t薄青',
-    options: [{ id: 'columns', label: '列の数', type: 'number', value: 3, min: 1, max: 12, unit: '（いちばん外側で、1 行に並べる数。既定 3）' }] },
+  block: { label: 'ブロック図', hint: 'ブロック図は、2 つの表で作ります。上の「配置」の表は、図の格子そのものです（セルに、下の「内容」の表のブロックの名前を入れます）。同じ名前が横に続くと、その幅になります。空のセルは、空きです。形を「グループ」にしたブロックは、枠になります（配置の表の上の選択で「グループ『名前』の中」を選ぶと、枠の中の配置を決められます）。形を矢印にすると、向きのある太い矢印のブロックになります（右・左・上・下・左右・上下。「矢印（右、下）」のように組み合わせてもかまいません。文字は、表示文字、空なら名前）。つなぎ先に別のブロックの名前を書くと、細い矢印で結びます（複数は読点で区切ります）。矢印にラベルを付けるときは、間に空きのセルを入れてください（ラベルが重なります）。ブロックの名前は、重ならないようにしてください（縦の結合はできません）。色は、色の名前か #rrggbb です。', layout: true,
+    table: true, roles: [['name', 'ブロックの名前', 0], ['label', '表示文字（空なら名前）', 1], ['shape', '形', 1], ['color', '色（塗り）', 1], ['to', 'つなぎ先（矢印の先）', 1], ['elabel', '矢印のラベル（線の上の文字）', 1]],
+    sample: '#配置\n画面\t要求\tAPI\t保存\tDB\n\t\t監視\t監視\t監視\n#配置:監視\nメトリクス\tログ\tアラート\n#内容\n画面\t\t四角\t薄緑\n要求\t\t矢印（右）\nAPI\t\t四角\t薄紫\tログ\t記録\n保存\t\t矢印（右）\nDB\t\tデータベース\t薄橙\n監視\t\tグループ\nメトリクス\nログ\nアラート' },
   c4: { label: 'C4 図', hint: '1 行が 1 つの要素です。種類は、人・システム・コンテナ・コンポーネントと、その外部版・DB 版から選びます。技術は、コンテナとコンポーネントだけに書けます。囲みに同じ名前を書いた要素は、1 つの枠でまとめます。つなぎ先に別の要素の名前を書くと、関係の線で結びます（複数は読点で区切ります。ラベルと技術は、その行の全部の線に付きます）。図の種類（コンテキスト・コンテナ・コンポーネント）は、要素の種類から決まります。名前は、重ならないようにしてください。',
     table: true, roles: [['name', '名前', 0], ['kind', '種類（空ならシステム）', 1], ['tech', '技術（コンテナ・コンポーネントのみ）', 1], ['desc', '説明', 1], ['boundary', '囲み（枠の名前）', 1], ['to', 'つなぎ先', 1], ['rlabel', '関係のラベル', 1], ['rtech', '関係の技術', 1]], title: true,
     sample: '名前\t種類\t技術\t説明\t囲み\tつなぎ先\t関係のラベル\t関係の技術\n利用者\t人\t\t注文する人\t\tWeb\t注文する\t\nWeb\tコンテナ\tReact\t画面\t本体\tAPI\t呼ぶ\tHTTPS\nAPI\tコンテナ\tJava\t業務処理\t本体\tDB、決済\t使う\t\nDB\tコンテナDB\tPostgreSQL\t注文の保存\t本体\t\t\t\n決済\t外部コンテナ\t\tカード決済\t\t\t\t',
@@ -430,7 +439,6 @@ const OPT_GROUPS = {
   sequence: [{ ids: ['autonumber', 'auto_activate'] }],
   state: [{ ids: ['direction', 'terminals'] }],
   architecture: [{ ids: ['direction', 'arrow'] }],
-  block: [{ ids: ['columns'] }],
   er: [{ ids: ['direction', 'attr_mode', 'show_comment'] }],
 };
 function renderXopts() {
@@ -607,7 +615,7 @@ for (const d of Object.values(KINDS)) {
     d.fixedChoices = d.roles.map(r => ch[r[0]] || null);
     d.fixedText = d.roles.map((r, i) => (i + 1) + ' 列目＝' + r[1] + (r[2] ? '' : '（必須）')).join('\n');
   }
-  d.sample = d.sample.split('\n').slice(1).join('\n');
+  if (!d.layout) d.sample = d.sample.split('\n').slice(1).join('\n');
 }
 // 行の中身で候補が変わる列（ユースケース図の「形」: アクターが書いてあればアクターの形、空ならユースケースの形）
 KINDS.usecase.rowChoices = { [KINDS.usecase.fixed.indexOf('shape')]: row => (row[KINDS.usecase.fixed.indexOf('actor')] || '').trim() ? UC_ACTOR_SHAPES : UC_CASE_SHAPES };
@@ -628,6 +636,8 @@ function selectKind(k) {
   const hl = $('kHintList'); hl.innerHTML = ''; $('kHintBox').hidden = !(d.hintList || d.hint);
   for (const t of d.hintList || []) { const li = document.createElement('li'); li.textContent = t; hl.appendChild(li); }
   $('subTable').classList.toggle('on', !!d.table);
+  $('hasHeader').parentElement.style.display = d.layout ? 'none' : '';
+  layoutKey = '';
   if (!d.table) $('colNote').hidden = true;
   $('subOutline').classList.toggle('on', !!d.outline);
   $('subFolder').classList.toggle('on', !!d.folder);
@@ -720,7 +730,7 @@ function updateOptionState() {
   $('rTerm').style.display = kind === 'flowchart' ? '' : 'none';
   $('shapeHelp').style.display = kind === 'flowchart' ? '' : 'none';
   $('sqlBox').style.display = kind === 'er' ? '' : 'none';
-  $('gridCopyHead').hidden = !(d.table && d.fixedHeads && !d.sampleHeader);
+  $('gridCopyHead').hidden = !(d.table && d.fixedHeads && !d.sampleHeader && !d.layout);
   $('gstyle').classList.toggle('on', kind === 'gantt');
   $('pstyle').classList.toggle('on', kind === 'pie');
   const unitUsed = !!$('pUnit').value.trim();
@@ -996,24 +1006,48 @@ $('btnPick').onclick = async () => { const p = await api.pick_folder(); if (p) {
 const txtEl = $('txt');
 const valDesc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
 let grid = [], gridFocus = { r: 0, c: 0 };
+let layouts = { '': [] }, layoutKey = '';       // 配置の表（'' がいちばん外側、ほかはグループの名前）と、いま表示している配置
 const MIN_COLS = 4, SPARE_ROWS = 3, MIN_ROWS = 8;
 
+function trimRows(rows) { while (rows.length && rows[rows.length - 1].every(c => c === '')) rows.pop(); return rows; }
 function textToGrid(t) {
-  const rows = String(t || '').replace(/\r/g, '').split('\n').map(l => l.split('\t'));
-  while (rows.length && rows[rows.length - 1].every(c => c === '')) rows.pop();
-  grid = rows;
+  const lines = String(t || '').replace(/\r/g, '').split('\n');
+  if ((KINDS[kind] || {}).layout) { splitLayoutText(lines); return; }
+  grid = trimRows(lines.map(l => l.split('\t')));
 }
-function gridToText() {
-  const rows = grid.map(r => { const a = r.slice(); while (a.length && !a[a.length - 1]) a.pop(); return a.map(c => String(c || '').replace(/[\t\r\n]+/g, ' ')); });
+// 2 つの表（配置・内容）を持つ図は、「#配置」「#配置:グループ名」「#内容」の印の行で区切った 1 つの文字にして、#txt に持つ（保存・記憶・試験は、今までどおり #txt を読み書きする）
+function splitLayoutText(lines) {
+  layouts = { '': [] }; const content = []; let cur = null;
+  for (const l of lines) {
+    const t = l.trim();
+    if (t.startsWith('#配置')) { const rest = t.slice(3); cur = (rest[0] === ':' || rest[0] === '：' ? rest.slice(1) : rest).trim(); layouts[cur] = layouts[cur] || []; continue; }
+    if (t.startsWith('#内容')) { cur = null; continue; }
+    if (cur === null) content.push(l.split('\t')); else layouts[cur].push(l.split('\t'));
+  }
+  for (const k of Object.keys(layouts)) trimRows(layouts[k]);
+  grid = trimRows(content);
+}
+function rowsToText(rows0) {
+  const rows = rows0.map(r => { const a = r.slice(); while (a.length && !a[a.length - 1]) a.pop(); return a.map(c => String(c || '').replace(/[\t\r\n]+/g, ' ')); });
   while (rows.length && !rows[rows.length - 1].length) rows.pop();
   return rows.map(r => r.join('\t')).join('\n');
 }
+function gridToText() { return rowsToText(grid); }
+function layoutsToText() {
+  const parts = [];
+  for (const k of Object.keys(layouts).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : 0))) {
+    const t = rowsToText(layouts[k] || []);
+    if (k === '' || t) parts.push((k ? '#配置:' + k : '#配置') + '\n' + t);
+  }
+  return parts.join('\n') + '\n#内容\n' + gridToText();
+}
 Object.defineProperty(txtEl, 'value', {
   get() { return valDesc.get.call(txtEl); },
-  set(v) { valDesc.set.call(txtEl, v); textToGrid(v); renderGrid(); }
+  set(v) { valDesc.set.call(txtEl, v); textToGrid(v); renderGrid(); renderLayout(); }
 });
 function syncGrid() {
-  valDesc.set.call(txtEl, gridToText());
+  valDesc.set.call(txtEl, (KINDS[kind] || {}).layout ? layoutsToText() : gridToText());
+  if ((KINDS[kind] || {}).layout) refreshLayoutSel();
   txtEl.dispatchEvent(new Event('input'));
 }
 
@@ -1153,6 +1187,9 @@ function showChoices(el) {
   const dyn = chs && KINDS[kind].rowChoices && KINDS[kind].rowChoices[Number(el.dataset.c)];
   if (dyn) chs = dyn(grid[Number(el.dataset.r)] || []);
   if (!chs) { hideChoices(); return; }
+  popList(el, chs);
+}
+function popList(el, chs) {
   pop.innerHTML = '';
   const add = (label, v, cls) => {
     const d = document.createElement('div'); d.textContent = label; if (cls) d.className = cls;
@@ -1160,7 +1197,7 @@ function showChoices(el) {
     d.addEventListener('mousedown', ev => {
       ev.preventDefault();
       popSuppress = true; setTimeout(() => { popSuppress = false; }, 0);
-      el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
       hideChoices();
     });
     pop.appendChild(d);
@@ -1197,6 +1234,106 @@ gridEl.addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight' && el.selectionStart === el.value.length && el.selectionEnd === el.value.length) { e.preventDefault(); focusCell(r, c + 1); }
   else if (e.key === 'ArrowLeft' && el.selectionStart === 0 && el.selectionEnd === 0) { e.preventDefault(); focusCell(r, Math.max(0, c - 1)); }
 });
+// ---- 配置の表（ブロック図）。セルが図の格子そのもの。セルには、内容の表のブロックの名前を入れる
+const LAYOUT_MIN_COLS = 3, LAYOUT_MAX_COLS = 12;
+const layoutEl = $('layout');
+function groupNames() {
+  const out = [];
+  for (const r of grid) { const n = (r[0] || '').trim(), sh = (r[2] || '').trim(); if (n && ['グループ', '枠', 'まとまり'].includes(sh) && !out.includes(n)) out.push(n); }
+  return out;
+}
+function contentNames() {
+  const out = [];
+  for (const r of grid) { const n = (r[0] || '').trim(); if (n && n !== layoutKey && !out.includes(n)) out.push(n); }
+  return out;
+}
+function refreshLayoutSel() {
+  const sel = $('layoutSel'), groups = groupNames();
+  if (layoutKey && !groups.includes(layoutKey)) { layoutKey = ''; renderLayout(); return; }
+  const want = ['全体（いちばん外側）'].concat(groups.map(g => 'グループ「' + g + '」の中')).join('\n');
+  if (sel.dataset.sig !== want) {
+    sel.dataset.sig = want; sel.innerHTML = '';
+    sel.add(new Option('全体（いちばん外側）', ''));
+    groups.forEach(g => sel.add(new Option('グループ「' + g + '」の中', g)));
+  }
+  sel.value = layoutKey;
+}
+function layoutDims() {
+  const rows = layouts[layoutKey] || [];
+  let usedC = 0, usedR = 0;
+  rows.forEach((r, i) => r.forEach((c, j) => { if (c) { usedC = Math.max(usedC, j + 1); usedR = Math.max(usedR, i + 1); } }));
+  return { cols: Math.min(LAYOUT_MAX_COLS, Math.max(LAYOUT_MIN_COLS, usedC + 1)), rows: Math.max(3, usedR + 2) };
+}
+function renderLayout() {
+  const on = !!(KINDS[kind] && KINDS[kind].layout);
+  $('layoutBox').hidden = !on; $('gridwrap').classList.toggle('short', on);
+  if (!on) return;
+  refreshLayoutSel();
+  const rows = layouts[layoutKey] = layouts[layoutKey] || [], dim = layoutDims();
+  const t = document.createElement('table'); t.className = 'grid';
+  const head = t.createTHead().insertRow(); head.appendChild(Object.assign(document.createElement('th'), { className: 'rn' }));
+  for (let c = 0; c < dim.cols; c++) { const th = document.createElement('th'); th.textContent = (c + 1) + ' 列'; head.appendChild(th); }
+  const body = t.createTBody();
+  for (let r = 0; r < dim.rows; r++) {
+    const tr = body.insertRow(), rn = document.createElement('th'); rn.className = 'rn'; rn.textContent = r + 1; tr.appendChild(rn);
+    for (let c = 0; c < dim.cols; c++) {
+      const inp = document.createElement('input');
+      inp.className = 'gc'; inp.spellcheck = false; inp.dataset.r = r; inp.dataset.c = c; inp.value = (rows[r] && rows[r][c]) || '';
+      tr.insertCell().appendChild(inp);
+    }
+  }
+  layoutEl.innerHTML = ''; layoutEl.appendChild(t);
+}
+function layoutCell(r, c) { return layoutEl.querySelector('input[data-r="' + r + '"][data-c="' + c + '"]'); }
+function focusLayout(r, c, caret) { const el = layoutCell(r, c); if (!el) return; el.focus(); if (caret) { const n = el.value.length; el.setSelectionRange(n, n); } else el.select(); }
+function growLayoutIfNeeded(el) {
+  const r = Number(el.dataset.r), c = Number(el.dataset.c), dim = layoutDims();
+  const t = layoutEl.querySelector('table'), shownRows = t.tBodies[0].rows.length, shownCols = t.tHead.rows[0].cells.length - 1;
+  if (dim.rows !== shownRows || dim.cols !== shownCols) { renderLayout(); focusLayout(r, c, true); }
+}
+// 配置の表へ、内容の表に無い名前を打ったら、内容の表へ行を足す（書き忘れを防ぐ）
+function commitLayoutName(v) {
+  v = (v || '').trim();
+  if (!v || grid.some(r => (r[0] || '').trim() === v)) return;
+  grid.push([v]); renderGrid(); syncGrid();
+}
+layoutEl.addEventListener('input', e => {
+  const el = e.target; if (!el.classList.contains('gc')) return;
+  const r = Number(el.dataset.r), c = Number(el.dataset.c), rows = layouts[layoutKey] = layouts[layoutKey] || [];
+  while (rows.length <= r) rows.push([]);
+  while (rows[r].length <= c) rows[r].push('');
+  rows[r][c] = el.value;
+  syncGrid();
+  if (!e.isComposing) growLayoutIfNeeded(el);
+});
+layoutEl.addEventListener('change', e => { if (e.target.classList.contains('gc')) commitLayoutName(e.target.value); });
+layoutEl.addEventListener('compositionend', e => { const el = e.target; setTimeout(() => { if (document.body.contains(el)) growLayoutIfNeeded(el); }, 0); });
+layoutEl.addEventListener('focusin', e => { if (e.target.classList.contains('gc')) { if (!popSuppress) popList(e.target, contentNames()); } });
+layoutEl.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('gc') && !popSuppress) popList(e.target, contentNames()); });
+layoutEl.addEventListener('focusout', () => { setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains('gc')) hideChoices(); }, 0); });
+layoutEl.addEventListener('scroll', hideChoices, true);
+layoutEl.addEventListener('keydown', e => {
+  const el = e.target; if (!el.classList.contains('gc') || e.isComposing) return;
+  const r = Number(el.dataset.r), c = Number(el.dataset.c);
+  if (e.key === 'Enter') { e.preventDefault(); focusLayout(e.shiftKey ? Math.max(0, r - 1) : r + 1, c); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); focusLayout(r + 1, c); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); focusLayout(Math.max(0, r - 1), c); }
+  else if (e.key === 'ArrowRight' && el.selectionStart === el.value.length && el.selectionEnd === el.value.length) { e.preventDefault(); focusLayout(r, c + 1); }
+  else if (e.key === 'ArrowLeft' && el.selectionStart === 0 && el.selectionEnd === 0) { e.preventDefault(); focusLayout(r, Math.max(0, c - 1)); }
+});
+layoutEl.addEventListener('paste', e => {
+  const el = e.target; if (!el.classList.contains('gc')) return;
+  const rows = parseClip((e.clipboardData || window.clipboardData).getData('text'));
+  if (!rows) return;
+  e.preventDefault();
+  const r0 = Number(el.dataset.r), c0 = Number(el.dataset.c), cur = layouts[layoutKey] = layouts[layoutKey] || [];
+  rows.forEach((row, i) => row.forEach((v, j) => { while (cur.length <= r0 + i) cur.push([]); while (cur[r0 + i].length <= c0 + j) cur[r0 + i].push(''); cur[r0 + i][c0 + j] = v; }));
+  const seen = new Set(grid.map(r => (r[0] || '').trim()));
+  rows.forEach(row => row.forEach(v => { v = (v || '').trim(); if (v && !seen.has(v)) { seen.add(v); grid.push([v]); } }));
+  renderGrid(); renderLayout(); syncGrid(); focusLayout(r0, c0);
+});
+$('layoutSel').onchange = () => { layoutKey = $('layoutSel').value; renderLayout(); };
+$('layoutClear').onclick = () => { layouts[layoutKey] = []; renderLayout(); syncGrid(); focusLayout(0, 0); };
 $('gridInsert').onclick = () => { grid.splice(gridFocus.r, 0, []); renderGrid(); syncGrid(); focusCell(gridFocus.r, gridFocus.c); };
 $('gridDelete').onclick = () => { if (gridFocus.r < grid.length) grid.splice(gridFocus.r, 1); renderGrid(); syncGrid(); focusCell(gridFocus.r, gridFocus.c); };
 $('gridCopy').onclick = async () => { const t = gridToText(); status(t && (await api.copy_text(t)) ? '表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000); };
