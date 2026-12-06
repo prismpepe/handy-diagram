@@ -103,8 +103,9 @@ table.grid th, table.grid td { border: 1px solid var(--border); padding: 0; }
 table.grid th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-size: 11px; font-weight: 600; padding: 2px 6px; white-space: nowrap; z-index: 1; }
 table.grid td.choice input.gc { min-width: 0; }
 table.grid th.rn { position: static; width: 26px; min-width: 26px; text-align: center; font-weight: 400; }
-table.grid th.role { color: var(--fg, inherit); background: rgba(139, 92, 246, .2); }
-table.grid th.role.opt { background: rgba(139, 92, 246, .08); font-weight: 400; }
+/* 見出しは、スクロールした行が透けないよう、色を不透明な地（--panel）の上に重ねる */
+table.grid th.role { color: var(--fg, inherit); background: linear-gradient(rgba(139, 92, 246, .2), rgba(139, 92, 246, .2)), var(--panel); }
+table.grid th.role.opt { background: linear-gradient(rgba(139, 92, 246, .08), rgba(139, 92, 246, .08)), var(--panel); font-weight: 400; }
 #colNote { margin: 2px 0 8px; font-size: 14px; color: var(--muted); }
 #colNote summary { cursor: pointer; }
 input.gc { width: 100%; min-width: 72px; box-sizing: border-box; border: 0; border-radius: 0; padding: 4px 6px; background: transparent; font-family: inherit; font-size: 13px; line-height: 1.3; outline: none; }
