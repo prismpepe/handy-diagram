@@ -1349,6 +1349,74 @@ def treemap(rows, name, parent=None, value=None, title=""):
     return "\n".join(out), warns
 
 
+# ---------------------------------------------------------------- ブロック図
+BLOCK_SHAPES = {"四角": ('[', ']'), "丸角": ('(', ')'), "スタジアム": ('([', '])'), "サブルーチン": ('[[', ']]'), "データベース": ('[(', ')]'),
+                "円": ('((', '))'), "ひし形": ('{', '}'), "六角": ('{{', '}}'), "旗": ('>', ']')}
+BLOCK_SHAPE_ALIAS = {"箱": "四角", "長方形": "四角", "角丸": "丸角", "丸": "円", "db": "データベース", "dB": "データベース", "六角形": "六角", "菱形": "ひし形", "判断": "ひし形"}
+
+
+def block(rows, name, shape=None, width=None, to=None, elabel=None, x=None):
+    """各行が 1 つのブロック（名前・形・幅・つなぎ先・矢印のラベル）。ブロックは、書いた順に左上から、列の数ごとに折り返して並べる。
+    名前が空で幅だけの行は、空きになる。つなぎ先の名前を書くと、矢印で結ぶ（複数は読点で区切る）。
+    x: columns（1 行に並べる列の数）。"""
+    warns, blocks, links = [], {}, []
+    cols = _int(_opt(x, "columns", 3), 3, 1, 12)
+    items = []
+    for no, row in enumerate(rows, 1):
+        n = _one_line(_cell(row, name))
+        w_raw = _cell(row, width)
+        w = 1
+        if w_raw:
+            try:
+                w = int(float(unicodedata.normalize("NFKC", w_raw)))
+                if w < 1:
+                    raise ValueError
+            except ValueError:
+                warns.append("%d 行目（%s）: 幅「%s」を読めないので、1 にしました（1 以上の整数）" % (no, n, w_raw))
+                w = 1
+        if w > cols:
+            warns.append("%d 行目（%s）: 幅 %d が列の数（%d）より大きいので、%d にしました" % (no, n, w, cols, cols))
+            w = cols
+        if not n:
+            if w_raw:
+                items.append(("space", w))
+            elif any(_cell(row, i) for i in (shape, to, elabel) if i is not None):
+                warns.append("%d 行目: 名前が空なので、読み飛ばしました" % no)
+            continue
+        if n in blocks:
+            warns.append("%d 行目（%s）: 同じ名前が 2 回出てきます（後のほうを読み飛ばしました）" % (no, n))
+            continue
+        sh = _cell(row, shape)
+        key = BLOCK_SHAPE_ALIAS.get(sh, sh) if sh else "四角"
+        if key not in BLOCK_SHAPES:
+            warns.append("%d 行目（%s）: 形「%s」を読めないので、四角にしました（%s）" % (no, n, sh, "・".join(BLOCK_SHAPES)))
+            key = "四角"
+        blocks[n] = "b%d" % (len(blocks) + 1)
+        items.append((n, w, key))
+        for t in re.split(r"[、,，]", _cell(row, to)):
+            if t.strip():
+                links.append((n, t.strip(), _one_line(_cell(row, elabel))))
+    out = ["block-beta", "  columns %d" % cols]
+    for it in items:
+        if it[0] == "space":
+            out.append("  space" + (":%d" % it[1] if it[1] > 1 else ""))
+        else:
+            n, w, key = it
+            o, c = BLOCK_SHAPES[key]
+            out.append('  %s%s"%s"%s%s' % (blocks[n], o, label(n), c, (":%d" % w) if w > 1 else ""))
+    for a, b, lb in links:
+        if b not in blocks:
+            warns.append("つなぎ先「%s」が、表の中にありません（矢印を読み飛ばしました）" % b)
+            continue
+        if a == b:
+            warns.append("「%s」から自分自身への矢印は、描けないので読み飛ばしました" % a)
+            continue
+        out.append('  %s -- "%s" --> %s' % (blocks[a], label(lb), blocks[b]) if lb else "  %s --> %s" % (blocks[a], blocks[b]))
+    if not blocks:
+        warns.append("描けるブロックがありません")
+    return chr(10).join(out), warns
+
+
 # ---------------------------------------------------------------- パケット図
 def packet(rows, start, end=None, name=None, title=""):
     """各行が 1 つの欄（開始ビット・終了ビット・名前）。終了ビットが空なら 1 ビット。ビットは 0 から途切れずに並べる必要があるので、

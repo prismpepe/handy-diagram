@@ -40,6 +40,7 @@ TABLE2 = {
     "agentflow": (["name"], lambda b, h, c, t, x: G2.agentflow(b, c.get("flow"), c["name"], c.get("shape"), c.get("next"), c.get("ref"), str(x.get("direction") or "TB"), c.get("fail"))),
     "journey": (["task"], lambda b, h, c, t, x: G2.journey(b, c.get("section"), c["task"], c.get("score"), c.get("actors"), t)),
     "treemap": (["name"], lambda b, h, c, t, x: G2.treemap(b, c["name"], c.get("parent"), c.get("value"), t)),
+    "block": (["name"], lambda b, h, c, t, x: G2.block(b, c["name"], c.get("shape"), c.get("width"), c.get("to"), c.get("elabel"), x)),
     "packet": (["start"], lambda b, h, c, t, x: G2.packet(b, c["start"], c.get("end"), c.get("name"), t)),
     "sankey": (["src", "dst"], lambda b, h, c, t, x: G2.sankey(b, c["src"], c["dst"], c.get("value"))),
     "xychart": (["label"], lambda b, h, c, t, x: G2.xychart(b, h, c["label"], t, x)),

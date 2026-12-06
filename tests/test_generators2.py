@@ -480,3 +480,15 @@ def test_ツリーマップ_最上位が全部親か全部値なら親を足さ�
     assert "全体" not in code and not warns
     code, warns = G2.treemap([["a", "", "1"], ["b", "", "2"]], 0, 1, 2)
     assert "全体" not in code and not warns
+
+
+def test_ブロック図():
+    rows = [["利用者", "丸角", "", "画面", "操作"], ["画面", "", "2", "処理、DB", ""], ["", "", "1", "", ""], ["処理", "謎", "5", "いない先", ""], ["DB", "データベース", "", "DB", ""], ["画面", "", "", "", ""]]
+    code, warns = G2.block(rows, 0, 1, 2, 3, 4, {"columns": 3})
+    lines = code.splitlines()
+    assert lines[:2] == ["block-beta", "  columns 3"]
+    assert '  b1("利用者")' in lines and '  b2["画面"]:2' in lines and "  space" in lines and '  b3["処理"]:3' in lines and '  b4[("DB")]' in lines
+    assert '  b1 -- "操作" --> b2' in lines and "  b2 --> b3" in lines and "  b2 --> b4" in lines
+    assert any("謎" in w for w in warns) and any("いない先" in w for w in warns) and any("自分自身" in w for w in warns)
+    assert any("同じ名前" in w for w in warns) and any("幅 5" in w for w in warns)
+    assert 'b1["a#quot;b"]' in G2.block([['a"b', "", "", "", ""]], 0, 1, 2, 3, 4)[0]
