@@ -442,3 +442,14 @@ def test_サンキー図_名前は半角の英数字だけ():
     code, warns = G2.sankey(rows, 0, 1, 2)
     assert code.splitlines() == ["sankey-beta", "", "A,B,10", 'A,"C, d",5.5', '"q ""x""",B,1']
     assert len(warns) == 2 and any("日本語は使えません" in w for w in warns) and any("量" in w for w in warns)
+
+
+def test_ユースケース図_関係先のシステムは_そのユースケースの行で決まる():
+    # 列: アクター, ユースケース, システム, 関係, 関係先。関係先が先に出ても、後の行のシステムを使う（複数のシステムをまたぐ include）
+    rows = [["客", "A1", "系A", "含む", "B1"], ["", "B1", "系B", "含む", "C1"], ["", "C1", "系C", "", ""], ["", "A1", "系X", "", ""]]
+    code, warns = G2.usecase(rows, 0, 1, 2, 3, 4)
+    for name in ("系A", "系B", "系C"):
+        assert 'systemBoundary' in code and '("%s")' % name in code
+    assert code.index('("系A")') < code.index('u1("A1")') < code.index('("系B")') < code.index('u2("B1")') < code.index('("系C")') < code.index('u3("C1")')
+    assert "u1 ..> : include u2" in code and "u2 ..> : include u3" in code
+    assert len(warns) == 1 and "系X" in warns[0]                 # 同じユースケースに違うシステム

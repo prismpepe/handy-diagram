@@ -582,17 +582,30 @@ def usecase(rows, actor, case, system=None, rel=None, target=None, shape=None, n
     warns, aid, cid, cases_sys, edges, rels = [], {}, {}, {}, [], []
     a_form, c_form, a_notes, c_notes = {}, {}, {}, {}
 
-    def case_id(name, sysname=""):
+    inferred = set()                                        # 関係先として初めて出て、システムを行き先の行から借りているもの
+
+    def case_id(name, sysname="", explicit=False):
+        """ユースケースの ID。システムは、そのユースケース自身の行で指定したものを優先する（関係先として先に出ていても、後の行で決まる）。"""
         if name not in cid:
             cid[name] = "u%d" % (len(cid) + 1)
             cases_sys[name] = sysname
+            if not explicit:
+                inferred.add(name)
+        elif explicit and sysname:
+            if name in inferred:
+                cases_sys[name] = sysname
+                inferred.discard(name)
+            elif cases_sys[name] != sysname:
+                warns.append("ユースケース「%s」に、違うシステム（%s と %s）が書かれています（最初の %s にしました）" % (name, cases_sys[name] or "なし", sysname, cases_sys[name] or "なし"))
+        elif explicit:
+            inferred.discard(name)
         return cid[name]
     for no, row in enumerate(rows, 1):
         a, c, s = _cell(row, actor), _cell(row, case), _cell(row, system)
         if not c:
             warns.append("%d 行目: ユースケースが空なので、読み飛ばしました" % no)
             continue
-        u = case_id(c, s)
+        u = case_id(c, s, True)
         if a:
             if a not in aid:
                 aid[a] = "a%d" % (len(aid) + 1)
