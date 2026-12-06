@@ -40,6 +40,7 @@ TABLE2 = {
     "agentflow": (["name"], lambda b, h, c, t, x: G2.agentflow(b, c.get("flow"), c["name"], c.get("shape"), c.get("next"), c.get("ref"), str(x.get("direction") or "TB"), c.get("fail"))),
     "journey": (["task"], lambda b, h, c, t, x: G2.journey(b, c.get("section"), c["task"], c.get("score"), c.get("actors"), t)),
     "treemap": (["name"], lambda b, h, c, t, x: G2.treemap(b, c["name"], c.get("parent"), c.get("value"), t)),
+    "gitgraph": (["op"], lambda b, h, c, t, x: G2.git_graph(b, c["op"], c.get("branch"), c.get("id"), c.get("src"), c.get("tag"), c.get("type"), c.get("order"), x)),
     "c4": (["name"], lambda b, h, c, t, x: G2.c4(b, c["name"], c.get("kind"), c.get("tech"), c.get("desc"), c.get("boundary"), c.get("to"), c.get("rlabel"), c.get("rtech"), t)),
     "c4dynamic": (["src", "dst"], lambda b, h, c, t, x: G2.c4_dynamic(b, c["src"], c["dst"], c.get("rlabel"), c.get("rtech"), c.get("skind"), c.get("dkind"), t)),
     "c4deploy": (["name"], lambda b, h, c, t, x: G2.c4_deployment(b, c["name"], c.get("kind"), c.get("parent"), c.get("tech"), c.get("desc"), c.get("to"), c.get("rlabel"), c.get("rtech"), t)),

@@ -614,6 +614,62 @@ def test_C4配置図_空のノードとノードへの関係は描かない():
     assert "Rel(" not in code and any("ノードを線で結べない" in w for w in warns)
 
 
+def _gg(rows, x=None):
+    R = lambda *c: list(c) + [""] * (7 - len(c))
+    return G2.git_graph([R(*r) for r in rows], 0, 1, 2, 3, 4, 5, 6, x)
+
+
+def test_Git_グラフ_上から順に操作を出し_ブランチは自動で切り替える():
+    code, warns = _gg([("コミット", "", "初版", "", "v1.0"), ("コミット", "", "設計"), ("ブランチ", "開発"), ("コミット", "", "機能A", "", "", "強調"),
+                      ("ブランチ", "修正", "", "main", "", "", "2"), ("コミット", "", "バグ修正"), ("チェリーピック", "開発", "バグ修正"),
+                      ("マージ", "main", "M1", "修正", "v1.1", "取り消し"), ("マージ", "main", "", "開発"), ("コミット", "main", "リリース")])
+    assert not warns
+    assert code.splitlines() == ["gitGraph", '  commit id: "初版" tag: "v1.0"', '  commit id: "設計"', '  branch "開発"', '  commit id: "機能A" type: HIGHLIGHT',
+                                 '  checkout "main"', '  branch "修正" order: 2', '  commit id: "バグ修正"', '  checkout "開発"', '  cherry-pick id: "バグ修正"',
+                                 '  checkout "main"', '  merge "修正" id: "M1" tag: "v1.1" type: REVERSE', '  merge "開発"', '  commit id: "リリース"']
+    assert '"a\'b"' in _gg([("コミット", "", 'a"b')])[0]                         # 引用符は、入れ子にならない
+
+
+def test_Git_グラフ_マージ_チェリーピックの誤りは警告して読み飛ばす():
+    code, warns = _gg([("コミット", "", "A"), ("ブランチ", "d"), ("マージ", "main", "", "d"),              # 先頭が同じ
+                      ("コミット", "d", "B"), ("マージ", "main", "", "d", "", "", ""), ("マージ", "main", "", "main"), ("マージ", "main", "", "いない"), ("マージ", "main"),
+                      ("コミット", "いない", "C"), ("ブランチ", "d"), ("ブランチ", ""), ("ブランチ", "e", "", "いない"),
+                      ("チェリーピック", "main", "B", "親"), ("チェリーピック", "d", "B"), ("チェリーピック", "main", "いないID"), ("チェリーピック", "main"),
+                      ("謎", "main"), ("", "main", "x"), ("コミット", "", "", "", "", "ふしぎ")])
+    text = "\n".join(warns)
+    for w in ("3 行目", "先頭のコミットが同じ"), ("6 行目", "自分自身"), ("7 行目", "まだ作られていません"), ("8 行目", "元の列）が空"), ("9 行目", "「いない」は、まだ作られていません"), \
+            ("10 行目", "すでにあります"), ("11 行目", "名前"), ("12 行目", "元のブランチ"), ("13 行目", "マージのコミットではない"), ("14 行目", "すでにブランチ「d」にある"), \
+            ("15 行目", "見つかりません"), ("16 行目", "IDの列）が空"), ("17 行目", "操作「謎」"), ("18 行目", "操作が空"), ("19 行目", "ふしぎ"):
+        assert all(k in text for k in w), w
+    lines = code.splitlines()
+    assert lines.count('  merge "d"') == 1 and '  cherry-pick id: "B"' in lines and not any("いない" in ln for ln in lines)
+
+
+def test_Git_グラフ_ID_の重複は_ID_なしにして警告する():
+    code, warns = _gg([("コミット", "", "A"), ("コミット", "", "A"), ("ブランチ", "d"), ("コミット", "", "A"), ("マージ", "main", "A", "d")])
+    assert code.splitlines().count('  commit id: "A"') == 1 and code.splitlines().count("  commit") == 2
+    assert len(warns) == 3 and all("ID「A」" in w for w in warns)
+
+
+def test_Git_グラフ_チェリーピックはマージのコミットなら_親が要る():
+    rows = [("コミット", "", "A"), ("ブランチ", "d"), ("コミット", "", "B"), ("コミット", "main", "C"), ("マージ", "main", "M", "d"), ("ブランチ", "e"), ("コミット", "", "E")]
+    code, warns = _gg(rows + [("チェリーピック", "e", "M", "B")])
+    assert not warns and code.splitlines()[-1] == '  cherry-pick id: "M" parent: "B"'
+    code, warns = _gg(rows + [("チェリーピック", "e", "M")])
+    assert any("親のコミット" in w for w in warns) and "cherry-pick" not in code
+
+
+def test_Git_グラフ_向きと設定():
+    rows = [("コミット", "", "A"), ("ブランチ", "d"), ("コミット", "", "B")]
+    assert _gg(rows)[0].splitlines()[0] == "gitGraph" and _gg(rows, {"direction": "TB"})[0].splitlines()[0] == "gitGraph TB:"
+    assert _gg(rows, {"direction": "BT"})[0].splitlines()[0] == "gitGraph BT:" and not _gg(rows)[0].startswith("---")
+    code, _ = _gg(rows, {"show_branches": False, "show_labels": False, "parallel": True, "main_branch": "メイン"})
+    assert code.splitlines()[:8] == ["---", "config:", "  gitGraph:", "    showBranches: false", "    showCommitLabel: false", "    parallelCommits: true", '    mainBranchName: "メイン"', "---"]
+    assert code.splitlines()[8] == "gitGraph" and '  branch "d"' in code
+    assert _gg([("コミット", "メイン", "A")], {"main_branch": "メイン"})[0].splitlines()[-1] == '  commit id: "A"'
+    assert app.generate("gitgraph", "コミット\tmain\tA", {"has_header": False, "columns": {"op": 0, "branch": 1, "id": 2}})["code"].startswith("gitGraph")
+
+
 def test_先頭行に_beta_を付ける():
     f, N = G2.with_beta, chr(10)
     assert f("block" + N + "  columns 2") == "block-beta" + N + "  columns 2"

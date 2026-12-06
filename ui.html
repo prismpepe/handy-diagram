@@ -412,6 +412,15 @@ Object.assign(KINDS, {
     options: [
       { id: 'direction', label: '並べ方', type: 'select', value: 'lr', choices: [['lr', '左から右へ'], ['tb', '上から下へ']] },
       { id: 'arrow', label: '矢印', type: 'check', value: false, text: '線に矢印を付ける' }] },
+  gitgraph: { label: 'Git グラフ', hint: '1 行が 1 つの操作で、上から順に実行します。操作は、コミット・ブランチ・マージ・チェリーピックです。ブランチの列は、操作するブランチです（空なら、いまのブランチ。別のブランチなら、自動で切り替えます）。「ブランチ」の行は、ブランチの列が新しいブランチの名前、元の列が枝を出す元です（空なら、いまのブランチ）。「マージ」の行は、ブランチの列が取り込む先、元の列が取り込むブランチです。「チェリーピック」の行は、IDの列が写すコミットです（IDを付けたコミットだけ指定できます。マージのコミットを写すときは、元の列に親のコミットのIDを書きます）。種類は、通常・強調・取り消し（×印）です。順序は、ブランチを並べる位置です（ブランチの行だけ。小さい順）。同じ先頭のコミットのブランチどうしはマージできません。',
+    table: true, roles: [['op', '操作', 0], ['branch', 'ブランチ（操作するブランチ。空なら、いまのブランチ）', 1], ['id', 'ID（コミットの名前。チェリーピックでは、写すコミット）', 1], ['src', '元（ブランチ: 枝を出す元／マージ: 取り込むブランチ／チェリーピック: 親のコミット）', 1], ['tag', 'タグ（コミットに付ける印）', 1], ['type', '種類（空なら通常）', 1], ['order', '順序（ブランチを並べる位置。ブランチの行だけ）', 1]],
+    sample: '操作\tブランチ\tID\t元\tタグ\t種類\t順序\nコミット\t\t初版\t\tv1.0\nコミット\t\t設計\nブランチ\t開発\nコミット\t\t機能A\nコミット\t\t機能B\nブランチ\t修正\t\tmain\nコミット\t\tバグ修正\nチェリーピック\t開発\tバグ修正\nマージ\tmain\t\t修正\tv1.1\t強調\nマージ\tmain\t\t開発\nコミット\tmain\tリリース',
+    options: [
+      { id: 'direction', label: '向き', type: 'select', value: 'LR', choices: [['LR', '左から右へ'], ['TB', '上から下へ'], ['BT', '下から上へ']] },
+      { id: 'main_branch', label: '最初のブランチ', type: 'text', value: 'main', placeholder: 'main' },
+      { id: 'show_branches', label: 'ブランチ名', type: 'check', value: true, text: '表示する' },
+      { id: 'show_labels', label: 'コミットのID', type: 'check', value: true, text: '表示する' },
+      { id: 'parallel', label: '並行のコミット', type: 'check', value: false, text: '別のブランチのコミットを、同じ位置に並べる' }] },
   radar: { label: 'レーダー', hint: '先頭の列が軸の名前（行が軸）、ほかの数値の列が、それぞれ 1 つの系列です。軸は 3 つ以上必要です。',
     table: true, roles: [['axis', '軸の名前の列', 0]], title: true,
     sample: '科目\t太郎\t花子\n国語\t80\t60\n数学\t70\t95\n英語\t90\t75\n理科\t65\t80\n社会\t85\t70',
@@ -442,6 +451,7 @@ const OPT_GROUPS = {
   sequence: [{ ids: ['autonumber', 'auto_activate'] }],
   state: [{ ids: ['direction', 'terminals'] }],
   architecture: [{ ids: ['direction', 'arrow'] }],
+  gitgraph: [{ ids: ['direction', 'main_branch'] }, { ids: ['show_branches', 'show_labels', 'parallel'] }],
   er: [{ ids: ['direction', 'attr_mode', 'show_comment'] }],
 };
 function renderXopts() {
@@ -530,7 +540,7 @@ const KIND_SUMMARY = {
   mindmap: 'インデントした箇条書きから、マインドマップを作ります。', ishikawa: '結果と要因から、特性要因図（石川図）を作ります。',
   sequence: 'やり取りの順序を表す、シーケンス図を作ります。', class: 'クラスとその関係から、クラス図を作ります。', er: 'テーブルの項目と関係から、ER 図を作ります。',
   state: '状態とその遷移から、状態遷移図を作ります。', quadrant: '点の位置（X・Y）から、象限図を作ります。', requirement: '要求とその関係から、要求図を作ります。',
-  journey: '場面ごとの満足度から、ユーザージャーニーを作ります。', treemap: '項目と値の大きさから、ツリーマップを作ります。', block: 'ブロックを格子に並べ、矢印で結んだブロック図を作ります。', c4: '人・システム・コンテナの関係から、C4 図を作ります。', c4dynamic: '要素のやりとりの順番から、C4 動的図を作ります。', c4deploy: 'ノードの入れ子と要素から、C4 配置図を作ります。', packet: 'ビットの並びから、パケット図を作ります。',
+  journey: '場面ごとの満足度から、ユーザージャーニーを作ります。', treemap: '項目と値の大きさから、ツリーマップを作ります。', gitgraph: 'コミット・ブランチ・マージの操作を順に並べて、Git グラフを作ります。', block: 'ブロックを格子に並べ、矢印で結んだブロック図を作ります。', c4: '人・システム・コンテナの関係から、C4 図を作ります。', c4dynamic: '要素のやりとりの順番から、C4 動的図を作ります。', c4deploy: 'ノードの入れ子と要素から、C4 配置図を作ります。', packet: 'ビットの並びから、パケット図を作ります。',
   sankey: '元・先・量の流れから、サンキー図を作ります（名前は半角の英数字のみ）。', usecase: 'アクターとユースケースから、ユースケース図を作ります。',
   agentflow: 'ノードのつながりから、エージェントフローを作ります。', xychart: '項目ごとの数値から、棒・折れ線グラフを作ります。', kanban: 'カードを列に並べた、かんばんを作ります。',
   architecture: 'システムの部品とつながりから、アーキテクチャ図を作ります。', radar: '軸ごとの数値から、レーダーチャートを作ります。', venn: '集合とその重なりから、ベン図を作ります。',
@@ -585,6 +595,7 @@ const COLUMN_CHOICES = {
     shape: ['四角', '人', '境界', '制御', 'エンティティ', 'データベース', 'コレクション', 'キュー'] },
   gantt: { status: ['完了', '進行中', '重要', 'マイルストーン'] },
   kanban: { priority: ['最高', '高', '中', '低', '最低'] },
+  gitgraph: { op: ['コミット', 'ブランチ', 'マージ', 'チェリーピック'], type: ['通常', '強調', '取り消し'], branch: ['main'], src: ['main'], id: ['x'] },       // ブランチ・元・ID の候補は、表の中身から作る（下の rowChoices。ここは、候補の列である印だけ）
   venn: { fill: VENN_COLORS, stroke: VENN_COLORS, color: VENN_COLORS },
   block: { shape: ['四角', '丸角', 'スタジアム', 'サブルーチン', 'データベース', '円', 'ひし形', '六角', '旗', '矢印（右）', '矢印（左）', '矢印（上）', '矢印（下）', '矢印（左右）', '矢印（上下）', 'グループ'], color: BLOCK_COLORS },
   c4: { kind: C4_KINDS_UI },
@@ -621,6 +632,26 @@ for (const d of Object.values(KINDS)) {
   if (!d.layout) d.sample = d.sample.split('\n').slice(1).join('\n');
 }
 // 行の中身で候補が変わる列（ユースケース図の「形」: アクターが書いてあればアクターの形、空ならユースケースの形）
+// Git グラフ: ブランチ・元・ID の候補は、表の中から集める（ブランチの行のブランチ名・コミットとマージの ID）。チェリーピックの行は、ID と元に、コミットの ID を出す
+const GIT_IDX = Object.fromEntries(KINDS.gitgraph.fixed.map((r, i) => [r, i]));
+const GIT_OPS_JS = { 'コミット': 'commit', 'commit': 'commit', 'ブランチ': 'branch', 'ブランチを作る': 'branch', 'branch': 'branch', 'マージ': 'merge', 'merge': 'merge', 'チェリーピック': 'cherry', 'cherry-pick': 'cherry', 'cherrypick': 'cherry', 'cherry': 'cherry' };
+const gitOpOf = row => GIT_OPS_JS[String((row || [])[GIT_IDX.op] || '').trim().toLowerCase()] || '';
+function gitBranchNames() {
+  const out = [(document.querySelector('#xopts [data-xid="main_branch"]') || {}).value || 'main'];
+  for (const r of grid) { const n = (r[GIT_IDX.branch] || '').trim(); if (gitOpOf(r) === 'branch' && n && !out.includes(n)) out.push(n); }
+  return out;
+}
+function gitCommitIds() {
+  const out = [];
+  for (const r of grid) { const n = (r[GIT_IDX.id] || '').trim(); if (['commit', 'merge'].includes(gitOpOf(r)) && n && !out.includes(n)) out.push(n); }
+  return out;
+}
+KINDS.gitgraph.rowChoices = {
+  [GIT_IDX.branch]: row => gitBranchNames(),
+  [GIT_IDX.src]: row => gitOpOf(row) === 'cherry' ? gitCommitIds() : gitBranchNames(),
+  [GIT_IDX.id]: row => gitOpOf(row) === 'cherry' ? gitCommitIds() : null,
+};
+KINDS.gitgraph.dynCols = [GIT_IDX.branch, GIT_IDX.src, GIT_IDX.id];       // 候補があっても、自由に書ける列（幅を候補に合わせない）
 KINDS.usecase.rowChoices = { [KINDS.usecase.fixed.indexOf('shape')]: row => (row[KINDS.usecase.fixed.indexOf('actor')] || '').trim() ? UC_ACTOR_SHAPES : UC_CASE_SHAPES };
 function loadSample(d) {
   $('txt').value = d.sample;
@@ -1123,7 +1154,7 @@ function renderGrid() {
     if (fixed && (fixed[c] || KINDS[kind].sampleHeader)) th.classList.add('role');
     if (fixed && KINDS[kind].fixedTips && KINDS[kind].fixedTips[c]) { th.title = KINDS[kind].fixedTips[c]; if (KINDS[kind].fixedOpt[c]) th.classList.add('opt'); }
     const chs = fixed && KINDS[kind].fixedChoices && KINDS[kind].fixedChoices[c];
-    if (chs) { th.style.width = th.style.minWidth = choiceWidth(chs) + 'px'; th.classList.add('choice'); }     // 候補から選ぶ列は、候補が入るだけの幅にして、残りを自由に書く列へ回す
+    if (chs && !(KINDS[kind].dynCols || []).includes(c)) { th.style.width = th.style.minWidth = choiceWidth(chs) + 'px'; th.classList.add('choice'); }     // 候補から選ぶ列は、候補が入るだけの幅にして、残りを自由に書く列へ回す
     head.appendChild(th);
   }
   const body = t.createTBody();
@@ -1134,7 +1165,7 @@ function renderGrid() {
       const td = tr.insertCell(), inp = document.createElement('input');
       inp.className = 'gc'; inp.spellcheck = false; inp.dataset.r = r; inp.dataset.c = c;
       inp.value = (grid[r] && grid[r][c]) || '';
-      if (KINDS[kind].fixedChoices && KINDS[kind].fixedChoices[c]) td.classList.add('choice');
+      if (KINDS[kind].fixedChoices && KINDS[kind].fixedChoices[c] && !(KINDS[kind].dynCols || []).includes(c)) td.classList.add('choice');
       td.appendChild(inp);
     }
   }

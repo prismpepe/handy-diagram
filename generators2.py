@@ -1840,3 +1840,160 @@ def sankey(rows, src, dst, value):
     if not n:
         warns.append("描ける流れがありません")
     return "\n".join(out), warns
+
+
+# ---------------------------------------------------------------- Git グラフ
+GIT_OPS = {"コミット": "commit", "commit": "commit", "ブランチ": "branch", "ブランチを作る": "branch", "branch": "branch",
+           "マージ": "merge", "merge": "merge", "チェリーピック": "cherry", "cherry-pick": "cherry", "cherrypick": "cherry", "cherry": "cherry"}
+GIT_TYPES = {"通常": "NORMAL", "normal": "NORMAL", "強調": "HIGHLIGHT", "highlight": "HIGHLIGHT", "取り消し": "REVERSE", "取消": "REVERSE", "逆": "REVERSE", "reverse": "REVERSE"}
+
+
+def _gq(text):
+    """Git グラフの名前・ID・タグ。いつも引用符で囲む（日本語・記号・予約語を、そのまま書けるように）。"""
+    return '"%s"' % _one_line(text).replace('"', "'")
+
+
+def git_graph(rows, op, branch=None, cid=None, src=None, tag=None, ctype=None, order=None, x=None):
+    """各行が 1 つの操作（操作・ブランチ・ID・元・タグ・種類・順序）。上から順に実行する。
+    コミット: ブランチ（空なら、いまのブランチ）に、コミットを足す。ブランチ: ブランチ列の名前で、元（空なら、いまのブランチ）から枝を作る。
+    マージ: ブランチ（空なら、いまのブランチ）へ、元のブランチを取り込む。チェリーピック: ID のコミットを、ブランチへ写す（マージのコミットなら、元に親のコミットの ID）。
+    ブランチを切り替える行は書かない（別のブランチへの操作なら、自動で切り替える）。
+    x: direction（LR・TB・BT）・main_branch（既定 main）・show_branches・show_labels・parallel。"""
+    warns, out = [], []
+    main = _one_line(_opt(x, "main_branch", "main")) or "main"
+    head = {main: None}                # ブランチ → いちばん新しいコミットの印（まだコミットが無ければ None）
+    commits = {}                       # ID → {"branch": どのブランチか, "merge": マージのコミットか}
+    cur, serial = [main], [0]
+
+    def new():
+        serial[0] += 1
+        return serial[0]
+
+    def goto(b):
+        if b != cur[0]:
+            out.append("  checkout %s" % _gq(b))
+            cur[0] = b
+
+    def attrs(cid_, tag_, type_):
+        s = ""
+        if cid_:
+            s += " id: %s" % _gq(cid_)
+        if tag_:
+            s += " tag: %s" % _gq(tag_)
+        if type_ and type_ != "NORMAL":
+            s += " type: %s" % type_
+        return s
+
+    def fresh_id(no, cid_):
+        """ID が重複すると、Mermaid は後のコミットを黙って 1 つにまとめる。重複したら、ID を付けない。"""
+        if cid_ and cid_ in commits:
+            warns.append("%d 行目: ID「%s」は、すでに使われています（このコミットには、IDを付けませんでした）" % (no, cid_))
+            return ""
+        return cid_
+
+    n = 0
+    for no, row in enumerate(rows, 1):
+        raw = _cell(row, op)
+        cells = [_cell(row, i) for i in (branch, cid, src, tag, ctype, order) if i is not None]
+        if not raw:
+            if any(cells):
+                warns.append("%d 行目: 操作が空なので、読み飛ばしました（コミット・ブランチ・マージ・チェリーピック）" % no)
+            continue
+        kind = GIT_OPS.get(unicodedata.normalize("NFKC", raw).strip().lower())
+        if not kind:
+            warns.append("%d 行目: 操作「%s」を読めないので、読み飛ばしました（コミット・ブランチ・マージ・チェリーピック）" % (no, raw))
+            continue
+        b, i_d, s_, t_ = _one_line(_cell(row, branch)), _one_line(_cell(row, cid)), _one_line(_cell(row, src)), _one_line(_cell(row, tag))
+        ty_raw = _cell(row, ctype)
+        ty = ""
+        if ty_raw:
+            ty = GIT_TYPES.get(unicodedata.normalize("NFKC", ty_raw).strip().lower(), "")
+            if not ty:
+                warns.append("%d 行目: 種類「%s」を読めないので、通常にしました（通常・強調・取り消し）" % (no, ty_raw))
+        target = b or cur[0]
+        if kind == "branch":
+            if not b:
+                warns.append("%d 行目: ブランチの名前（ブランチの列）が空なので、読み飛ばしました" % no)
+                continue
+            if b in head:
+                warns.append("%d 行目: ブランチ「%s」は、すでにあります（読み飛ばしました）" % (no, b))
+                continue
+            base = s_ or cur[0]
+            if base not in head:
+                warns.append("%d 行目: 元のブランチ「%s」は、まだ作られていません（読み飛ばしました）" % (no, base))
+                continue
+            goto(base)
+            line = "  branch %s" % _gq(b)
+            o_raw = _cell(row, order)
+            if o_raw:
+                try:
+                    line += " order: %d" % int(float(unicodedata.normalize("NFKC", o_raw)))
+                except ValueError:
+                    warns.append("%d 行目: 順序「%s」を読めないので、付けませんでした（整数）" % (no, o_raw))
+            out.append(line)
+            head[b] = head[base]
+            cur[0] = b
+            n += 1
+            continue
+        if target not in head:
+            warns.append("%d 行目: ブランチ「%s」は、まだ作られていません（先に「ブランチ」の行を書いてください。読み飛ばしました）" % (no, target))
+            continue
+        if kind == "commit":
+            goto(target)
+            i_d = fresh_id(no, i_d)
+            out.append("  commit" + attrs(i_d, t_, ty))
+            head[target] = new()
+            if i_d:
+                commits[i_d] = {"branch": target, "merge": False}
+            n += 1
+        elif kind == "merge":
+            if not s_:
+                warns.append("%d 行目: マージするブランチ（元の列）が空なので、読み飛ばしました" % no)
+            elif s_ not in head:
+                warns.append("%d 行目: マージするブランチ「%s」は、まだ作られていません（読み飛ばしました）" % (no, s_))
+            elif s_ == target:
+                warns.append("%d 行目: ブランチ「%s」を、自分自身へはマージできないので、読み飛ばしました" % (no, s_))
+            elif head[s_] is None:
+                warns.append("%d 行目: ブランチ「%s」には、コミットがないので、マージできません（読み飛ばしました）" % (no, s_))
+            elif head[s_] == head[target]:
+                warns.append("%d 行目: 「%s」と「%s」は、先頭のコミットが同じで、マージできません（どちらかにコミットを足してください。読み飛ばしました）" % (no, s_, target))
+            else:
+                goto(target)
+                i_d = fresh_id(no, i_d)
+                out.append("  merge %s%s" % (_gq(s_), attrs(i_d, t_, ty)))
+                head[target] = new()
+                if i_d:
+                    commits[i_d] = {"branch": target, "merge": True}
+                n += 1
+        else:
+            if not i_d:
+                warns.append("%d 行目: 写すコミットのID（IDの列）が空なので、読み飛ばしました" % no)
+            elif i_d not in commits:
+                warns.append("%d 行目: コミット「%s」が見つかりません（IDを付けたコミットだけ指定できます。読み飛ばしました）" % (no, i_d))
+            elif commits[i_d]["branch"] == target:
+                warns.append("%d 行目: コミット「%s」は、すでにブランチ「%s」にあるので、チェリーピックできません（読み飛ばしました）" % (no, i_d, target))
+            elif commits[i_d]["merge"] and not s_:
+                warns.append("%d 行目: 「%s」はマージのコミットなので、元の列に、親のコミットのIDが要ります（読み飛ばしました）" % (no, i_d))
+            else:
+                if s_ and not commits[i_d]["merge"]:
+                    warns.append("%d 行目: 「%s」はマージのコミットではないので、元の列（親）は使いませんでした" % (no, i_d))
+                    s_ = ""
+                goto(target)
+                out.append("  cherry-pick id: %s%s%s" % (_gq(i_d), (" parent: %s" % _gq(s_)) if s_ else "", (" tag: %s" % _gq(t_)) if t_ else ""))
+                head[target] = new()
+                n += 1
+    d = str(_opt(x, "direction", "LR")).upper()
+    first = "gitGraph" + ({"TB": " TB:", "BT": " BT:"}.get(d, ""))
+    cfg = []
+    if _opt(x, "show_branches", True) in (False, "false", "0", 0):
+        cfg.append("    showBranches: false")
+    if _opt(x, "show_labels", True) in (False, "false", "0", 0):
+        cfg.append("    showCommitLabel: false")
+    if _opt(x, "parallel", False) in (True, "true", "1", 1):
+        cfg.append("    parallelCommits: true")
+    if main != "main":
+        cfg.append('    mainBranchName: "%s"' % main.replace('"', "'"))
+    head_lines = (["---", "config:", "  gitGraph:"] + cfg + ["---"]) if cfg else []
+    if not n:
+        warns.append("描ける操作がありません")
+    return "\n".join(head_lines + [first] + out), warns

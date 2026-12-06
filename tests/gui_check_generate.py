@@ -382,10 +382,10 @@ def drive():
     N, T = chr(10), chr(9)
     # ---- その 2 の図: すべての種類が、サンプルで描け、特殊な文字を入れても描ける（12 でだけ描ける図は、12 で）
     NEW = ['mindmap', 'ishikawa', 'sequence', 'class', 'state', 'quadrant', 'requirement', 'usecase', 'agentflow',
-           'xychart', 'kanban', 'architecture', 'radar', 'venn', 'er', 'journey', 'treemap', 'packet', 'sankey', 'block', 'c4', 'c4dynamic', 'c4deploy']
+           'xychart', 'kanban', 'architecture', 'radar', 'venn', 'er', 'journey', 'treemap', 'packet', 'sankey', 'block', 'gitgraph', 'c4', 'c4dynamic', 'c4deploy']
     HEAD = {'mindmap': 'mindmap', 'ishikawa': 'ishikawa-beta', 'sequence': 'sequenceDiagram', 'class': 'classDiagram', 'state': 'stateDiagram-v2',
             'quadrant': 'quadrantChart', 'requirement': 'requirementDiagram', 'usecase': 'usecase-beta', 'agentflow': 'agentflow',
-            'xychart': 'xychart', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta', 'er': 'erDiagram', 'journey': 'journey', 'treemap': 'treemap-beta', 'packet': 'packet', 'sankey': 'sankey', 'block': 'block', 'c4': 'C4', 'c4dynamic': 'C4Dynamic', 'c4deploy': 'C4Deployment'}
+            'xychart': 'xychart', 'kanban': 'kanban', 'architecture': 'architecture-beta', 'radar': 'radar-beta', 'venn': 'venn-beta', 'er': 'erDiagram', 'journey': 'journey', 'treemap': 'treemap-beta', 'packet': 'packet', 'sankey': 'sankey', 'block': 'block', 'gitgraph': 'gitGraph', 'c4': 'C4', 'c4dynamic': 'C4Dynamic', 'c4deploy': 'C4Deployment'}
     for k in NEW:
         tab(k)
         ok = wait("(function(){ const c = document.getElementById('code').value; return c.indexOf('%s') >= 0 && document.querySelectorAll('#preview svg').length >= 1; })()" % HEAD[k], 40)
@@ -415,6 +415,7 @@ def drive():
         'packet': '0' + T + '15' + T + '送信元 "x" (A): #1' + N + '40' + T + T + 'フラグ [b]' + N,
         'sankey': 'A "x" (y)' + T + 'B, c #1' + T + '10' + N + 'B, c #1' + T + 'C: d' + T + '4.5' + N,
         'block': '#配置' + N + 'A "x" (y)' + T + 'B [c] #1' + T + '矢印' + N + T + 'G "g"' + T + 'G "g"' + N + '#配置:G "g"' + N + 'C: d' + T + 'D {e}' + N + '#内容' + N + 'A "x" (y)' + T + 'ラベル "q" (1)' + T + '四角' + T + '薄青' + T + 'B [c] #1' + T + 'ラベル: "z"' + N + 'B [c] #1' + T + T + '丸角' + T + '赤' + N + '矢印' + T + 'はい' + T + '矢印（右、下）' + N + 'G "g"' + T + T + 'グループ' + N + 'C: d' + N + 'D {e}',
+        'gitgraph': 'コミット' + T + T + 'A "x" (y) #1' + T + T + 'v1: "t"' + N + 'ブランチ' + T + '開発 [b]' + N + 'コミット' + T + T + '機能: B; c' + N + 'マージ' + T + 'main' + T + 'M "1"' + T + '開発 [b]' + T + 'rel (1)' + N,
         'c4': 'A "x" (y)' + T + '人' + T + T + 'd: [z] #1 "q"' + T + T + 'B, c' + T + 'ラベル: "z" (1)' + T + T + N + 'B, c' + T + 'システム' + T + T + T + T + T + T + T + N,
         'c4dynamic': 'A "x" (y)' + T + 'B, c #1' + T + 'ラベル: "z" (1)' + T + 'HTTP [s]' + T + '人' + T + 'コンテナ' + N,
         'c4deploy': 'A "x" (y)' + T + 'ノード' + T + T + 'B: [t] #1' + T + 'd "q"' + T + 'C, d' + T + 'ラベル: "z"' + T + T + N + 'C, d' + T + 'コンテナ' + T + 'A "x" (y)' + T + T + T + T + T + T + N,
@@ -528,6 +529,17 @@ def drive():
     wait("document.getElementById('code').value.startsWith('block')", 20)
     check("-beta を付ける: 外すと、先頭行が block に戻る", js("document.getElementById('code').value.split(String.fromCharCode(10))[0]"), 'block')
 
+    # Git グラフ: ブランチ・元・ID の列は、表の中身から候補を出す（チェリーピックの行だけ、ID と元にコミットの ID）
+    tab('gitgraph')
+    wait("document.getElementById('code').value.startsWith('gitGraph') && document.querySelectorAll('#preview svg').length >= 1", 30)
+    js("document.getElementById('btnSample').click(); null")
+    time.sleep(1)
+    pop = lambda r, c: js("(function(){ const el = document.querySelector('#grid input[data-r=\"%d\"][data-c=\"%d\"]'); el.click(); const p = document.getElementById('gcPop'); return p.hidden ? 'hidden' : [...p.children].map(d => d.textContent).join(',') })()" % (r, c))
+    check("Git グラフ: ブランチの列の候補は、最初のブランチと、ブランチの行の名前", pop(0, 1), '（空にする）,main,開発,修正')
+    check("Git グラフ: チェリーピックの行の ID の列は、コミットとマージの ID を候補にする", pop(7, 2), '（空にする）,初版,設計,機能A,機能B,バグ修正,リリース')
+    check("Git グラフ: コミットの行の ID の列は、自由に書ける（候補を出さない）", pop(3, 2), 'hidden')
+    check("Git グラフ: 操作の列は、4 つから選べる", pop(0, 0), '（空にする）,コミット,ブランチ,マージ,チェリーピック')
+    js("document.getElementById('gcPop').hidden = true; document.activeElement.blur(); null")
     # ブロック図の 2 つの表: 配置の表が出る。セルに内容の表に無い名前を打つと、内容の表へ行が足される。グループを選ぶと、中の配置を編集できる
     tab('block')
     js("document.getElementById('btnSample').click(); null")
