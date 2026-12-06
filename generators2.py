@@ -876,7 +876,7 @@ def xychart(rows, header, labelcol, title="", x=None):
             cum[k] = list(acc)
         # 棒は大きいほうから、折れ線は、積み上げた高さの上をたどる
         plots = [("bar", nm, cum[k], orig, k) for t, nm, vals, orig, k in plots[:len(series)]][::-1] +                 [("line", nm, cum[k], orig, k) for t, nm, vals, orig, k in plots[len(series):]] if kind == "both" else                 [(t, nm, cum[k] if t == "bar" else vals, orig, k) for t, nm, vals, orig, k in plots][::-1]
-    out = _xy_front_matter(x, warns, [(p[4], p[0]) for p in plots]) + ["xychart-beta" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
+    out = _xy_front_matter(x, warns, [(p[4], p[0]) for p in plots]) + ["xychart" + (" horizontal" if _opt(x, "horizontal", False) in (True, "true", "1", 1) else "")]
     if str(title).strip():
         out.append('  title "%s"' % str(title).replace('"', "'"))
     xt = str(_opt(x, "x_title", "")).replace('"', "'")
@@ -1360,7 +1360,7 @@ def block(rows, name, shape=None, width=None, to=None, elabel=None, x=None):
     名前が空で幅だけの行は、空きになる。つなぎ先の名前を書くと、矢印で結ぶ（複数は読点で区切る）。
     x: columns（1 行に並べる列の数）。"""
     warns, blocks, links = [], {}, []
-    cols = _int(_opt(x, "columns", 3), 3, 1, 12)
+    cols = _int(_opt(x, "columns", 5), 5, 1, 12)
     items = []
     for no, row in enumerate(rows, 1):
         n = _one_line(_cell(row, name))
@@ -1397,6 +1397,16 @@ def block(rows, name, shape=None, width=None, to=None, elabel=None, x=None):
             if t.strip():
                 links.append((n, t.strip(), _one_line(_cell(row, elabel))))
     out = ["block", "  columns %d" % cols]
+    pos, row, col = {}, 0, 0                     # 各ブロックの、行・左端の列（折り返しは Mermaid と同じ数え方）
+    for it in items:
+        w = it[1]
+        if col + w > cols:
+            row, col = row + 1, 0
+        if it[0] != "space":
+            pos[it[0]] = (row, col, w)
+        col += w
+        if col >= cols:
+            row, col = row + 1, 0
     for it in items:
         if it[0] == "space":
             out.append("  space" + (":%d" % it[1] if it[1] > 1 else ""))
@@ -1411,6 +1421,8 @@ def block(rows, name, shape=None, width=None, to=None, elabel=None, x=None):
         if a == b:
             warns.append("「%s」から自分自身への矢印は、描けないので読み飛ばしました" % a)
             continue
+        if lb and a in pos and b in pos and pos[a][0] == pos[b][0] and (pos[b][1] == pos[a][1] + pos[a][2] or pos[a][1] == pos[b][1] + pos[b][2]):
+            warns.append("「%s」と「%s」は隣り合っていて、矢印のラベルが重なります。間に空き（名前を空にして幅だけを書いた行）を入れてください" % (a, b))
         out.append('  %s -- "%s" --> %s' % (blocks[a], label(lb), blocks[b]) if lb else "  %s --> %s" % (blocks[a], blocks[b]))
     if not blocks:
         warns.append("描けるブロックがありません")
@@ -1645,7 +1657,7 @@ def packet(rows, start, end=None, name=None, title=""):
             continue
         fields.append((int(s), int(e), _one_line(_cell(row, name)) or "（名前なし）", no))
     fields.sort()
-    out = ["packet-beta"]
+    out = ["packet"]
     t = _one_line(title)
     if t:
         out.append("  title " + t)
@@ -1678,7 +1690,7 @@ def _sankey_name(raw):
 
 def sankey(rows, src, dst, value):
     """各行が 1 本の流れ（元・先・量）。**名前は、半角の英数字・記号だけ**（Mermaid の制限。日本語の行は、読み飛ばして警告に出す）。量は 0 以上の数。"""
-    warns, out = [], ["sankey-beta", ""]
+    warns, out = [], ["sankey", ""]
     n = 0
     for no, row in enumerate(rows, 1):
         a, b, raw = _cell(row, src), _cell(row, dst), _cell(row, value)

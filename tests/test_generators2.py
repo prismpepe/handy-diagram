@@ -156,7 +156,7 @@ def test_XYチャート_その他の設定():
     assert "labelRotation: 45" in code and 'backgroundColor: "#ffec99"' in code and 'titleColor: "red"' in code
     assert 'xAxisLabelColor: "#00f"' in code and 'yAxisLabelColor: "#00f"' in code and "plotColorPalette" in code
     assert any("ほげ" in w for w in warns) and "xAxisLineColor" not in code
-    assert G2.xychart(rows, None, 0, "", {"width": "", "label_rotation": "0"})[0].startswith("xychart-beta")        # 何も指定しなければ、設定を書かない
+    assert G2.xychart(rows, None, 0, "", {"width": "", "label_rotation": "0"})[0].startswith("xychart")        # 何も指定しなければ、設定を書かない
 
 
 def test_シーケンス図_活性化():
@@ -417,7 +417,7 @@ def test_ツリーマップ():
 def test_パケット図_並べ替えと空きと重なり():
     rows = [["16", "31", "宛先"], ["0", "15", "送信元"], ["40", "", "フラグ"], ["20", "22", "重なり"], ["x", "", "壊れ"]]
     code, warns = G2.packet(rows, 0, 1, 2, "UDP")
-    assert code.splitlines() == ["packet-beta", "  title UDP", '  0-15: "送信元"', '  16-31: "宛先"', '  32-39: "（空き）"', '  40: "フラグ"']
+    assert code.splitlines() == ["packet", "  title UDP", '  0-15: "送信元"', '  16-31: "宛先"', '  32-39: "（空き）"', '  40: "フラグ"']
     assert any("重なる" in w for w in warns) and any("空いている" in w for w in warns) and any("開始ビット" in w for w in warns)
 
 
@@ -433,7 +433,7 @@ def test_入力データのファイル_種別と版を確かめる():
 def test_新しい図は_入口から描ける():
     T = "\t"
     for k, text, head in (("journey", "通勤" + T + "電車" + T + "3" + T + "私\n", "journey"), ("treemap", "A" + T + T + "\nB" + T + "A" + T + "3\n", "treemap-beta"),
-                          ("packet", "0" + T + "7" + T + "x\n", "packet-beta")):
+                          ("packet", "0" + T + "7" + T + "x\n", "packet")):
         r = gen(k, text, {n: i for i, n in enumerate({"journey": ["section", "task", "score", "actors"], "treemap": ["name", "parent", "value"], "packet": ["start", "end", "name"]}[k])})
         assert r["error"] == "" and r["code"].startswith(head), (k, r)
 
@@ -441,7 +441,7 @@ def test_新しい図は_入口から描ける():
 def test_サンキー図_名前は半角の英数字だけ():
     rows = [["A", "B", "10"], ["A", "C, d", "5.5"], ['q "x"', "B", "1"], ["電気", "B", "3"], ["A", "B", "x"], ["", "", ""]]
     code, warns = G2.sankey(rows, 0, 1, 2)
-    assert code.splitlines() == ["sankey-beta", "", "A,B,10", 'A,"C, d",5.5', '"q ""x""",B,1']
+    assert code.splitlines() == ["sankey", "", "A,B,10", 'A,"C, d",5.5', '"q ""x""",B,1']
     assert len(warns) == 2 and any("日本語は使えません" in w for w in warns) and any("量" in w for w in warns)
 
 
@@ -537,3 +537,11 @@ def test_C4配置図_空のノードとノードへの関係は描かない():
     code, warns = G2.c4_deployment(rows, 0, 1, 2, 3, 4, 5, 6, 7)
     assert "e1" not in code and any("「空」" in w and "中に要素" in w for w in warns)
     assert "Rel(" not in code and any("ノードを線で結べない" in w for w in warns)
+
+
+def test_ブロック図_隣り合うブロックのラベルは重なるので警告する():
+    rows = [["A", "", "", "B", "x"], ["", "", "1", "", ""], ["B", "", "", "C", "y"], ["C", "", "", "", ""]]
+    _, warns = G2.block(rows, 0, 1, 2, 3, 4, {"columns": 5})
+    assert any("「A」と「B」" in w for w in warns) is False                   # A と B の間に空きがある
+    assert any("「B」と「C」" in w for w in warns)                             # B と C は隣り合っている
+    assert not G2.block([["A", "", "", "B", ""], ["B", "", "", "", ""]], 0, 1, 2, 3, 4, {"columns": 5})[1]   # ラベルが無ければ警告しない
