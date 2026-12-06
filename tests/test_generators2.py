@@ -528,6 +528,17 @@ def test_ブロック図_グループの中の配置():
     assert any("自分の中" in x for x in w) and "block:b1" in code
 
 
+def test_ブロック図_幅3以上のグループは内側の枠で包む():
+    """Mermaid は、幅 3 以上のグループの中で、幅 2 以上のブロックを広げない。幅の無い内側のグループ（枠を消す）で包むと広がる。"""
+    text = _bt(["A|G|G|G"], ["A", "G||グループ|薄黄", "a", "b", "c", "d", "e"], G=["a|b|c", "d|d|e"])
+    code, warns = G2.block(text)
+    lines = code.splitlines()
+    assert "  block:b2:3" in lines and "    columns 1" in lines and "    block:b2i" in lines and "      columns 3" in lines and '      b6["d"]:2' in lines
+    assert "  style b2i fill:none,stroke:none" in lines and "  style b2 fill:#ffec99,stroke:#333" in lines and not warns
+    code2, _ = G2.block(_bt(["A|G|G"], ["A", "G||グループ", "a", "b", "d"], G=["a|b", "d|d"]))
+    assert "b2i" not in code2 and "  block:b2:2" in code2.splitlines()          # 幅 2 までは、包まない
+
+
 def test_ブロック図_置き方の誤りは警告して図を壊さない():
     code, warns = G2.block(_bt(["A|B", "A|C"], ["A", "B", "C", "未配置", "B||四角", "||四角", "D||四角|||"]))
     assert any("「A」が配置の表に 2 回" in w for w in warns) and any("未配置" in w and "置かれていない" in w for w in warns)

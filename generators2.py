@@ -1439,7 +1439,7 @@ def block(text, x=None):
             warns.append("%s: 列が %d を超えているので、右の分は使いません（1 行に並べられるのは %d 列まで）" % (("グループ「%s」の配置" % key) if key else "配置の表", BLOCK_MAX_COLS, BLOCK_MAX_COLS))
         return min(w, BLOCK_MAX_COLS)
 
-    pos, placed = {}, set()
+    pos, placed, inner_ids = {}, set(), []
     out = ["block"]
 
     def lay(key, pad, chain):
@@ -1475,8 +1475,19 @@ def block(text, x=None):
                     placed.add(n)
                     pos[n] = (key, ri, i0, w)
                     out.append("%sblock:%s%s" % (pad, rec["id"], wsuffix))
-                    out.append("%s  columns %d" % (pad, cols_of(n)))
-                    lay(n, pad + "  ", chain + (key,))
+                    if w >= 3:
+                        # Mermaid の不具合: 幅が 3 以上のグループの中では、幅 2 以上のブロックが広がらない。
+                        # 幅の無い内側のグループ（枠を消す）で包むと、広がる
+                        inner_id = rec["id"] + "i"
+                        inner_ids.append(inner_id)
+                        out.append("%s  columns 1" % pad)
+                        out.append("%s  block:%s" % (pad, inner_id))
+                        out.append("%s    columns %d" % (pad, cols_of(n)))
+                        lay(n, pad + "    ", chain + (key,))
+                        out.append(pad + "  end")
+                    else:
+                        out.append("%s  columns %d" % (pad, cols_of(n)))
+                        lay(n, pad + "  ", chain + (key,))
                     out.append(pad + "end")
                     continue
                 placed.add(n)
@@ -1521,6 +1532,8 @@ def block(text, x=None):
                 warns.append("%s: 色「%s」を読めないので、付けませんでした（色の名前・#rrggbb）" % (n, rec["color"]))
             else:
                 out.append("  style %s fill:%s,stroke:#333" % (rec["id"], c))
+    for i in inner_ids:
+        out.append("  style %s fill:none,stroke:none" % i)
     if not any(not recs[n]["group"] for n in placed):
         warns.append("描けるブロックがありません（配置の表に、ブロックの名前を置いてください）")
     return chr(10).join(out), warns
