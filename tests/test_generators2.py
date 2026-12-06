@@ -508,6 +508,14 @@ def test_ブロック図_グループ_矢印_色():
     assert "block:b6" not in code and "block:b7" not in code
 
 
+def test_ブロック図_矢印のラベルの使い道():
+    R = lambda *c: list(c) + [""] * (8 - len(c))
+    rows = [R("", "矢印（右）", "", "", "", "", "はい"), R("A", "", "", "", "", "", "迷子のラベル"), R("B", "", "", "", "", "A", "線のラベル")]
+    code, warns = G2.block(rows, 0, 1, 2, 3, 4, 5, 6, 7, {"columns": 3})
+    assert '  a1<["はい"]>(right)' in code.splitlines() and '  b2 -- "線のラベル" --> b1' in code.splitlines()
+    assert any("A" in w and "つなぎ先がない" in w for w in warns) and not any("B" in w and "つなぎ先がない" in w for w in warns) and not any("1 行目" in w and "つなぎ先" in w for w in warns)
+
+
 def test_ブロック図_隣り合うブロックのラベルは重なるので警告する():
     R = lambda *c: list(c) + [""] * (8 - len(c))
     rows = [R("A", "", "", "", "", "B", "x"), R("", "", "1"), R("B", "", "", "", "", "C", "y"), R("C")]

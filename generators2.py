@@ -1458,12 +1458,14 @@ def block(rows, name, shape=None, width=None, parent=None, gcols=None, to=None, 
                 out.append(pad + "end")
             else:
                 o, c = BLOCK_SHAPES[rec["key"]]
-                text = label(rec["name"]) if rec["name"] else " "
+                text = label(rec["name"]) if rec["name"] else (label(rec["elabel"]) if rec["arrow"] and rec["elabel"] and not rec["to"] else " ")   # 名前の無い矢印ブロックは、矢印のラベルが文字になる
                 bid = rec["id"] if rec["name"] else "a%d" % rec["no"]
                 out.append('%s%s%s"%s"%s%s' % (pad, bid, o, text, c, wsuffix))
     lay("", top_cols, "  ")
     links = []
     for rec in recs:
+        if rec["elabel"] and not rec["to"] and not (rec["arrow"] and not rec["name"]):
+            warns.append("%s: 矢印のラベルは、つなぎ先がないと使われません（矢印のブロックの文字にするなら、形を矢印にして、名前を空にします）" % (rec["name"] or "%d 行目" % rec["no"]))
         if rec["name"] and rec["name"] not in loop:
             for t in re.split(r"[、,，]", rec["to"]):
                 if t.strip():
