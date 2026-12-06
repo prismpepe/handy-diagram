@@ -700,3 +700,37 @@ def test_テーマをコード先頭へ足す():
     assert G2.with_theme("---\ntitle: T\n---\ngitGraph", "neutral") == "---\ntitle: T\nconfig:\n  theme: neutral\n---\ngitGraph"
     r = app.generate("gitgraph", "コミット\tmain\tA", {"has_header": False, "columns": {"op": 0, "branch": 1, "id": 2}, "theme": "dark", "x": {"show_branches": False}})
     assert r["code"].splitlines()[:5] == ["---", "config:", "  theme: dark", "  gitGraph:", "    showBranches: false"]
+
+
+def _wd(rows, x=None, title=""):
+    return G2.wardley(rows, 0, 1, 2, 3, 4, 5, 6, 7, 8, title, x)
+
+
+def test_ウォードリーマップ_基本():
+    rows = [("アンカー", "客", "0.95", "0.63"), ("コンポーネント", "お茶", "0.79", "0.61", "", "", "", "購入", "あり"),
+            ("つなぎ", "客", "", "", "お茶"), ("つなぎ", "お茶", "", "", "客", "点線"), ("つなぎ", "客", "", "", "お茶", "", "給電"),
+            ("進化", "お茶", "", "0.9"), ("注記", "メモ", "0.3", "0.4"), ("加速", "AI", "0.5", "0.2"), ("注釈", "要点", "0.6", "0.6")]
+    code, warns = _wd(rows, {"width": "900", "stages": "原始 → 独自 -> 製品 -> 市場"}, "茶店")
+    assert not warns and code.splitlines()[:4] == ["wardley-beta", "title 茶店", "size [900, 600]", 'evolution "原始" -> "独自" -> "製品" -> "市場"']
+    for line in ['anchor "客" [0.95, 0.63]', 'component "お茶" [0.79, 0.61] (buy) (inertia)', '"客" -> "お茶"', '"お茶" -.-> "客"', "\"客\" +'給電'> \"お茶\"",
+                 'evolve "お茶" 0.9', 'note "メモ" [0.3, 0.4]', 'accelerator "AI" [0.5, 0.2]', 'annotation 1,[0.6, 0.6] "要点"']:
+        assert line in code.splitlines(), line
+
+
+def test_ウォードリーマップ_検査():
+    rows = [("コンポーネント", "A", "1.5", "0.5"), ("コンポーネント", "B", "0.5", "あ"), ("コンポーネント", "C", "0.5", "0.5"), ("コンポーネント", "C", "0.4", "0.4"),
+            ("つなぎ", "C", "", "", "Z"), ("進化", "Z", "", "0.8"), ("パイプライン", "p", "", "0.5", "Q"), ("寿司", "x", "0.1", "0.1"), ("つなぎ", "C", "", "", "C", "ふしぎ")]
+    code, warns = _wd(rows)
+    assert code.count("component") == 1 and "->" in code
+    for k in ("0〜1", "すでにあります", "コンポーネントにもアンカーにもありません", "進化の対象", "パイプラインの親", "寿司", "つなぎの種類"):
+        assert any(k in w for w in warns), k
+    assert _wd([])[1] == ["描けるコンポーネントがありません"]
+    # 4 つでない段階は、既定を使って警告する。1 のような整数の境界は 1.0 にする
+    assert any("4 つ" in w for w in _wd([("コンポーネント", "A", "0.5", "0.5")], {"stages": "a -> b"})[1])
+    assert 'evolution "a"@0.2 -> "b"@0.5 -> "c"@0.75 -> "d"@1.0' in _wd([("コンポーネント", "A", "0.5", "0.5")], {"stages": "a@0.2 -> b@0.5 -> c@0.75 -> d@1"})[0]
+
+
+def test_ウォードリーマップ_パイプライン():
+    rows = [("コンポーネント", "DB", "0.4", "0.6"), ("パイプライン", "ファイル", "", "0.25", "DB"), ("パイプライン", "SQL", "", "0.5", "DB")]
+    code, warns = _wd(rows)
+    assert not warns and 'pipeline "DB" {\n  component "ファイル" [0.25]\n  component "SQL" [0.5]\n}' in code

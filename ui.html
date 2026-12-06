@@ -421,6 +421,13 @@ Object.assign(KINDS, {
       { id: 'show_branches', label: 'ブランチ名', type: 'check', value: true, text: 'ブランチ名を表示する' },
       { id: 'show_labels', label: 'コミットのID', type: 'check', value: true, text: 'コミットのIDを表示する' },
       { id: 'parallel', label: '並行のコミット', type: 'check', value: false, text: '並行のコミットを同じ位置に並べる', tip: '別のブランチのコミットを、時間の順にずらさず、同じ位置に並べます' }] },
+  wardley: { label: 'ウォードリーマップ', hint: '1 行が 1 つの要素で、種類は、コンポーネント・アンカー・つなぎ・進化・注記・加速・減速・注釈・パイプラインです。位置は 0〜1 で書きます（見える度は、上ほど利用者に近く大きい。進化は、右ほど成熟して大きい）。「つなぎ」の行は、名前が元、つなぎ先が先です。「進化」の行は、名前のコンポーネントが、進化の列の位置へ動く予定を表します。「パイプライン」の行は、名前が子、つなぎ先が親のコンポーネントで、進化の列が子の位置です。注記・加速・減速・注釈は、名前が文言です。表題は、入力欄の「表題」に書きます。',
+    table: true, title: true, roles: [['op', '種類', 0], ['name', '名前（つなぎの元・進化の対象・パイプラインの子・注記などの文言）', 1], ['vis', '見える度（0〜1。上ほど大きい）', 1], ['evo', '進化（0〜1。右ほど大きい。進化の行では、動く先）', 1], ['to', 'つなぎ先（パイプラインの行では、親のコンポーネント）', 1], ['style', 'つなぎの種類（空なら依存）', 1], ['label', 'つなぎのラベル（流れの線に付ける文字）', 1], ['how', '調達（コンポーネントの調達の仕方）', 1], ['inertia', '慣性（あり、と書くと、変わりにくい印）', 1]],
+    sample: '種類\t名前\t見える度\t進化\tつなぎ先\tつなぎの種類\tつなぎのラベル\t調達\t慣性\nアンカー\t事業\t0.95\t0.63\nコンポーネント\tお茶\t0.79\t0.61\nコンポーネント\t茶葉\t0.63\t0.81\t\t\t\t購入\nコンポーネント\tお湯\t0.52\t0.80\nコンポーネント\tやかん\t0.43\t0.35\t\t\t\t自社開発\tあり\nコンポーネント\t電力\t0.10\t0.70\t\t\t\t市場\nつなぎ\t事業\t\t\tお茶\nつなぎ\tお茶\t\t\t茶葉\nつなぎ\tお茶\t\t\tお湯\nつなぎ\tお湯\t\t\tやかん\nつなぎ\tやかん\t\t\t電力\t流れ\t給電\n進化\tやかん\t\t0.62\n進化\t電力\t\t0.89\n注記\t電力の標準化で、やかんの進化が早まる\t0.30\t0.49',
+    options: [
+      { id: 'width', label: '幅', type: 'number', min: 300, max: 5000, value: '', unit: 'px（空なら既定の 1100）', placeholder: '1100' },
+      { id: 'height', label: '高さ', type: 'number', min: 200, max: 5000, value: '', unit: 'px（空なら既定の 600）', placeholder: '600' },
+      { id: 'stages', label: '進化の段階', type: 'text', value: '', placeholder: '原始 -> 独自 -> 製品 -> コモディティ', tip: '4 つを「->」か「→」で区切ります。「名前 / 別名」で 2 段書け、「名前@0.3」で境界の位置を決められます。空なら Mermaid の既定（Genesis・Custom・Product・Commodity）です' }] },
   radar: { label: 'レーダー', hint: '先頭の列が軸の名前（行が軸）、ほかの数値の列が、それぞれ 1 つの系列です。軸は 3 つ以上必要です。',
     table: true, roles: [['axis', '軸の名前の列', 0]], title: true,
     sample: '科目\t太郎\t花子\n国語\t80\t60\n数学\t70\t95\n英語\t90\t75\n理科\t65\t80\n社会\t85\t70',
@@ -451,6 +458,7 @@ const OPT_GROUPS = {
   sequence: [{ ids: ['autonumber', 'auto_activate'] }],
   state: [{ ids: ['direction', 'terminals'] }],
   architecture: [{ ids: ['direction', 'arrow'] }],
+  wardley: [{ ids: ['width', 'height'] }, { ids: ['stages'] }],
   gitgraph: [{ ids: ['direction', 'main_branch'] }, { ids: ['show_branches', 'show_labels', 'parallel'] }],
   er: [{ ids: ['direction', 'attr_mode', 'show_comment'] }],
 };
@@ -540,7 +548,7 @@ const KIND_SUMMARY = {
   mindmap: 'インデントした箇条書きから、マインドマップを作ります。', ishikawa: '結果と要因から、特性要因図（石川図）を作ります。',
   sequence: 'やり取りの順序を表す、シーケンス図を作ります。', class: 'クラスとその関係から、クラス図を作ります。', er: 'テーブルの項目と関係から、ER 図を作ります。',
   state: '状態とその遷移から、状態遷移図を作ります。', quadrant: '点の位置（X・Y）から、象限図を作ります。', requirement: '要求とその関係から、要求図を作ります。',
-  journey: '場面ごとの満足度から、ユーザージャーニーを作ります。', treemap: '項目と値の大きさから、ツリーマップを作ります。', gitgraph: 'コミット・ブランチ・マージの操作を順に並べて、Git グラフを作ります。', block: 'ブロックを格子に並べ、矢印で結んだブロック図を作ります。', c4: '人・システム・コンテナの関係から、C4 図を作ります。', c4dynamic: '要素のやりとりの順番から、C4 動的図を作ります。', c4deploy: 'ノードの入れ子と要素から、C4 配置図を作ります。', packet: 'ビットの並びから、パケット図を作ります。',
+  journey: '場面ごとの満足度から、ユーザージャーニーを作ります。', treemap: '項目と値の大きさから、ツリーマップを作ります。', gitgraph: 'コミット・ブランチ・マージの操作を順に並べて、Git グラフを作ります。', wardley: 'コンポーネントの位置とつながりから、ウォードリーマップ（進化の地図）を作ります。', block: 'ブロックを格子に並べ、矢印で結んだブロック図を作ります。', c4: '人・システム・コンテナの関係から、C4 図を作ります。', c4dynamic: '要素のやりとりの順番から、C4 動的図を作ります。', c4deploy: 'ノードの入れ子と要素から、C4 配置図を作ります。', packet: 'ビットの並びから、パケット図を作ります。',
   sankey: '元・先・量の流れから、サンキー図を作ります（名前は半角の英数字のみ）。', usecase: 'アクターとユースケースから、ユースケース図を作ります。',
   agentflow: 'ノードのつながりから、エージェントフローを作ります。', xychart: '項目ごとの数値から、棒・折れ線グラフを作ります。', kanban: 'カードを列に並べた、かんばんを作ります。',
   architecture: 'システムの部品とつながりから、アーキテクチャ図を作ります。', radar: '軸ごとの数値から、レーダーチャートを作ります。', venn: '集合とその重なりから、ベン図を作ります。',
@@ -595,6 +603,7 @@ const COLUMN_CHOICES = {
     shape: ['四角', '人', '境界', '制御', 'エンティティ', 'データベース', 'コレクション', 'キュー'] },
   gantt: { status: ['完了', '進行中', '重要', 'マイルストーン'] },
   kanban: { priority: ['最高', '高', '中', '低', '最低'] },
+  wardley: { op: ['コンポーネント', 'アンカー', 'つなぎ', '進化', '注記', '加速', '減速', '注釈', 'パイプライン'], style: ['依存', '流れ', '流れ（逆）', '流れ（双方向）', '点線'], how: ['自社開発', '購入', '外注', '市場'], inertia: ['あり'], name: ['x'], to: ['x'] },       // 名前・つなぎ先の候補は、表の中身から作る（下の rowChoices）
   gitgraph: { op: ['コミット', 'ブランチ', 'マージ', 'チェリーピック'], type: ['通常', '強調', '取り消し'], branch: ['main'], src: ['main'], id: ['x'] },       // ブランチ・元・ID の候補は、表の中身から作る（下の rowChoices。ここは、候補の列である印だけ）
   venn: { fill: VENN_COLORS, stroke: VENN_COLORS, color: VENN_COLORS },
   block: { shape: ['四角', '丸角', 'スタジアム', 'サブルーチン', 'データベース', '円', 'ひし形', '六角', '旗', '矢印（右）', '矢印（左）', '矢印（上）', '矢印（下）', '矢印（左右）', '矢印（上下）', 'グループ'], color: BLOCK_COLORS },
@@ -652,6 +661,20 @@ KINDS.gitgraph.rowChoices = {
   [GIT_IDX.id]: row => gitOpOf(row) === 'cherry' ? gitCommitIds() : null,
 };
 KINDS.gitgraph.dynCols = [GIT_IDX.branch, GIT_IDX.src, GIT_IDX.id];       // 候補があっても、自由に書ける列（幅を候補に合わせない）
+// ウォードリーマップ: つなぎの元・先、進化の対象、パイプラインの親は、表のコンポーネント・アンカーの名前から選べる
+const WD_IDX = Object.fromEntries(KINDS.wardley.fixed.map((r, i) => [r, i]));
+const WD_OPS_JS = { 'コンポーネント': 'component', 'component': 'component', '部品': 'component', 'アンカー': 'anchor', 'anchor': 'anchor', '利用者': 'anchor', 'つなぎ': 'link', 'つながり': 'link', 'リンク': 'link', 'link': 'link', '進化': 'evolve', 'evolve': 'evolve', 'パイプライン': 'pipeline', 'pipeline': 'pipeline' };
+const wdOpOf = row => WD_OPS_JS[String((row || [])[WD_IDX.op] || '').trim().toLowerCase()] || '';
+function wdNames(kinds) {
+  const out = [];
+  for (const r of grid) { const n = (r[WD_IDX.name] || '').trim(); if (kinds.includes(wdOpOf(r)) && n && !out.includes(n)) out.push(n); }
+  return out;
+}
+KINDS.wardley.rowChoices = {
+  [WD_IDX.name]: row => { const o = wdOpOf(row); return o === 'link' ? wdNames(['component', 'anchor']) : o === 'evolve' ? wdNames(['component']) : null; },
+  [WD_IDX.to]: row => { const o = wdOpOf(row); return o === 'link' ? wdNames(['component', 'anchor']) : o === 'pipeline' ? wdNames(['component']) : null; },
+};
+KINDS.wardley.dynCols = [WD_IDX.name, WD_IDX.to];
 KINDS.usecase.rowChoices = { [KINDS.usecase.fixed.indexOf('shape')]: row => (row[KINDS.usecase.fixed.indexOf('actor')] || '').trim() ? UC_ACTOR_SHAPES : UC_CASE_SHAPES };
 function loadSample(d) {
   $('txt').value = d.sample;

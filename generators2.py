@@ -2027,3 +2027,173 @@ def with_theme(code, theme):
                 lines[end:end] = ["config:", "  theme: %s" % theme]
             return "\n".join(lines)
     return "\n".join(["---", "config:", "  theme: %s" % theme, "---"] + lines)
+
+
+# ---------------------------------------------------------------- ウォードリーマップ（wardley-beta）
+WARDLEY_OPS = {
+    "コンポーネント": "component", "部品": "component", "component": "component",
+    "アンカー": "anchor", "利用者": "anchor", "anchor": "anchor",
+    "つなぎ": "link", "つながり": "link", "リンク": "link", "link": "link",
+    "進化": "evolve", "evolve": "evolve",
+    "注記": "note", "ノート": "note", "note": "note",
+    "加速": "accelerator", "accelerator": "accelerator",
+    "減速": "deaccelerator", "deaccelerator": "deaccelerator",
+    "注釈": "annotation", "annotation": "annotation",
+    "パイプライン": "pipeline", "pipeline": "pipeline",
+}
+WARDLEY_HOW = {"自社開発": "build", "build": "build", "購入": "buy", "buy": "buy", "外注": "outsource", "outsource": "outsource", "市場": "market", "market": "market"}
+WARDLEY_LINKS = {"依存": "->", "->": "->", "流れ": "+>", "+>": "+>", "流れ（逆）": "+<", "+<": "+<", "流れ（双方向）": "+<>", "+<>": "+<>", "点線": "-.->", "-.->": "-.->"}
+
+
+def _wq(s):
+    return '"%s"' % _one_line(s).replace('"', "'")
+
+
+def _wardley_stages(text, warns):
+    """段階の名前（「->」か「→」で区切る。「名前 / 別名」で 2 段書き、「名前@0.3」で境界の位置）を、引用符つきの書き方へ。日本語は、引用符が要る。"""
+    parts = [p.strip() for p in re.split(r"->|→", unicodedata.normalize("NFKC", text).replace("－>", "->")) if p.strip()]
+    if not parts:
+        return ""
+    if len(parts) != 4:
+        warns.append("進化の段階は 4 つ書いてください（%d 個でした。Mermaid の既定を使いました）" % len(parts))
+        return ""
+    out = []
+    for p in parts:
+        m = re.match(r"^(.*?)\s*@\s*([0-9.]+)$", p)
+        w = ""
+        if m:
+            p, w = m.group(1), "@" + (m.group(2) if "." in m.group(2) else m.group(2) + ".0")      # 整数だけの「1」は、Mermaid が読めない
+        out.append(" / ".join(_wq(n) for n in p.split("/") if n.strip()) + w)
+    return " -> ".join(out)
+
+
+def wardley(rows, op, name=None, vis=None, evo=None, to=None, style=None, label=None, how=None, inertia=None, title="", x=None):
+    """ウォードリーマップ。1 行が 1 つの要素（コンポーネント・アンカー・つなぎ・進化・注記・加速・減速・注釈・パイプライン）。
+    位置は 0〜1（見える度は上ほど大きく、進化は右ほど大きい）。x: width・height・stages（段階の名前。「->」か「→」で区切る）。"""
+    warns = []
+    nodes, comps, anchors, pipes = {}, [], [], {}      # 名前 → 種類（component / anchor / child）
+    links, evolves, forces, notes, annos = [], [], [], [], []
+
+    def pos(no, s, what):
+        v = _num(s) if str(s or "").strip() else None
+        if v is None or not 0 <= v <= 1:
+            warns.append("%d 行目: %sは 0〜1 の数で書いてください（%s）。読み飛ばしました" % (no, what, _one_line(s) or "空"))
+            return None
+        return _fmt(round(v, 4))
+
+    for no, row in enumerate(rows, 1):
+        raw = _cell(row, op)
+        cells = [_cell(row, i) for i in (name, vis, evo, to, style, label, how, inertia) if i is not None]
+        if not raw:
+            if any(cells):
+                warns.append("%d 行目: 種類が空なので、読み飛ばしました" % no)
+            continue
+        kind = WARDLEY_OPS.get(unicodedata.normalize("NFKC", raw).strip().lower())
+        if not kind:
+            warns.append("%d 行目: 種類「%s」を読めないので、読み飛ばしました（コンポーネント・アンカー・つなぎ・進化・注記・加速・減速・注釈・パイプライン）" % (no, raw))
+            continue
+        n = _one_line(_cell(row, name))
+        if not n:
+            warns.append("%d 行目: 名前が空なので、読み飛ばしました" % no)
+            continue
+        if kind in ("component", "anchor"):
+            if n in nodes:
+                warns.append("%d 行目: 名前「%s」は、すでにあります（読み飛ばしました）" % (no, n))
+                continue
+            v, e = pos(no, _cell(row, vis), "見える度"), pos(no, _cell(row, evo), "進化")
+            if v is None or e is None:
+                continue
+            nodes[n] = kind
+            if kind == "anchor":
+                anchors.append("anchor %s [%s, %s]" % (_wq(n), v, e))
+                continue
+            line = "component %s [%s, %s]" % (_wq(n), v, e)
+            h_raw = _cell(row, how)
+            if h_raw:
+                h = WARDLEY_HOW.get(unicodedata.normalize("NFKC", h_raw).strip().lower())
+                if h:
+                    line += " (%s)" % h
+                else:
+                    warns.append("%d 行目: 調達「%s」を読めないので、付けませんでした（自社開発・購入・外注・市場）" % (no, h_raw))
+            if _cell(row, inertia):
+                line += " (inertia)"
+            comps.append(line)
+        elif kind == "link":
+            links.append((no, n, _one_line(_cell(row, to)), _cell(row, style), _one_line(_cell(row, label))))
+        elif kind == "evolve":
+            e = pos(no, _cell(row, evo), "進化")
+            if e is not None:
+                evolves.append((no, n, e))
+        elif kind == "pipeline":
+            parent = _one_line(_cell(row, to))
+            e = pos(no, _cell(row, evo), "進化")
+            if not parent:
+                warns.append("%d 行目: パイプラインの親（つなぎ先の列）が空なので、読み飛ばしました" % no)
+            elif e is not None:
+                pipes.setdefault(parent, []).append((no, n, e))
+        else:                                        # 注記・加速・減速・注釈
+            v, e = pos(no, _cell(row, vis), "見える度"), pos(no, _cell(row, evo), "進化")
+            if v is None or e is None:
+                continue
+            if kind == "note":
+                notes.append('note %s [%s, %s]' % (_wq(n), v, e))
+            elif kind == "annotation":
+                annos.append('annotation %d,[%s, %s] %s' % (len(annos) + 1, v, e, _wq(n)))
+            else:
+                forces.append('%s %s [%s, %s]' % (kind, _wq(n), v, e))
+
+    pipe_lines = []
+    for parent, kids in pipes.items():
+        if nodes.get(parent) != "component":
+            warns.append("パイプラインの親「%s」が、コンポーネントにありません（読み飛ばしました）" % parent)
+            continue
+        pipe_lines.append("pipeline %s {" % _wq(parent))
+        for no, n, e in kids:
+            if n in nodes:
+                warns.append("%d 行目: 名前「%s」は、すでにあります（読み飛ばしました）" % (no, n))
+                continue
+            nodes[n] = "child"
+            pipe_lines.append("  component %s [%s]" % (_wq(n), e))
+        pipe_lines.append("}")
+
+    link_lines = []
+    for no, a, b, st, lb in links:
+        if not b:
+            warns.append("%d 行目: つなぎ先が空なので、読み飛ばしました" % no)
+            continue
+        bad = [t for t in (a, b) if t not in nodes]
+        if bad:
+            warns.append("%d 行目: 「%s」は、コンポーネントにもアンカーにもありません（読み飛ばしました）" % (no, bad[0]))
+            continue
+        tok = "->"
+        if st:
+            tok = WARDLEY_LINKS.get(unicodedata.normalize("NFKC", st).strip().lower())
+            if not tok:
+                warns.append("%d 行目: つなぎの種類「%s」を読めないので、依存にしました（依存・流れ・流れ（逆）・流れ（双方向）・点線）" % (no, st))
+                tok = "->"
+        if lb:
+            lb = lb.replace("'", "’")
+            link_lines.append("%s +'%s'> %s" % (_wq(a), lb, _wq(b)))
+        else:
+            link_lines.append("%s %s %s" % (_wq(a), tok, _wq(b)))
+    evo_lines = []
+    for no, n, e in evolves:
+        if nodes.get(n) != "component":
+            warns.append("%d 行目: 進化の対象「%s」が、コンポーネントにありません（読み飛ばしました）" % (no, n))
+            continue
+        evo_lines.append("evolve %s %s" % (_wq(n), e))
+
+    head = ["wardley-beta"]
+    t = _one_line(title)
+    if t:
+        head.append("title %s" % t)
+    w, h = _int(_opt(x, "width", ""), 0, 0, 5000), _int(_opt(x, "height", ""), 0, 0, 5000)
+    if w or h:
+        head.append("size [%d, %d]" % (w or 1100, h or 600))
+    stages = _wardley_stages(str(_opt(x, "stages", "")), warns)
+    if stages:
+        head.append("evolution %s" % stages)
+    body = anchors + comps + pipe_lines + link_lines + evo_lines + forces + notes + annos
+    if not (anchors or comps):
+        warns.append("描けるコンポーネントがありません")
+    return "\n".join(head + [""] + body if body else head), warns
