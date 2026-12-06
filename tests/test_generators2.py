@@ -683,9 +683,10 @@ def test_先頭行に_beta_を付ける():
 
 
 def test_Git_グラフ_最初のブランチの順序():
-    rows = [("コミット", "", "A"), ("ブランチ", "d", "", "", "", "", "1"), ("コミット", "", "B")]
-    code, warns = _gg(rows, {"main_order": "2"})
+    rows = [("コミット", "", "A"), ("ブランチ", "main", "", "", "", "", "2"), ("ブランチ", "d", "", "", "", "", "1"), ("コミット", "", "B")]
+    code, warns = _gg(rows)
     assert not warns and code.splitlines()[:4] == ["---", "config:", "  gitGraph:", "    mainBranchOrder: 2"]
-    assert "mainBranchOrder" not in _gg(rows)[0] and "mainBranchOrder" not in _gg(rows, {"main_order": ""})[0]
-    code, warns = _gg(rows, {"main_order": "あ"})
+    code, warns = _gg([("コミット", "", "A"), ("ブランチ", "main")])
+    assert any("すでにあります" in w for w in warns) and "mainBranchOrder" not in code
+    code, warns = _gg([("コミット", "", "A"), ("ブランチ", "main", "", "", "", "", "あ")])
     assert any("順序" in w for w in warns) and "mainBranchOrder" not in code

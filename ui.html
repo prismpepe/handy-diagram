@@ -412,13 +412,12 @@ Object.assign(KINDS, {
     options: [
       { id: 'direction', label: '並べ方', type: 'select', value: 'lr', choices: [['lr', '左から右へ'], ['tb', '上から下へ']] },
       { id: 'arrow', label: '矢印', type: 'check', value: false, text: '線に矢印を付ける' }] },
-  gitgraph: { label: 'Git グラフ', hint: '1 行が 1 つの操作で、上から順に実行します。操作は、コミット・ブランチ・マージ・チェリーピックです。ブランチの列は、操作するブランチです（空なら、いまのブランチ。別のブランチなら、自動で切り替えます）。「ブランチ」の行は、ブランチの列が新しいブランチの名前、元の列が枝を出す元です（空なら、いまのブランチ）。「マージ」の行は、ブランチの列が取り込む先、元の列が取り込むブランチです。「チェリーピック」の行は、IDの列が写すコミットです（IDを付けたコミットだけ指定できます。マージのコミットを写すときは、元の列に親のコミットのIDを書きます）。種類は、通常・強調・取り消し（×印）です。順序は、ブランチを並べる位置です（ブランチの行だけ。小さい順）。同じ先頭のコミットのブランチどうしはマージできません。',
+  gitgraph: { label: 'Git グラフ', hint: '1 行が 1 つの操作で、上から順に実行します。操作は、コミット・ブランチ・マージ・チェリーピックです。ブランチの列は、操作するブランチです（空なら、いまのブランチ。別のブランチなら、自動で切り替えます）。「ブランチ」の行は、ブランチの列が新しいブランチの名前、元の列が枝を出す元です（空なら、いまのブランチ）。「マージ」の行は、ブランチの列が取り込む先、元の列が取り込むブランチです。「チェリーピック」の行は、IDの列が写すコミットです（IDを付けたコミットだけ指定できます。マージのコミットを写すときは、元の列に親のコミットのIDを書きます）。種類は、通常・強調・取り消し（×印）です。順序は、ブランチを並べる位置です（ブランチの行だけ。小さい順。最初のブランチも、ブランチの行に名前と順序を書けば、並ぶ位置を決められます）。同じ先頭のコミットのブランチどうしはマージできません。',
     table: true, roles: [['op', '操作', 0], ['branch', 'ブランチ（操作するブランチ。空なら、いまのブランチ）', 1], ['id', 'ID（コミットの名前。チェリーピックでは、写すコミット）', 1], ['src', '元（ブランチ: 枝を出す元／マージ: 取り込むブランチ／チェリーピック: 親のコミット）', 1], ['tag', 'タグ（コミットに付ける印）', 1], ['type', '種類（空なら通常）', 1], ['order', '順序（ブランチを並べる位置。ブランチの行だけ）', 1]],
     sample: '操作\tブランチ\tID\t元\tタグ\t種類\t順序\nコミット\t\t初版\t\tv1.0\nコミット\t\t設計\nブランチ\t開発\nコミット\t\t機能A\nコミット\t\t機能B\nブランチ\t修正\t\tmain\nコミット\t\tバグ修正\nチェリーピック\t開発\tバグ修正\nマージ\tmain\t\t修正\tv1.1\t強調\nマージ\tmain\t\t開発\nコミット\tmain\tリリース',
     options: [
       { id: 'direction', label: '向き', type: 'select', value: 'LR', choices: [['LR', '左から右へ'], ['TB', '上から下へ'], ['BT', '下から上へ']] },
       { id: 'main_branch', label: '最初のブランチ', type: 'text', value: 'main', placeholder: 'main' },
-      { id: 'main_order', label: '最初のブランチの順序', type: 'number', value: '', placeholder: '0', unit: '（空なら 0。ほかのブランチの「順序」と比べて並びます）' },
       { id: 'show_branches', label: 'ブランチ名', type: 'check', value: true, text: 'ブランチ名を表示する' },
       { id: 'show_labels', label: 'コミットのID', type: 'check', value: true, text: 'コミットのIDを表示する' },
       { id: 'parallel', label: '並行のコミット', type: 'check', value: false, text: '並行のコミットを同じ位置に並べる', tip: '別のブランチのコミットを、時間の順にずらさず、同じ位置に並べます' }] },
@@ -452,7 +451,7 @@ const OPT_GROUPS = {
   sequence: [{ ids: ['autonumber', 'auto_activate'] }],
   state: [{ ids: ['direction', 'terminals'] }],
   architecture: [{ ids: ['direction', 'arrow'] }],
-  gitgraph: [{ ids: ['direction', 'main_branch', 'main_order'] }, { ids: ['show_branches', 'show_labels', 'parallel'] }],
+  gitgraph: [{ ids: ['direction', 'main_branch'] }, { ids: ['show_branches', 'show_labels', 'parallel'] }],
   er: [{ ids: ['direction', 'attr_mode', 'show_comment'] }],
 };
 function renderXopts() {

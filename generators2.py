@@ -1858,12 +1858,13 @@ def git_graph(rows, op, branch=None, cid=None, src=None, tag=None, ctype=None, o
     コミット: ブランチ（空なら、いまのブランチ）に、コミットを足す。ブランチ: ブランチ列の名前で、元（空なら、いまのブランチ）から枝を作る。
     マージ: ブランチ（空なら、いまのブランチ）へ、元のブランチを取り込む。チェリーピック: ID のコミットを、ブランチへ写す（マージのコミットなら、元に親のコミットの ID）。
     ブランチを切り替える行は書かない（別のブランチへの操作なら、自動で切り替える）。
-    x: direction（LR・TB・BT）・main_branch（既定 main）・main_order（最初のブランチの順序）・show_branches・show_labels・parallel。"""
+    x: direction（LR・TB・BT）・main_branch（既定 main）・show_branches・show_labels・parallel。"""
     warns, out = [], []
     main = _one_line(_opt(x, "main_branch", "main")) or "main"
     head = {main: None}                # ブランチ → いちばん新しいコミットの印（まだコミットが無ければ None）
     commits = {}                       # ID → {"branch": どのブランチか, "merge": マージのコミットか}
     cur, serial = [main], [0]
+    main_order = [None]                # 「ブランチ」の行で、最初のブランチに付けた順序
 
     def new():
         serial[0] += 1
@@ -1914,6 +1915,12 @@ def git_graph(rows, op, branch=None, cid=None, src=None, tag=None, ctype=None, o
         if kind == "branch":
             if not b:
                 warns.append("%d 行目: ブランチの名前（ブランチの列）が空なので、読み飛ばしました" % no)
+                continue
+            if b == main and _cell(row, order):
+                try:
+                    main_order[0] = int(float(unicodedata.normalize("NFKC", _cell(row, order))))
+                except ValueError:
+                    warns.append("%d 行目: 順序「%s」を読めないので、付けませんでした（整数）" % (no, _cell(row, order)))
                 continue
             if b in head:
                 warns.append("%d 行目: ブランチ「%s」は、すでにあります（読み飛ばしました）" % (no, b))
@@ -1993,12 +2000,8 @@ def git_graph(rows, op, branch=None, cid=None, src=None, tag=None, ctype=None, o
         cfg.append("    parallelCommits: true")
     if main != "main":
         cfg.append('    mainBranchName: "%s"' % main.replace('"', "'"))
-    mo = str(_opt(x, "main_order", "") or "").strip()
-    if mo:
-        try:
-            cfg.append("    mainBranchOrder: %d" % int(float(mo)))
-        except ValueError:
-            warns.append("最初のブランチの順序は数字で入れてください（%s は無視しました）" % mo)
+    if main_order[0] is not None:
+        cfg.append("    mainBranchOrder: %d" % main_order[0])
     head_lines = (["---", "config:", "  gitGraph:"] + cfg + ["---"]) if cfg else []
     if not n:
         warns.append("描ける操作がありません")
