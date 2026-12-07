@@ -14,6 +14,7 @@ from handy_core import clipboard, dialogs, runtime
 import generators as G
 import sql_er
 import generators2 as G2
+import winplace
 
 APP_NAME = "Handy Diagram"
 APP_VERSION = "0.3.0"
@@ -355,7 +356,13 @@ def main():
     window = webview.create_window(APP_TITLE, html=build_html(), js_api=api, width=width, height=height, min_size=(900, 560))
     api._window = window
     keeper = runtime.WindowKeeper(window, width, height, bool(geo.get("maximized")), settings)
-    window.events.loaded += keeper.on_loaded
+    saved = (geo["x"], geo["y"]) if isinstance(geo.get("x"), int) and isinstance(geo.get("y"), int) else None
+
+    def on_loaded():
+        keeper.on_loaded()           # 先に、大きさの比を測る（位置を直して大きさが変わる前に）
+        winplace.restore(window, saved, bool(geo.get("maximized")))          # 前回の位置へ戻し、画面からはみ出さないようにする
+
+    window.events.loaded += on_loaded
     window.events.closing += keeper.on_closing
     webview.start()
 
