@@ -36,3 +36,24 @@ def test_拡大率で論理と実際の画素を換算する():
     # 往復で、大きさが変わらない（拡大率の違うモニターへ動かしても）
     for dpi in (96, 120, 144, 168, 192):
         assert W.to_logical(W.to_physical(1280, dpi), dpi) == 1280
+
+
+def test_作るときの位置と大きさ(monkeypatch):
+    # 最初のモニター 100%（0〜2560）、2 枚目 150%（2560〜6400）
+    def mon(x, y):
+        return ((2560, 0, 6400, 2120), 144) if x >= 2560 else ((0, 0, 2560, 1392), 96)
+    monkeypatch.setattr(W, "monitor_at", mon)
+    monkeypatch.setattr(W, "virtual_screen", lambda: (0, 0, 6400, 2160))
+    monkeypatch.setattr(W, "system_dpi", lambda: 96)
+    assert W.initial_placement({"x": 3000, "y": 100, "width": 1280, "height": 900}) == {"x": 3000, "y": 100, "width": 1920, "height": 1350}
+    assert W.initial_placement({"x": 300, "y": 100, "width": 1280, "height": 900}) == {"x": 300, "y": 100, "width": 1280, "height": 900}
+    # 外したモニターの位置は使わない（位置を渡さず、中央に開く）
+    assert W.initial_placement({"x": 9000, "y": 100, "width": 1280, "height": 900}) == {"width": 1280, "height": 900}
+    # 保存が無い・壊れている
+    assert W.initial_placement({}) == {"width": 1280, "height": 820}
+    assert W.initial_placement({"x": "a", "y": 1, "width": 99999, "height": 1}) == {"width": 4000, "height": 500}
+    # 下にはみ出す位置は、作業領域に収める
+    assert W.initial_placement({"x": 300, "y": 900, "width": 1280, "height": 900})["y"] == 492
+    # 最初のモニターが 150% のとき、pywebview が倍率を掛けるので、先に割る
+    monkeypatch.setattr(W, "system_dpi", lambda: 144)
+    assert W.initial_placement({"x": 300, "y": 150, "width": 1000, "height": 800}) == {"x": 200, "y": 100, "width": 667, "height": 533}

@@ -144,6 +144,38 @@ def monitor_at(x, y):
         return None, 96
 
 
+def system_dpi():
+    """最初のモニター（プロセスの起動時の画面）の DPI。pywebview は、この倍率で、初めの大きさと位置を実際の画素にする。"""
+    try:
+        import ctypes
+        d = ctypes.windll.user32.GetDpiForSystem()
+        return d if d >= 48 else 96
+    except Exception:
+        return 96
+
+
+def initial_placement(geo):
+    """ウィンドウを作るときに渡す位置と大きさ（create_window の引数）。保存した位置が画面の中なら、最初からそこへ作る
+    （表示してから動かすと、別の場所に一瞬出て、見苦しい）。pywebview は、渡した値に最初のモニターの倍率を掛けるので、先に割っておく。
+    戻り値は {width, height, x?, y?}。位置が使えないときは、位置を含まない。"""
+    ints = [geo.get(k) for k in ("x", "y", "width", "height")]
+    lw = geo.get("width") if isinstance(geo.get("width"), int) and not isinstance(geo.get("width"), bool) else 1280
+    lh = geo.get("height") if isinstance(geo.get("height"), int) and not isinstance(geo.get("height"), bool) else 820
+    lw, lh = min(4000, max(800, lw)), min(3000, max(500, lh))
+    out = {"width": lw, "height": lh}
+    if all(isinstance(v, int) and not isinstance(v, bool) for v in ints):
+        x, y = geo["x"], geo["y"]
+        work, dpi = monitor_at(x + 40, y + 40)
+        want = (x, y, to_physical(lw, dpi), to_physical(lh, dpi))
+        if visible_enough(want, virtual_screen()):
+            if work:
+                want = fit_into(want, work)
+            s0 = system_dpi() / 96.0
+            out.update(x=int(round(want[0] / s0)), y=int(round(want[1] / s0)),
+                       width=int(round(want[2] / s0)), height=int(round(want[3] / s0)))
+    return out
+
+
 def snapshot(window):
     """閉じるときに保存する値。{x, y, width, height, maximized}。位置は画面全体の座標、大きさは論理の大きさ。取れなければ None（最小化中など）。"""
     native = getattr(window, "native", None)

@@ -350,10 +350,9 @@ def main():
     runtime.set_dpi_mode()
     import webview
     geo = settings.load().get("window") or {}
-    width = geo.get("width") if isinstance(geo.get("width"), int) and 800 <= geo["width"] <= 4000 else 1280
-    height = geo.get("height") if isinstance(geo.get("height"), int) and 500 <= geo["height"] <= 3000 else 820
+    place = winplace.initial_placement(geo)          # 保存した位置があれば、最初からそこへ作る（表示してから動かさない）
     api = Api()
-    window = webview.create_window(APP_TITLE, html=build_html(), js_api=api, width=width, height=height, min_size=(900, 560))
+    window = webview.create_window(APP_TITLE, html=build_html(), js_api=api, min_size=(900, 560), **place)
     api._window = window
     window.events.loaded += lambda: winplace.restore(window, geo)          # 前回の位置・大きさへ戻す（モニターごとの拡大率を換算し、画面からはみ出さないように）
     window.events.closing += lambda: winplace.save(window, settings)
