@@ -28,3 +28,11 @@ def test_画面の外の位置は使わない():
     assert W.visible_enough((1800, 900, 800, 600), screen)                  # 一部が出ていても、十分見えれば使う
     assert not W.visible_enough((100, 100, 800, 600), None)
     assert W.visible_enough((-1500, 100, 800, 600), (-1920, 0, 1920, 1080))       # 左のモニター（負の座標）
+
+
+def test_拡大率で論理と実際の画素を換算する():
+    assert W.to_physical(1000, 144) == 1500 and W.to_logical(1500, 144) == 1000
+    assert W.to_physical(1280, 96) == 1280 and W.to_logical(1920, 192) == 960
+    # 往復で、大きさが変わらない（拡大率の違うモニターへ動かしても）
+    for dpi in (96, 120, 144, 168, 192):
+        assert W.to_logical(W.to_physical(1280, dpi), dpi) == 1280

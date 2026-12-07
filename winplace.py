@@ -1,8 +1,10 @@
-"""ウィンドウの位置を、前回の場所へ戻し、画面（作業領域）からはみ出さないようにする。
+"""ウィンドウの位置と大きさを、閉じたときの状態へ戻す（モニターごとの拡大率が違っても、大きさが変わらないように）。
 
-大きさだけを戻して位置を戻さないと、既定の中央に置かれたウィンドウの下端が、画面の下からはみ出すことがある
-（前回、高いウィンドウで終えたとき）。ここでは、座標をすべて実際の画素（物理ピクセル）で扱い、
-表示できた時点で、ウィンドウのあるモニターの作業領域（タスクバーを除いた範囲）に収める。
+- 位置は、画面全体の座標（実際の画素）で保存する。
+- 大きさは、そのウィンドウがあったモニターの拡大率で割った「論理の大きさ」で保存する（150% のモニターで 1500 画素なら、1000）。
+  拡大率の違うモニターへ移したあとに閉じても、次に開くとき、同じ見た目の大きさになる。
+- 戻すときは、保存した位置のモニターの拡大率を掛けて、実際の画素にする。そのモニターの作業領域（タスクバーを除いた範囲）からはみ出すなら、収める。
+- 保存した位置が、いまの画面の外（外したモニター）なら使わず、中央に開く。
 どこかで失敗しても、位置を直さないだけで、アプリの動作には影響しない。
 """
 import os
@@ -96,11 +98,90 @@ def set_rect(hwnd, rect):
         return False
 
 
-def restore(window, saved, maximized):
-    """表示できた時点で呼ぶ。前回の位置へ戻し（画面の中に見えるときだけ）、作業領域からはみ出していれば収める。
-    saved=(x, y) は、前回保存した実際の画素の位置、なければ None。最大化して開くときは、何もしない。"""
-    if maximized:
-        return
+def to_logical(px, dpi):
+    return int(round(px * 96.0 / dpi))
+
+
+def to_physical(logical, dpi):
+    return int(round(logical * dpi / 96.0))
+
+
+def window_dpi(hwnd):
+    """ウィンドウがいるモニターの DPI（96 が 100%）。取れなければ 96。"""
+    try:
+        import ctypes
+        d = ctypes.windll.user32.GetDpiForWindow(hwnd)
+        return d if d >= 48 else 96
+    except Exception:
+        return 96
+
+
+def monitor_at(x, y):
+    """画面の点 (x, y) にあるモニターの (作業領域 (左, 上, 右, 下), DPI)。取れなければ (None, 96)。点がどのモニターにも無ければ、最も近いモニター。"""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+        u.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+        u.MonitorFromPoint.restype = wintypes.HANDLE
+        u.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+        mon = u.MonitorFromPoint(wintypes.POINT(int(x), int(y)), 2)
+        info = MONITORINFO()
+        info.cbSize = ctypes.sizeof(MONITORINFO)
+        if not mon or not u.GetMonitorInfoW(mon, ctypes.byref(info)):
+            return None, 96
+        r = info.rcWork
+        dx, dy = ctypes.c_uint(), ctypes.c_uint()
+        dpi = 96
+        if ctypes.windll.shcore.GetDpiForMonitor(mon, 0, ctypes.byref(dx), ctypes.byref(dy)) == 0 and dx.value >= 48:
+            dpi = dx.value
+        return (r.left, r.top, r.right, r.bottom), dpi
+    except Exception:
+        return None, 96
+
+
+def snapshot(window):
+    """閉じるときに保存する値。{x, y, width, height, maximized}。位置は画面全体の座標、大きさは論理の大きさ。取れなければ None（最小化中など）。"""
+    native = getattr(window, "native", None)
+    if native is None:
+        return None
+    try:
+        state = int(native.WindowState)                  # 0 通常, 1 最小化, 2 最大化
+    except Exception:
+        state = {"Normal": 0, "Minimized": 1, "Maximized": 2}.get(str(native.WindowState), 0)
+    if state == 1:
+        return None
+    hwnd = native.Handle.ToInt32()
+    if state == 2:                                       # 最大化の前の、元の位置と大きさを残す
+        r = native.RestoreBounds
+        x, y, w, h = r.X, r.Y, r.Width, r.Height
+    else:
+        cur = window_rect(hwnd)
+        if not cur:
+            return None
+        x, y, w, h = cur
+    dpi = window_dpi(hwnd)
+    return {"x": int(x), "y": int(y), "width": to_logical(w, dpi), "height": to_logical(h, dpi), "maximized": state == 2}
+
+
+def save(window, settings):
+    try:
+        snap = snapshot(window)
+        if snap:
+            data = settings.load()
+            data["window"] = snap
+            settings.save(data)
+    except Exception:
+        pass
+
+
+def restore(window, geo):
+    """表示できた時点で呼ぶ。geo は保存してあった値（{x, y, width, height, maximized}）。
+    保存した位置が画面の中なら、そこへ、そのモニターの拡大率で換算した大きさで置く。画面の外なら、いまの場所で、作業領域に収める。"""
     try:
         hwnd = window.native.Handle.ToInt32()
     except Exception:
@@ -108,11 +189,33 @@ def restore(window, saved, maximized):
     cur = window_rect(hwnd)
     if not cur:
         return
-    if saved:
-        want = (saved[0], saved[1], cur[2], cur[3])
+    ints = [geo.get(k) for k in ("x", "y", "width", "height")]
+    if all(isinstance(v, int) and not isinstance(v, bool) for v in ints):
+        x, y, lw, lh = ints
+        lw, lh = min(4000, max(800, lw)), min(3000, max(500, lh))
+        work, dpi = monitor_at(x + 40, y + 40)
+        want = (x, y, to_physical(lw, dpi), to_physical(lh, dpi))
         if visible_enough(want, virtual_screen()):
-            if set_rect(hwnd, want):
+            if work:
+                want = fit_into(want, work)
+            # 拡大率の違うモニターへ動かすと、Windows が大きさを換算し直すことがある。収まるまで、2 回まで置き直す
+            for _ in range(3):
+                set_rect(hwnd, want)
                 cur = window_rect(hwnd) or want
+                if cur == want:
+                    break
+        else:
+            _fit_current(hwnd, cur)
+    else:
+        _fit_current(hwnd, cur)
+    if geo.get("maximized") is True:
+        try:
+            window.maximize()
+        except Exception:
+            pass
+
+
+def _fit_current(hwnd, cur):
     work = work_area(hwnd)
     if work:
         fit = fit_into(cur, work)

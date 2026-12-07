@@ -355,15 +355,8 @@ def main():
     api = Api()
     window = webview.create_window(APP_TITLE, html=build_html(), js_api=api, width=width, height=height, min_size=(900, 560))
     api._window = window
-    keeper = runtime.WindowKeeper(window, width, height, bool(geo.get("maximized")), settings)
-    saved = (geo["x"], geo["y"]) if isinstance(geo.get("x"), int) and isinstance(geo.get("y"), int) else None
-
-    def on_loaded():
-        keeper.on_loaded()           # 先に、大きさの比を測る（位置を直して大きさが変わる前に）
-        winplace.restore(window, saved, bool(geo.get("maximized")))          # 前回の位置へ戻し、画面からはみ出さないようにする
-
-    window.events.loaded += on_loaded
-    window.events.closing += keeper.on_closing
+    window.events.loaded += lambda: winplace.restore(window, geo)          # 前回の位置・大きさへ戻す（モニターごとの拡大率を換算し、画面からはみ出さないように）
+    window.events.closing += lambda: winplace.save(window, settings)
     webview.start()
 
 
