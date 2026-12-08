@@ -21,7 +21,6 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button:disabled { opacity: .5; cursor: default; }
 select, input[type=text], input[type=number], textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
 #toolbar { display: flex; align-items: flex-end; gap: 0 6px; padding: 10px 12px 8px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
-#toolbar .brand { font-weight: 800; font-size: 15px; letter-spacing: .02em; margin: 0 16px 4px 0; padding: 4px 14px; white-space: nowrap; align-self: center; background: var(--accent); color: var(--accent-fg); border-radius: 8px; }
 #toolbar .tab { border-radius: 16px; padding: 3px 10px; background: transparent; white-space: nowrap; }
 #toolbar .tab.v12 { border-style: dashed; }
 #cats { display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 3px; }
@@ -160,7 +159,6 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
 </head>
 <body>
 <div id="toolbar">
-  <span class="brand">__APP_NAME__</span>
   <span id="cats"></span><input type="text" id="tabSearch" placeholder="図を探す" title="図の名前の一部を打つと、全カテゴリーから該当する図だけに絞ります（Enter で先頭の図を開く・Esc で解除）" autocomplete="off"><span class="grow" style="flex:1"></span>
   <button id="btnAbout" style="align-self:center;margin-bottom:4px" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button>
   <span id="tabs"></span>
