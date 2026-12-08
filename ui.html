@@ -1090,6 +1090,7 @@ async function importSql(replace) {
   if (!r.text) { status('取り込めませんでした（CREATE TABLE が見つかりません）', 4000); return; }
   const body = r.text.split('\n').slice(1).join('\n');
   const cur = $('txt').value.trim();
+  recordUndo(valDesc.get.call(txtEl));
   $('txt').value = replace || !cur ? r.text : cur + '\n' + body;
   $('hasHeader').checked = true; headerTouched = true;
   refreshTable();
@@ -1099,7 +1100,7 @@ $('btnSqlReplace').onclick = () => importSql(true);
 $('btnSqlAdd').onclick = () => importSql(false);
 $('btnSample').onclick = () => {
   const d = KINDS[kind];
-  if (d.table) loadSample(d);
+  if (d.table) { recordUndo(valDesc.get.call(txtEl)); loadSample(d); }
   else if (d.outline) { $('txtOutline').value = d.sample; regenerate(); }
 };
 $('btnPick').onclick = async () => { const p = await api.pick_folder(); if (p) { $('folder').value = p; regenerate(); } };
@@ -1110,6 +1111,7 @@ $('btnPick').onclick = async () => { const p = await api.pick_folder(); if (p) {
 // こうしておくと、コードの他の所（サンプル・図ごとの記憶・試験）は、今までどおり #txt を読み書きするだけでよい
 const txtEl = $('txt');
 const valDesc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+const undoStacks = {};                       // 図の種類ごとの「元に戻す」「やり直す」（表の中身の文字を、そのまま積む）
 let gridRowTo = null, rowDragFrom = null, cellSel = null, cellDrag = null;     // 行の範囲選択の終わり・ドラッグの始まり、セルの範囲選択（下の「行の操作」の節）
 let grid = [], gridFocus = { r: 0, c: 0 }, gridRowMark = null;     // gridRowMark: 行番号を押して選んだ行（セルを選ぶと外れる）
 let layouts = { '': [] }, layoutKey = '';       // 配置の表（'' がいちばん外側、ほかはグループの名前）と、いま表示している配置
@@ -1151,8 +1153,10 @@ Object.defineProperty(txtEl, 'value', {
   get() { return valDesc.get.call(txtEl); },
   set(v) { valDesc.set.call(txtEl, v); textToGrid(v); renderGrid(); renderLayout(); }
 });
-function syncGrid() {
-  valDesc.set.call(txtEl, (KINDS[kind] || {}).layout ? layoutsToText() : gridToText());
+function syncGrid(groupKey) {
+  const nv = (KINDS[kind] || {}).layout ? layoutsToText() : gridToText(), pv = valDesc.get.call(txtEl);
+  if (nv !== pv) recordUndo(pv, groupKey);
+  valDesc.set.call(txtEl, nv);
   if ((KINDS[kind] || {}).layout) refreshLayoutSel();
   txtEl.dispatchEvent(new Event('input'));
 }
@@ -1272,7 +1276,7 @@ gridEl.addEventListener('input', e => {
   const el = e.target; if (!el.classList.contains('gc')) return;
   const r = Number(el.dataset.r), c = Number(el.dataset.c);
   ensureGrid(r, c); grid[r][c] = el.value;
-  syncGrid();
+  syncGrid('g' + r + ',' + c);
   if (!e.isComposing) growGridIfNeeded(el);
 });
 gridEl.addEventListener('compositionend', e => {
@@ -1343,6 +1347,16 @@ gridEl.addEventListener('keydown', e => {
   const el = e.target; if (!el.classList.contains('gc')) return;
   const r = Number(el.dataset.r), c = Number(el.dataset.c);
   if (e.isComposing) return;                          // 日本語の変換中の Enter は、確定のため
+  if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {          // この行を、上下へ動かす
+    e.preventDefault(); const d = e.key === 'ArrowUp' ? -1 : 1;
+    if (rowMove(rowTable.grid, d, [r, r])) { focusCell(r + d, c); hideChoices(); }
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {              // すぐ上のセルと同じにする
+    e.preventDefault();
+    if (fillDown(r, r, c, c)) { renderGrid(); syncGrid(); focusCell(r, c); hideChoices(); }
+    return;
+  }
   if (e.key === 'Enter') { e.preventDefault(); focusCell(e.shiftKey ? Math.max(0, r - 1) : r + 1, c); }
   else if (e.key === 'ArrowDown') { e.preventDefault(); focusCell(r + 1, c); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); focusCell(Math.max(0, r - 1), c); }
@@ -1431,7 +1445,7 @@ layoutEl.addEventListener('input', e => {
   while (rows.length <= r) rows.push([]);
   while (rows[r].length <= c) rows[r].push('');
   rows[r][c] = el.value;
-  syncGrid();
+  syncGrid('l' + layoutKey + ',' + r + ',' + c);
   if (!e.isComposing) growLayoutIfNeeded(el);
 });
 // 打ち終えて、そのセルを離れたときに足す（打っている途中の文字では足さない。表を作り直すと、入力欄が入れ替わるので、change は当てにできない）
@@ -1522,6 +1536,7 @@ const rowTable = {
     range: rowRange,
     select: (a, b) => selectGridRows(a, b),
     changed: () => { renderGrid(); syncGrid(); },
+    fill: true,
   },
   layout: {
     rows: () => (layouts[layoutKey] = layouts[layoutKey] || []),
@@ -1560,7 +1575,7 @@ function rowDelete(t) {
   t.select(a, a); t.changed();
 }
 async function openRowMenu(t, x, y) {
-  const [a, b] = t.range(), n = b - a + 1, has = !!clipRows(await api.read_text());
+  const [a, b] = t.range(), n = b - a + 1, has = !!clipRows(await api.read_text()), u = ustack();
   showCtxMenu(x, y, [
     { label: n + ' 行を選択中', off: true, head: true }, '-',
     { label: 'コピー', run: () => rowCopy(t, false) },
@@ -1568,9 +1583,72 @@ async function openRowMenu(t, x, y) {
     { label: '貼り付け（上書き）', off: !has, run: () => rowPaste(t, false) },
     { label: '挿入して貼り付け', off: !has, run: () => rowPaste(t, true) }, '-',
     { label: '行を挿入', run: () => rowInsert(t) },
-    { label: '行を削除', run: () => rowDelete(t) },
-  ]);
+    { label: '行を複製', run: () => rowDuplicate(t) },
+    { label: '行を削除', run: () => rowDelete(t) }, '-',
+    { label: '上へ移動', key: 'Alt+↑', off: a === 0, run: () => rowMove(t, -1) },
+    { label: '下へ移動', key: 'Alt+↓', run: () => rowMove(t, 1) },
+  ].concat(t.fill ? [{ label: n > 1 ? '先頭の行を下へ複写' : '上の行と同じにする', key: 'Ctrl+D', off: n === 1 && a === 0, run: () => rowFill(t) }] : [], ['-',
+    { label: '元に戻す', key: 'Ctrl+Z', off: !u.undo.length, run: () => undoStep(-1, t === rowTable.layout) },
+    { label: 'やり直す', key: 'Ctrl+Y', off: !u.redo.length, run: () => undoStep(1, t === rowTable.layout) },
+  ]));
 }
+function rowDuplicate(t) {
+  const [a, b] = t.range(), cur = t.rows();
+  while (cur.length <= b) cur.push([]);
+  const copy = cur.slice(a, b + 1).map(r => r.slice());
+  cur.splice(b + 1, 0, ...copy);
+  t.select(b + 1, b + copy.length); t.changed();
+  status('複製しました: ' + copy.length + ' 行', 3000);
+}
+function rowMove(t, dir, rg) {
+  const [a, b] = rg || t.range(), cur = t.rows();
+  if (dir < 0 && a === 0) return false;
+  while (cur.length < b + 2) cur.push([]);
+  if (dir < 0) { const x = cur.splice(a - 1, 1)[0]; cur.splice(b, 0, x); t.select(a - 1, b - 1); }
+  else { const x = cur.splice(b + 1, 1)[0]; cur.splice(a, 0, x); t.select(a + 1, b + 1); }
+  t.changed();
+  return true;
+}
+// 下へ埋める: 範囲が 2 行以上なら、先頭の行の値を下の行へ。1 行（1 セル）なら、すぐ上の行の値を
+function fillDown(r0, r1, c0, c1) {
+  if (r0 === r1) { if (r0 === 0) return false; r0--; }
+  if (r0 >= grid.length) return false;
+  for (let r = r0 + 1; r <= r1; r++) for (let c = c0; c <= c1; c++) { ensureGrid(r, c); grid[r][c] = String((grid[r0] || [])[c] || ''); }
+  return true;
+}
+function rowFill(t) {
+  const [a, b] = t.range(), w = Math.max(1, ...grid.slice(Math.max(a - 1, 0), b + 1).map(r => r.length));
+  if (fillDown(a, b, 0, w - 1)) { t.changed(); status('下へ埋めました', 3000); }
+}
+function recordUndo(prev, groupKey) {
+  const u = ustack(), now = Date.now();
+  u.redo.length = 0;
+  if (groupKey && u.key === groupKey && now - u.at < 1500) { u.at = now; return; }      // 同じセルへの打ち込みは、ひとまとめ
+  u.undo.push(prev); if (u.undo.length > 200) u.undo.shift();
+  u.key = groupKey || null; u.at = now;
+}
+function ustack() { return undoStacks[kind] = undoStacks[kind] || { undo: [], redo: [], key: null, at: 0 }; }
+function undoStep(dir, toLayout) {
+  const u = ustack(), from = dir < 0 ? u.undo : u.redo, to = dir < 0 ? u.redo : u.undo;
+  if (!from.length) { status(dir < 0 ? 'これ以上、元に戻せません' : 'やり直せる操作はありません', 2500); return; }
+  to.push(valDesc.get.call(txtEl)); u.key = null;
+  const v = from.pop();
+  clearGridMark(); setCellSel(null); layoutMark = null;
+  txtEl.value = v;
+  if ((KINDS[kind] || {}).layout) refreshLayoutSel();
+  txtEl.dispatchEvent(new Event('input'));
+  if (toLayout) focusLayout(layoutFocus.r, layoutFocus.c); else { focusCell(gridFocus.r, gridFocus.c); hideChoices(); }
+  status((dir < 0 ? '元に戻しました' : 'やり直しました') + '（あと ' + from.length + ' 回）', 2500);
+}
+// Ctrl+Z / Ctrl+Y（Ctrl+Shift+Z）: 表の中にいるときだけ。セルの中の文字だけを戻す、ふだんの動きは使わない（表を作り直すので、合わない）
+document.addEventListener('keydown', e => {
+  if (e.isComposing || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase(); if (k !== 'z' && k !== 'y') return;
+  const a = document.activeElement; if (!a) return;
+  const inLayout = layoutEl.contains(a);
+  if (!inLayout && !gridWrap.contains(a)) return;
+  e.preventDefault(); undoStep(k === 'y' || e.shiftKey ? 1 : -1, inLayout);
+}, true);
 function addLayoutNames(rows) {            // 配置の表へ貼った名前を、内容の表に無ければ足す
   const seen = new Set(grid.map(r => (r[0] || '').trim()));
   rows.forEach(row => row.forEach(v => { v = (v || '').trim(); if (v && !seen.has(v)) { seen.add(v); grid.push([v]); } }));
@@ -1677,16 +1755,30 @@ async function cellPaste() {
   status('貼り付けました', 3000);
 }
 gridWrap.addEventListener('keydown', e => {
-  if (!cellSel || e.target !== gridWrap || e.isComposing) return;
+  if (e.target !== gridWrap || e.isComposing) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-  if (mod && k === 'c') { e.preventDefault(); cellCopy(false); }
-  else if (mod && k === 'x') { e.preventDefault(); cellCopy(true); }
-  else if (mod && k === 'v') { e.preventDefault(); cellPaste(); }
-  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); cellClear(); }
-  else if (e.key === 'Escape' || e.key === 'Enter' || e.key.startsWith('Arrow')) {         // 範囲をやめて、始めのセルへ戻る
-    e.preventDefault(); const c = cellSel; setCellSel(null); focusCell(c.r0, c.c0);
+  if (cellSel) {
+    if (mod && k === 'c') { e.preventDefault(); cellCopy(false); }
+    else if (mod && k === 'x') { e.preventDefault(); cellCopy(true); }
+    else if (mod && k === 'v') { e.preventDefault(); cellPaste(); }
+    else if (mod && k === 'd') { e.preventDefault(); cellFill(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); cellClear(); }
+    else if (e.key === 'Escape' || e.key === 'Enter' || e.key.startsWith('Arrow')) {         // 範囲をやめて、始めのセルへ戻る
+      e.preventDefault(); const c = cellSel; setCellSel(null); focusCell(c.r0, c.c0);
+    }
+  } else if (rowRange()) {                    // 行を選んでいるとき
+    const t = rowTable.grid;
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); rowMove(t, e.key === 'ArrowUp' ? -1 : 1); }
+    else if (mod && k === 'c') { e.preventDefault(); rowCopy(t, false); }
+    else if (mod && k === 'x') { e.preventDefault(); rowCopy(t, true); }
+    else if (mod && k === 'v') { e.preventDefault(); rowPaste(t, false); }
+    else if (mod && k === 'd') { e.preventDefault(); rowFill(t); }
   }
 });
+function cellFill() {
+  const q = cellRect();
+  if (fillDown(q.r0, q.r1, q.c0, q.c1)) { renderGrid(); syncGrid(); paintCellSel(); gridWrap.focus({ preventScroll: true }); status('下へ埋めました', 3000); }
+}
 gridEl.addEventListener('focusin', e => { if (cellOf(e.target) && cellSel) setCellSel(null); });
 
 // 右クリック: 行番号 → 行のメニュー。選んだセルの範囲の中 → セルのメニュー（それ以外は、ふだんのメニュー）
@@ -1707,6 +1799,9 @@ gridEl.addEventListener('contextmenu', async e => {
       { label: '切り取り', key: 'Ctrl+X', run: () => cellCopy(true) },
       { label: '貼り付け', key: 'Ctrl+V', off: !has, run: cellPaste },
       { label: '内容を消す', key: 'Delete', run: cellClear },
+      { label: q.r1 > q.r0 ? '先頭の行を下へ埋める' : '上のセルと同じにする', key: 'Ctrl+D', off: q.r1 === q.r0 && q.r0 === 0, run: cellFill }, '-',
+      { label: '元に戻す', key: 'Ctrl+Z', off: !ustack().undo.length, run: () => undoStep(-1) },
+      { label: 'やり直す', key: 'Ctrl+Y', off: !ustack().redo.length, run: () => undoStep(1) },
     ]);
   }
 });

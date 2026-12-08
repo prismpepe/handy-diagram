@@ -616,7 +616,7 @@ def drive():
     ctx_on_row(1)
     check("表の行: 右クリックで、メニューが出る（選択中の行数・コピー・切り取り・貼り付け・挿入して貼り付け・行の挿入・行の削除）",
           [js("document.querySelector('#ctxMenu .head').textContent"), js("[...document.querySelectorAll('#ctxMenu .it')].map(d => d.firstChild.textContent).join('|')")],
-          ['2 行を選択中', '2 行を選択中|コピー|切り取り|貼り付け（上書き）|挿入して貼り付け|行を挿入|行を削除'])
+          ['2 行を選択中', '2 行を選択中|コピー|切り取り|貼り付け（上書き）|挿入して貼り付け|行を挿入|行を複製|行を削除|上へ移動|下へ移動|先頭の行を下へ複写|元に戻す|やり直す'])
     menu_click('コピー')
     nl, tb = chr(10), chr(9)
     check("表の行: コピーすると、選んだ行がクリップボードに入る（タブ区切り）", clip(), 'C' + tb + 'D' + tb + '2' + nl + 'E' + tb + 'F' + tb + '3')
@@ -665,6 +665,57 @@ def drive():
     check("表のセル: Ctrl+V で、コピーしておいた 2×2 が、範囲の左上へ貼られる", js("document.getElementById('txt').value.split(String.fromCharCode(10)).slice(0, 2).join('/')"), 'A' + tb + 'B' + tb + '1/C' + tb + 'D' + tb + '2')
     js("var c = document.querySelector('#grid input[data-r=\"2\"][data-c=\"0\"]'); c.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true, button: 0, buttons: 1})); c.focus(); null")
     check("表のセル: セルを押すと、範囲の選択は外れる", js("document.querySelectorAll('#grid td.rsel').length"), 0)
+
+    # 元に戻す・やり直し・行の複製・行の移動・下へ埋める
+    def txt_rows():
+        return js("document.getElementById('txt').value.replace(/\t/g, '_').split(String.fromCharCode(10)).join('/')")
+
+    def key(k, **mods):
+        js("var t = document.getElementById('gridwrap'); t.focus(); t.dispatchEvent(new KeyboardEvent('keydown', {key: %r, ctrlKey: %s, altKey: %s, shiftKey: %s, bubbles: true, cancelable: true})); null" % (k, str(mods.get('ctrl', False)).lower(), str(mods.get('alt', False)).lower(), str(mods.get('shift', False)).lower()))
+        time.sleep(0.6)
+
+    base = txt_rows()
+    check("表の編集: もとの 3 行", base, 'A_B_1/C_D_2/E_F_3')
+    js("%s.click(); null" % row_th(0))
+    ctx_on_row(0)
+    menu_click('行を複製')
+    check("表の行: 行を複製すると、選んだ行の下へ同じ行が入る", txt_rows(), 'A_B_1/A_B_1/C_D_2/E_F_3')
+    key('z', ctrl=True)
+    check("元に戻す: Ctrl+Z で、複製する前に戻る", txt_rows(), base)
+    key('y', ctrl=True)
+    check("やり直す: Ctrl+Y で、複製したあとに戻る", txt_rows(), 'A_B_1/A_B_1/C_D_2/E_F_3')
+    key('z', ctrl=True)
+    js("%s.click(); null" % row_th(0))
+    ctx_on_row(0)
+    menu_click('下へ移動')
+    check("表の行: 下へ移動すると、1 行下の行と入れ替わり、選択も一緒に動く", [txt_rows(), js("JSON.stringify(rowRange())")], ['C_D_2/A_B_1/E_F_3', '[1,1]'])
+    key('ArrowUp', alt=True)
+    check("表の行: Alt+↑ で、上へ動く", [txt_rows(), js("JSON.stringify(rowRange())")], [base, '[0,0]'])
+    js("%s.click(); null" % row_th(2))
+    key('d', ctrl=True)
+    check("下へ埋める: 行を 1 つ選んで Ctrl+D で、すぐ上の行と同じになる", txt_rows(), 'A_B_1/C_D_2/C_D_2')
+    key('z', ctrl=True)
+    js("""var a = document.querySelector('#grid input[data-r="0"][data-c="0"]'), b = document.querySelector('#grid input[data-r="2"][data-c="1"]');
+      var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      a.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: ra.left + 5, clientY: ra.top + 5}));
+      document.dispatchEvent(new MouseEvent('mousemove', {bubbles: true, buttons: 1, clientX: rb.left + 5, clientY: rb.top + 5}));
+      document.dispatchEvent(new MouseEvent('mouseup', {bubbles: true})); null""")
+    key('d', ctrl=True)
+    check("下へ埋める: セルの範囲で Ctrl+D すると、先頭の行の値が、範囲の下へ複写される（範囲の外は変わらない）", txt_rows(), 'A_B_1/A_B_2/A_B_3')
+    key('z', ctrl=True)
+    check("元に戻す: 下へ埋めたあとも、戻せる", txt_rows(), base)
+    js("""var e = document.querySelector('#grid input[data-r="1"][data-c="0"]'); e.focus();
+      e.value = 'x'; e.dispatchEvent(new Event('input', {bubbles: true})); e.value = 'xy'; e.dispatchEvent(new Event('input', {bubbles: true}));
+      e.value = 'xyz'; e.dispatchEvent(new Event('input', {bubbles: true})); null""")
+    check("元に戻す: 同じセルへの打ち込み（3 回）は、1 回の操作にまとまる", [txt_rows(), js("undoStacks[kind].undo.length > 0")], ['A_B_1/xyz_D_2/E_F_3', True])
+    js("document.querySelector('#grid input[data-r=\"1\"][data-c=\"0\"]').focus(); null")
+    js("document.querySelector('#grid input[data-r=\"1\"][data-c=\"0\"]').dispatchEvent(new KeyboardEvent('keydown', {key: 'z', ctrlKey: true, bubbles: true, cancelable: true})); null")
+    time.sleep(0.6)
+    check("元に戻す: セルの中で Ctrl+Z すると、打つ前の文字に戻る（そのセルの文字だけではなく、表ごと）", txt_rows(), base)
+    js("document.getElementById('gridwrap').focus(); null")
+    for _ in range(js("undoStacks[kind].undo.length") + 2):
+        key('z', ctrl=True)
+    check("元に戻す: 戻せなくなるまで戻しても、エラーにならず、表は空か最初の状態になる", js("undoStacks[kind].undo.length"), 0)
     js("document.getElementById('btnSample').click(); null")
     time.sleep(0.5)
 
