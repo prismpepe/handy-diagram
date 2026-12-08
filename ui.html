@@ -33,6 +33,9 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #tabs .grp[hidden], #tabs .tab[hidden] { display: none; }
 #tabs .gname { display: none; font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 2px 0 8px; align-self: center; }
 #tabs.searching .gname { display: inline; }
+.favnote { color: var(--muted); font-size: 12px; padding: 4px 6px; }
+#tabs .tab.dragover { outline: 2px solid var(--accent); }
+#btnFav.on { color: #d29922; }
 #tabSearch { width: 130px; padding: 3px 10px; border-radius: 16px; margin: 0 0 4px 10px; align-self: center; }
 #toolbar .tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #toolbar .grow { flex: 1; }
@@ -160,6 +163,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
 <body>
 <div id="toolbar">
   <span id="cats"></span><input type="text" id="tabSearch" placeholder="図を探す" title="図の名前の一部を打つと、全カテゴリーから該当する図だけに絞ります（Enter で先頭の図を開く・Esc で解除）" autocomplete="off"><span class="grow" style="flex:1"></span>
+  <button id="btnFav" style="align-self:center;margin-bottom:4px" title="">☆</button>
   <button id="btnAbout" style="align-self:center;margin-bottom:4px" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button>
   <span id="tabs"></span>
 </div>
@@ -626,35 +630,88 @@ const KIND_ALIASES = {
   timeline: '年表 歴史', ishikawa: 'フィッシュボーン 特性要因図', quadrant: 'マトリクス 2軸', pie: '割合 構成比', radar: 'スパイダー', mindmap: 'アイデア 発想', treemap: '面積', xychart: '折れ線 棒グラフ',
   gitgraph: 'ブランチ', outline: '箇条書き ツリー', c4: 'システム構成', architecture: 'クラウド インフラ 構成図', journey: 'カスタマージャーニー', sankey: '流量',
 };
+const FAV = '★ よく使う', FAV_MAX = 12;
+let favs = [], activeGroup = '', tabsReady = false;
+const lastInGroup = {};        // カテゴリーごとに、最後に開いた図
+function makeTab(k, group, fav) {
+  const b = document.createElement('button');
+  b.className = 'tab'; b.textContent = KINDS[k].label + (KINDS[k].needs12 ? '（12）' : ''); b.dataset.k = k;
+  b.dataset.find = [KINDS[k].label, k, group, KIND_ALIASES[k] || ''].join(' ').toLowerCase();
+  if (KINDS[k].needs12) { b.title = 'Mermaid 12 で描く図です'; b.classList.add('v12'); }       // Mermaid 12 でだけ描ける図は、点線の枠で区別する
+  b.onclick = () => { if (!fav) showGroup(groupOf(k)); selectKind(k); };
+  b.addEventListener('contextmenu', e => { e.preventDefault(); openTabMenu(k, e.clientX, e.clientY, fav); });
+  if (fav) {                          // よく使うの中は、ドラッグで並べ替える
+    b.draggable = true;
+    b.addEventListener('dragstart', e => { favDrag = k; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'move'; });
+    b.addEventListener('dragover', e => { if (favDrag && favDrag !== k) { e.preventDefault(); b.classList.add('dragover'); } });
+    b.addEventListener('dragleave', () => b.classList.remove('dragover'));
+    b.addEventListener('drop', e => { e.preventDefault(); b.classList.remove('dragover'); if (favDrag && favDrag !== k) moveFavTo(favDrag, k); favDrag = null; });
+    b.addEventListener('dragend', () => { favDrag = null; });
+  }
+  return b;
+}
+let favDrag = null;
 function buildTabs() {
   $('tabs').innerHTML = ''; $('cats').innerHTML = '';
   const placed = new Set(KIND_GROUPS.flatMap(g => g[1])), rest = Object.keys(KINDS).filter(k => !placed.has(k));
   const groups = KIND_GROUPS.concat(rest.length ? [['その他', rest]] : []);       // 並びから漏れた図があっても、消さない
   for (const [name, ks] of groups) {
     const c = document.createElement('button'); c.className = 'cat'; c.textContent = name; c.dataset.g = name;
-    c.onclick = () => { $('tabSearch').value = ''; selectKind(lastInGroup[name] || ks.find(k => KINDS[k])); };      // カテゴリーを選ぶと、そのカテゴリーで最後に使った図（無ければ先頭の図）を開く。表示と選択が食い違わない
+    // カテゴリーを選ぶと、そのカテゴリーで最後に使った図（無ければ先頭の図）を開く。表示と選択が食い違わない
+    c.onclick = () => { $('tabSearch').value = ''; showGroup(name); selectKind(lastInGroup[name] || ks.find(k => KINDS[k])); };
     $('cats').appendChild(c);
     const g = document.createElement('span'); g.className = 'grp'; g.dataset.g = name;
     const n = document.createElement('span'); n.className = 'gname'; n.textContent = name; g.appendChild(n);
-    for (const k of ks) {
-      if (!KINDS[k]) continue;
-      const b = document.createElement('button');
-      b.className = 'tab'; b.textContent = KINDS[k].label + (KINDS[k].needs12 ? '（12）' : ''); b.dataset.k = k;
-      b.dataset.find = [KINDS[k].label, k, name, KIND_ALIASES[k] || ''].join(' ').toLowerCase();
-      if (KINDS[k].needs12) { b.title = 'Mermaid 12 で描く図です'; b.classList.add('v12'); }       // Mermaid 12 でだけ描ける図は、点線の枠で区別する
-      b.onclick = () => selectKind(k);
-      g.appendChild(b);
-    }
+    for (const k of ks) if (KINDS[k]) g.appendChild(makeTab(k, name, false));
     $('tabs').appendChild(g);
   }
+  // よく使う: 並びの最後。利用者が選んだ図だけを入れる（未登録のときは、空で、案内を出す）
+  const fc = document.createElement('button'); fc.className = 'cat'; fc.textContent = FAV; fc.dataset.g = FAV;
+  fc.onclick = () => {
+    $('tabSearch').value = ''; showGroup(FAV);
+    const k = favs.includes(lastInGroup[FAV]) ? lastInGroup[FAV] : favs[0];
+    if (k) selectKind(k);                                     // 空のときは、いま表示している図のまま
+  };
+  $('cats').appendChild(fc);
+  const fg = document.createElement('span'); fg.className = 'grp favg'; fg.dataset.g = FAV; $('tabs').appendChild(fg);
+  renderFavs();
   showGroup(activeGroup || groups[0][0]);
 }
+function renderFavs() {
+  const fg = document.querySelector('#tabs .favg'); if (!fg) return;
+  fg.innerHTML = '';
+  favs.forEach(k => fg.appendChild(makeTab(k, FAV, true)));
+  if (!favs.length) { const n = document.createElement('span'); n.className = 'favnote'; n.textContent = 'ここには、よく使う図が並びます。図のボタンを右クリックして「★ よく使うに入れる」を選ぶか、右上の ☆ を押してください（12 個まで）。'; fg.appendChild(n); }
+  document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
+  updateFavBtn();
+}
+function saveFavs() { try { api.set_prefs({ favs: favs.join(',') }); } catch (e) { } }
+function toggleFav(k) {
+  if (favs.includes(k)) { favs = favs.filter(q => q !== k); status('「よく使う」から外しました: ' + KINDS[k].label, 3000); }
+  else if (favs.length >= FAV_MAX) { status('「よく使う」は ' + FAV_MAX + ' 個までです。外してから入れてください', 4000); return; }
+  else { favs.push(k); status('「よく使う」に入れました: ' + KINDS[k].label, 3000); }
+  saveFavs(); renderFavs(); filterTabs();
+  if (!favs.length && activeGroup === FAV) filterTabs();
+}
+function moveFav(k, d) { const i = favs.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= favs.length) return; [favs[i], favs[j]] = [favs[j], favs[i]]; saveFavs(); renderFavs(); filterTabs(); }
+function moveFavTo(k, target) { favs = favs.filter(q => q !== k); favs.splice(favs.indexOf(target), 0, k); saveFavs(); renderFavs(); filterTabs(); }
+function openTabMenu(k, x, y, inFav) {
+  const on = favs.includes(k), i = favs.indexOf(k);
+  showCtxMenu(x, y, [
+    { label: KINDS[k].label, off: true, head: true }, '-',
+    { label: on ? '★ よく使うから外す' : '★ よく使うに入れる', off: !on && favs.length >= FAV_MAX, run: () => toggleFav(k) },
+  ].concat(inFav ? ['-', { label: '左へ移動', off: i <= 0, run: () => moveFav(k, -1) }, { label: '右へ移動', off: i >= favs.length - 1, run: () => moveFav(k, 1) }] : []));
+}
+function updateFavBtn() {
+  const b = $('btnFav'); if (!b) return;
+  const on = favs.includes(kind); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on);
+  b.title = on ? '「よく使う」から外します' : '「よく使う」に入れます（12 個まで。図のボタンを右クリックしても入れられます）';
+}
 // 1 行目のカテゴリーを選ぶと、2 行目に、そのカテゴリーの図だけを出す（検索中は、全カテゴリーから探した結果を出す）
-let activeGroup = '';
-const lastInGroup = {};        // カテゴリーごとに、最後に開いた図
 function showGroup(name) {
   activeGroup = name;
   $('cats').querySelectorAll('.cat').forEach(c => c.classList.toggle('on', c.dataset.g === name));
+  if (tabsReady) { try { api.set_prefs({ favOn: name === FAV }); } catch (e) { } }       // 起動中の組み立てでは、前回の記憶を上書きしない
   filterTabs();
 }
 function groupOf(k) { const g = KIND_GROUPS.find(q => q[1].includes(k)); return g ? g[0] : 'その他'; }
@@ -666,10 +723,11 @@ function filterTabs() {
   document.querySelectorAll('#tabs .grp').forEach(g => {
     let any = false;
     g.querySelectorAll('.tab').forEach(b => { const show = words.every(w => b.dataset.find.includes(w)); b.hidden = !show; if (show) any = true; });
-    g.hidden = searching ? !any : g.dataset.g !== activeGroup;
+    g.hidden = searching ? (!any || g.classList.contains('favg')) : g.dataset.g !== activeGroup;
   });
 }
 $('tabSearch').addEventListener('input', filterTabs);
+$('btnFav').onclick = () => toggleFav(kind);
 $('tabSearch').addEventListener('keydown', e => {
   if (e.isComposing) return;
   if (e.key === 'Enter') { const b = document.querySelector('#tabs .grp:not([hidden]) .tab:not([hidden])'); if (b) { $('tabSearch').value = ''; b.click(); $('tabSearch').blur(); } }
@@ -774,8 +832,10 @@ function selectKind(k) {
   kind = k;
   const d = KINDS[k];
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
-  lastInGroup[groupOf(k)] = k;
-  if (activeGroup !== groupOf(k) && !$('tabSearch').value) showGroup(groupOf(k));
+  lastInGroup[groupOf(k)] = k; lastInGroup[FAV] = k;
+  if (activeGroup === FAV && favs.includes(k)) { /* よく使うの中で選んだ図は、そのまま */ }
+  else if (activeGroup !== groupOf(k) && !$('tabSearch').value) showGroup(groupOf(k));
+  updateFavBtn();
   $('kTitle').textContent = d.label; $('kHint').textContent = KIND_SUMMARY[k] || ''; $('kHint').hidden = !KIND_SUMMARY[k];
   setList($('kHintItems'), bulletize(d.hint || ''));
   const hl = $('kHintList'); hl.innerHTML = ''; $('kHintBox').hidden = !(d.hintList || d.hint);
@@ -1995,7 +2055,12 @@ async function boot() {
   for (const id of Object.keys(P_NUM)) if (Number.isInteger(prefs[id])) $(id).value = prefs[id];
   if (prefs.pLegend === 'right' || prefs.pLegend === 'bottom') $('pLegend').value = prefs.pLegend;
   if (typeof prefs.pShow === 'boolean') $('pShow').checked = prefs.pShow;
-  selectKind(KINDS[prefs.kind] ? prefs.kind : 'gantt');
+  favs = String(prefs.favs || '').split(',').filter((k, i, a) => KINDS[k] && a.indexOf(k) === i).slice(0, FAV_MAX);
+  const k0 = KINDS[prefs.kind] ? prefs.kind : 'gantt';
+  renderFavs();
+  if (prefs.favOn === true && favs.includes(k0)) showGroup(FAV);
+  selectKind(k0);
+  tabsReady = true;
 }
 window.addEventListener('pywebviewready', () => { api = window.pywebview.api; boot(); });
 </script>

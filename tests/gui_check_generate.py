@@ -724,10 +724,10 @@ def drive():
 
     # 図の種類のタブ: 目的別のグループと、検索欄
     vis = "[...document.querySelectorAll('#tabs .tab:not([hidden])')].map(b => b.dataset.k).join(',')"
-    check("タブ: 目的別の 6 グループに、32 種類すべてが並ぶ", [js("document.querySelectorAll('#tabs .grp').length"), js("document.querySelectorAll('#tabs .tab').length")], [6, 32])
+    check("タブ: 目的別の 6 グループに、32 種類すべてが並ぶ", [js("document.querySelectorAll('#tabs .grp:not(.favg)').length"), js("document.querySelectorAll('#tabs .tab').length")], [6, 32])
     tab('gantt')
     check("タブ: 1 行目にカテゴリー（6 つ）、2 行目に選んだカテゴリーの図だけ（ガントなら「予定・時間」の 4 つ）",
-          [js("document.querySelectorAll('#cats .cat').length"), js("document.querySelector('#cats .cat.on').textContent"), js("document.querySelectorAll('#tabs .grp:not([hidden]) .tab').length")], [6, '予定・時間', 4])
+          [js("document.querySelectorAll('#cats .cat').length"), js("document.querySelector('#cats .cat.on').textContent"), js("document.querySelectorAll('#tabs .grp:not([hidden]) .tab').length")], [7, '予定・時間', 4])
     js("document.querySelector('#cats .cat[data-g=\"システム設計\"]').click(); null")
     time.sleep(1)
     check("タブ: カテゴリーを押すと、2 行目がそのカテゴリーの図に替わり、図が開き（選んだ印も付く）", [js("document.querySelector('#cats .cat.on').textContent"), js("document.querySelectorAll('#tabs .grp:not([hidden]) .tab').length"), js("document.querySelector('#tabs .tab.on').dataset.k === kind ? groupOf(kind) : 'ズレ'")], ['システム設計', 8, 'システム設計'])
@@ -746,6 +746,35 @@ def drive():
     js("var i = document.getElementById('tabSearch'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); null")
     check("タブの検索: Esc で、絞り込みを解除する", [js("document.getElementById('tabSearch').value"), js("document.querySelectorAll('#tabs .tab:not([hidden])').length")], ['', 32])
     check("タブの検索: 解除すると、選んでいるカテゴリーだけの表示に戻る", js("document.querySelectorAll('#tabs .grp:not([hidden])').length"), 1)
+    # よく使う（最後のタブ）
+    tab('er'); time.sleep(1)
+    js("document.querySelector('#cats .cat[data-g=\"★ よく使う\"]').click(); null")
+    check("よく使う: 未登録でクリックしても、表示中の図は変わらず、案内が出る", [js("document.querySelector('#cats .cat.on').textContent"), js("kind"), js("document.querySelector('#tabs .favg .favnote') !== null")], ['★ よく使う', 'er', True])
+    check("よく使う: カテゴリーの並びの最後にある", js("[...document.querySelectorAll('#cats .cat')].pop().textContent"), '★ よく使う')
+    def fav_menu(k, label):
+        js("document.querySelector('#tabs .grp:not(.favg) .tab[data-k=\"%s\"]').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 80})); null" % k)
+        wait("!document.getElementById('ctxMenu').hidden", 10)
+        menu_click(label)
+    for k in ('gantt', 'er', 'sankey'):
+        fav_menu(k, '★ よく使うに入れる')
+    check("よく使う: 図のボタンを右クリックして入れられる（入れた順に並ぶ）", js("favs.join(',')"), 'gantt,er,sankey')
+    js("document.getElementById('btnFav').click(); null")
+    check("よく使う: 右上の ☆ で、いま表示している図を外せる", [js("favs.join(',')"), js("document.getElementById('btnFav').textContent")], ['gantt,sankey', '☆'])
+    js("document.querySelector('#cats .cat[data-g=\"★ よく使う\"]').click(); null")
+    time.sleep(1)
+    check("よく使う: タブを選ぶと、登録した図だけが並び、先頭の図が開く", [js("[...document.querySelectorAll('#tabs .favg .tab')].map(b => b.dataset.k).join(',')"), js("kind")], ['gantt,sankey', 'gantt'])
+    js("document.querySelector('#tabs .favg .tab[data-k=\"gantt\"]').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 80})); null")
+    wait("!document.getElementById('ctxMenu').hidden", 10)
+    menu_click('右へ移動')
+    check("よく使う: 右へ移動で、並びを入れ替えられる", js("favs.join(',')"), 'sankey,gantt')
+    js("moveFavTo('gantt', 'sankey'); null")
+    check("よく使う: ドラッグ（入れ替え）で、並びを変えられる", js("favs.join(',')"), 'gantt,sankey')
+    js("for (const k of ['pie', 'timeline', 'kanban', 'state', 'journey', 'class', 'xychart', 'radar', 'venn', 'mindmap']) toggleFav(k); toggleFav('treemap'); null")
+    check("よく使う: 12 個までで、それ以上は入らない", [js("favs.length"), js("favs.includes('treemap')")], [12, False])
+    js("favs.slice().forEach(k => toggleFav(k)); null")
+    check("よく使う: すべて外すと、空に戻る", [js("favs.length"), js("document.querySelector('#tabs .favg .favnote') !== null")], [0, True])
+    tab('gantt')
+
     tab('gantt')
 
     # このアプリについて: ライセンス表示を読める
