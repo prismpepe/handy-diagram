@@ -726,13 +726,13 @@ def drive():
     vis = "[...document.querySelectorAll('#tabs .tab:not([hidden])')].map(b => b.dataset.k).join(',')"
     check("タブ: 目的別の 6 グループに、32 種類すべてが並ぶ", [js("document.querySelectorAll('#tabs .grp:not(.favg)').length"), js("document.querySelectorAll('#tabs .tab').length")], [6, 32])
     tab('gantt')
-    check("タブ: 1 行目にカテゴリー（6 つ）、2 行目に選んだカテゴリーの図だけ（ガントなら「予定・時間」の 4 つ）",
-          [js("document.querySelectorAll('#cats .cat').length"), js("document.querySelector('#cats .cat.on').textContent"), js("document.querySelectorAll('#tabs .grp:not([hidden]) .tab').length")], [7, '予定・時間', 4])
+    check("タブ: 1 行目にカテゴリー（6 つ）、2 行目に選んだカテゴリーの図だけ（ガントなら「工程・進捗」の 5 つ）",
+          [js("document.querySelectorAll('#cats .cat').length"), js("document.querySelector('#cats .cat.on').textContent"), js("document.querySelectorAll('#tabs .grp:not([hidden]) .tab').length")], [7, '工程・進捗', 5])
     js("document.querySelector('#cats .cat[data-g=\"システム設計\"]').click(); null")
     time.sleep(1)
-    check("タブ: カテゴリーを押すと、2 行目がそのカテゴリーの図に替わり、図が開き（選んだ印も付く）", [js("document.querySelector('#cats .cat.on').textContent"), js("document.querySelectorAll('#tabs .grp:not([hidden]) .tab').length"), js("document.querySelector('#tabs .tab.on').dataset.k === kind ? groupOf(kind) : 'ズレ'")], ['システム設計', 8, 'システム設計'])
+    check("タブ: カテゴリーを押すと、2 行目がそのカテゴリーの図に替わり、図が開き（選んだ印も付く）", [js("document.querySelector('#cats .cat.on').textContent"), js("document.querySelectorAll('#tabs .grp:not([hidden]) .tab').length"), js("document.querySelector('#tabs .tab.on').dataset.k === kind ? groupOf(kind) : 'ズレ'")], ['システム設計', 9, 'システム設計'])
     tab('er')
-    js("document.querySelector('#cats .cat[data-g=\"予定・時間\"]').click(); null")
+    js("document.querySelector('#cats .cat[data-g=\"工程・進捗\"]').click(); null")
     js("document.querySelector('#cats .cat[data-g=\"システム設計\"]').click(); null")
     time.sleep(1)
     check("タブ: カテゴリーに戻ると、そのカテゴリーで最後に開いた図が開く", js("kind"), 'er')
@@ -750,7 +750,7 @@ def drive():
     tab('er'); time.sleep(1)
     js("document.querySelector('#cats .cat[data-g=\"★ よく使う\"]').click(); null")
     check("よく使う: 未登録でクリックすると、図は出さず案内だけが出る（☆ は押せない）", [js("document.querySelector('#cats .cat.on').textContent"), js("!document.getElementById('favEmpty').hidden"), js("document.getElementById('btnFav').disabled")], ['★ よく使う', True, True])
-    js("document.querySelector('#cats .cat[data-g=\"構造・階層\"]').click(); null"); time.sleep(0.5)
+    js("document.querySelector('#cats .cat[data-g=\"構造・アイデア\"]').click(); null"); time.sleep(0.5)
     check("よく使う: 他のカテゴリーへ移ると、案内が消えて図が出る（☆ も押せる）", [js("document.getElementById('favEmpty').hidden"), js("document.getElementById('btnFav').disabled")], [True, False])
     tab('er'); time.sleep(1)
     check("よく使う: カテゴリーの並びの最後にある", js("[...document.querySelectorAll('#cats .cat')].pop().textContent"), '★ よく使う')

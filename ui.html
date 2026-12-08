@@ -621,10 +621,10 @@ function debounce(fn, ms) { let t = null; return (...a) => { clearTimeout(t); t 
 // ---- 種類の切り替え
 // 図の種類は、目的別のグループに並べる（どれに入れるか迷う図は、いちばん近い目的の所へ）
 const KIND_GROUPS = [
-  ['手順・流れ', ['flowchart', 'sequence', 'state', 'journey', 'agentflow', 'usecase', 'sankey']],
-  ['予定・時間', ['gantt', 'timeline', 'gitgraph', 'kanban']],
-  ['構造・階層', ['outline', 'folder', 'mindmap', 'treemap', 'ishikawa', 'block']],
-  ['システム設計', ['class', 'er', 'c4', 'c4dynamic', 'c4deploy', 'architecture', 'packet', 'requirement']],
+  ['手順・流れ', ['flowchart', 'sequence', 'state', 'journey', 'agentflow']],
+  ['工程・進捗', ['gantt', 'timeline', 'gitgraph', 'kanban', 'sankey']],
+  ['構造・アイデア', ['outline', 'folder', 'mindmap', 'treemap', 'ishikawa', 'block']],
+  ['システム設計', ['class', 'usecase', 'er', 'c4', 'c4dynamic', 'c4deploy', 'architecture', 'packet', 'requirement']],
   ['データ・分析', ['pie', 'xychart', 'radar', 'quadrant', 'venn']],
   ['戦略・思考', ['wardley', 'cynefin']],
 ];
