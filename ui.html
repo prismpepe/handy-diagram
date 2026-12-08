@@ -632,7 +632,7 @@ function buildTabs() {
   const groups = KIND_GROUPS.concat(rest.length ? [['その他', rest]] : []);       // 並びから漏れた図があっても、消さない
   for (const [name, ks] of groups) {
     const c = document.createElement('button'); c.className = 'cat'; c.textContent = name; c.dataset.g = name;
-    c.onclick = () => { $('tabSearch').value = ''; showGroup(name); };
+    c.onclick = () => { $('tabSearch').value = ''; selectKind(lastInGroup[name] || ks.find(k => KINDS[k])); };      // カテゴリーを選ぶと、そのカテゴリーで最後に使った図（無ければ先頭の図）を開く。表示と選択が食い違わない
     $('cats').appendChild(c);
     const g = document.createElement('span'); g.className = 'grp'; g.dataset.g = name;
     const n = document.createElement('span'); n.className = 'gname'; n.textContent = name; g.appendChild(n);
@@ -651,6 +651,7 @@ function buildTabs() {
 }
 // 1 行目のカテゴリーを選ぶと、2 行目に、そのカテゴリーの図だけを出す（検索中は、全カテゴリーから探した結果を出す）
 let activeGroup = '';
+const lastInGroup = {};        // カテゴリーごとに、最後に開いた図
 function showGroup(name) {
   activeGroup = name;
   $('cats').querySelectorAll('.cat').forEach(c => c.classList.toggle('on', c.dataset.g === name));
@@ -773,6 +774,7 @@ function selectKind(k) {
   kind = k;
   const d = KINDS[k];
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  lastInGroup[groupOf(k)] = k;
   if (activeGroup !== groupOf(k) && !$('tabSearch').value) showGroup(groupOf(k));
   $('kTitle').textContent = d.label; $('kHint').textContent = KIND_SUMMARY[k] || ''; $('kHint').hidden = !KIND_SUMMARY[k];
   setList($('kHintItems'), bulletize(d.hint || ''));
