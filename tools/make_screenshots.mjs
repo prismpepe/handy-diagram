@@ -94,6 +94,29 @@ try {
     console.log('空にする:', JSON.stringify(await pickItem('（空にする）')), '表示:', await ev(`!document.getElementById('gcPop').hidden`));
     throw 0;
   }
+  if (process.argv[2] === 'more') {      // 説明書・README に載せる、ほかの図の写真と、新しい操作の写真
+    for (const k of ['usecase', 'agentflow', 'gitgraph', 'wardley', 'cynefin', 'block', 'c4', 'c4dynamic', 'c4deploy', 'journey', 'treemap', 'packet', 'sankey']) { await pick(k); await shot(k); }
+    // 図の選び方: カテゴリーのタブと、その下の図のボタン
+    await pick('flowchart');
+    await ev(`document.querySelector('#cats .cat[data-g="システム設計"]').click(); null`); await sleep(800);
+    await pick('er'); await shot('menu');
+    // 図を探す
+    await ev(`(() => { const e = document.getElementById('tabSearch'); e.value = 'UML'; e.dispatchEvent(new Event('input', {bubbles:true})); })()`); await sleep(600);
+    await shot('menu-search');
+    await ev(`(() => { const e = document.getElementById('tabSearch'); e.value = ''; e.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+    // 未登録の「★ よく使う」
+    await ev(`document.querySelector('#cats .cat[data-g="★ よく使う"]').click(); null`); await sleep(800);
+    await shot('fav-empty');
+    // 登録した「★ よく使う」
+    await ev(`['gantt', 'er', 'flowchart', 'sequence', 'mindmap'].forEach(k => toggleFav(k)); null`); await sleep(300);
+    await ev(`document.querySelector('#cats .cat[data-g="★ よく使う"]').click(); null`); await sleep(2500);
+    await shot('fav');
+    // 表の行メニュー
+    await pick('er');
+    await ev(`(() => { const th = document.querySelector('#grid tbody tr:nth-child(2) th, #grid tbody tr:nth-child(2) td'); th.dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true, clientX: 90, clientY: 300})); })()`); await sleep(500);
+    await shot('rowmenu');
+    throw 0;
+  }
   if (process.argv[2] === 'seq') { await pick('sequence'); await shot('sequence'); throw 0; }
   await pick('gantt'); await shot('gantt');
   await pick('mindmap'); await shot('mindmap');
