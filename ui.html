@@ -20,12 +20,21 @@ button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 button:disabled { opacity: .5; cursor: default; }
 select, input[type=text], input[type=number], textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
-#toolbar { display: flex; align-items: flex-start; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
-#toolbar .brand { font-weight: 700; margin-right: 10px; padding-top: 4px; white-space: nowrap; }
+#toolbar { display: flex; align-items: flex-end; gap: 0 6px; padding: 10px 12px 8px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+#toolbar .brand { font-weight: 800; font-size: 15px; letter-spacing: .02em; margin: 0 16px 4px 0; padding: 4px 14px; white-space: nowrap; align-self: center; background: var(--accent); color: var(--accent-fg); border-radius: 8px; }
 #toolbar .tab { border-radius: 16px; padding: 3px 10px; background: transparent; white-space: nowrap; }
 #toolbar .tab.v12 { border-style: dashed; }
-#toolbar .tab.first12 { margin-left: 10px; }
-#tabs { display: inline-flex; flex-wrap: wrap; gap: 4px 3px; flex: 1; min-width: 0; }
+#cats { display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 3px; }
+#cats .cat { border: 1px solid var(--border); border-bottom: none; border-top: 3px solid transparent; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--border) 40%, var(--panel)); padding: 4px 16px 5px; font-weight: 600; color: var(--muted); position: relative; margin-bottom: -1px; }
+#cats .cat:hover { color: var(--fg); background: var(--panel); }
+#cats .cat.on { color: var(--fg); background: var(--bg); border-top-color: var(--accent); z-index: 1; }
+#cats.dim .cat.on { border-top-color: transparent; background: color-mix(in srgb, var(--border) 40%, var(--panel)); color: var(--muted); }
+#tabs { display: flex; flex-wrap: wrap; gap: 4px 3px; flex: 1 1 100%; min-width: 0; order: 9; background: var(--bg); border: 1px solid var(--border); border-radius: 0 8px 8px 8px; padding: 7px 10px; }
+#tabs .grp { display: contents; }
+#tabs .grp[hidden], #tabs .tab[hidden] { display: none; }
+#tabs .gname { display: none; font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 2px 0 8px; align-self: center; }
+#tabs.searching .gname { display: inline; }
+#tabSearch { width: 130px; padding: 3px 10px; border-radius: 16px; margin: 0 0 4px 10px; align-self: center; }
 #toolbar .tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #toolbar .grow { flex: 1; }
 #main { flex: 1; min-height: 0; display: flex; }
@@ -152,8 +161,9 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
 <body>
 <div id="toolbar">
   <span class="brand">__APP_NAME__</span>
+  <span id="cats"></span><input type="text" id="tabSearch" placeholder="図を探す" title="図の名前の一部を打つと、全カテゴリーから該当する図だけに絞ります（Enter で先頭の図を開く・Esc で解除）" autocomplete="off"><span class="grow" style="flex:1"></span>
+  <button id="btnAbout" style="align-self:center;margin-bottom:4px" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button>
   <span id="tabs"></span>
-  <button id="btnAbout" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button>
 </div>
 <div id="main">
   <section id="left">
@@ -603,18 +613,69 @@ function status(t, ms) { const s = $('status'); s.textContent = t || ''; if (t &
 function debounce(fn, ms) { let t = null; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
 // ---- 種類の切り替え
+// 図の種類は、目的別のグループに並べる（どれに入れるか迷う図は、いちばん近い目的の所へ）
+const KIND_GROUPS = [
+  ['手順・流れ', ['flowchart', 'sequence', 'state', 'journey', 'agentflow', 'usecase', 'sankey']],
+  ['予定・時間', ['gantt', 'timeline', 'gitgraph', 'kanban']],
+  ['構造・階層', ['outline', 'folder', 'mindmap', 'treemap', 'ishikawa', 'block']],
+  ['システム設計', ['class', 'er', 'c4', 'c4dynamic', 'c4deploy', 'architecture', 'packet', 'requirement']],
+  ['データ・分析', ['pie', 'xychart', 'radar', 'quadrant', 'venn']],
+  ['戦略・思考', ['wardley', 'cynefin']],
+];
+// 探すときの別名（図の名前とは別の呼び方）
+const KIND_ALIASES = {
+  flowchart: 'フローチャート フロー', gantt: '工程表 スケジュール 日程', er: 'データベース テーブル', class: 'UML', sequence: 'UML 時系列 やり取り', state: 'ステートマシン', kanban: 'タスク ボード',
+  timeline: '年表 歴史', ishikawa: 'フィッシュボーン 特性要因図', quadrant: 'マトリクス 2軸', pie: '割合 構成比', radar: 'スパイダー', mindmap: 'アイデア 発想', treemap: '面積', xychart: '折れ線 棒グラフ',
+  gitgraph: 'ブランチ', outline: '箇条書き ツリー', c4: 'システム構成', architecture: 'クラウド インフラ 構成図', journey: 'カスタマージャーニー', sankey: '流量',
+};
 function buildTabs() {
-  $('tabs').innerHTML = '';
-  // Mermaid 12 でだけ描ける図は、並びの末尾に置く（点線の枠で、ほかと区別する）
-  const keys = Object.keys(KINDS), order = keys.filter(k => !KINDS[k].needs12).concat(keys.filter(k => KINDS[k].needs12));
-  for (const k of order) {
-    const b = document.createElement('button');
-    b.className = 'tab'; b.textContent = KINDS[k].label + (KINDS[k].needs12 ? '（12）' : ''); b.dataset.k = k;
-    if (KINDS[k].needs12) { b.title = 'Mermaid 12 で描く図です'; b.classList.add('v12'); if (k === order.find(q => KINDS[q].needs12)) b.classList.add('first12'); }
-    b.onclick = () => selectKind(k);
-    $('tabs').appendChild(b);
+  $('tabs').innerHTML = ''; $('cats').innerHTML = '';
+  const placed = new Set(KIND_GROUPS.flatMap(g => g[1])), rest = Object.keys(KINDS).filter(k => !placed.has(k));
+  const groups = KIND_GROUPS.concat(rest.length ? [['その他', rest]] : []);       // 並びから漏れた図があっても、消さない
+  for (const [name, ks] of groups) {
+    const c = document.createElement('button'); c.className = 'cat'; c.textContent = name; c.dataset.g = name;
+    c.onclick = () => { $('tabSearch').value = ''; showGroup(name); };
+    $('cats').appendChild(c);
+    const g = document.createElement('span'); g.className = 'grp'; g.dataset.g = name;
+    const n = document.createElement('span'); n.className = 'gname'; n.textContent = name; g.appendChild(n);
+    for (const k of ks) {
+      if (!KINDS[k]) continue;
+      const b = document.createElement('button');
+      b.className = 'tab'; b.textContent = KINDS[k].label + (KINDS[k].needs12 ? '（12）' : ''); b.dataset.k = k;
+      b.dataset.find = [KINDS[k].label, k, name, KIND_ALIASES[k] || ''].join(' ').toLowerCase();
+      if (KINDS[k].needs12) { b.title = 'Mermaid 12 で描く図です'; b.classList.add('v12'); }       // Mermaid 12 でだけ描ける図は、点線の枠で区別する
+      b.onclick = () => selectKind(k);
+      g.appendChild(b);
+    }
+    $('tabs').appendChild(g);
   }
+  showGroup(activeGroup || groups[0][0]);
 }
+// 1 行目のカテゴリーを選ぶと、2 行目に、そのカテゴリーの図だけを出す（検索中は、全カテゴリーから探した結果を出す）
+let activeGroup = '';
+function showGroup(name) {
+  activeGroup = name;
+  $('cats').querySelectorAll('.cat').forEach(c => c.classList.toggle('on', c.dataset.g === name));
+  filterTabs();
+}
+function groupOf(k) { const g = KIND_GROUPS.find(q => q[1].includes(k)); return g ? g[0] : 'その他'; }
+// 図を探す: 打った文字を含む図だけを出す（空白で区切ると、すべてを含むものだけ）。グループ名でも絞れる
+function filterTabs() {
+  const words = $('tabSearch').value.toLowerCase().split(/\s+/).filter(Boolean), searching = words.length > 0;
+  $('tabs').classList.toggle('searching', searching);
+  $('cats').classList.toggle('dim', searching);
+  document.querySelectorAll('#tabs .grp').forEach(g => {
+    let any = false;
+    g.querySelectorAll('.tab').forEach(b => { const show = words.every(w => b.dataset.find.includes(w)); b.hidden = !show; if (show) any = true; });
+    g.hidden = searching ? !any : g.dataset.g !== activeGroup;
+  });
+}
+$('tabSearch').addEventListener('input', filterTabs);
+$('tabSearch').addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  if (e.key === 'Enter') { const b = document.querySelector('#tabs .grp:not([hidden]) .tab:not([hidden])'); if (b) { $('tabSearch').value = ''; b.click(); $('tabSearch').blur(); } }
+  else if (e.key === 'Escape') { $('tabSearch').value = ''; filterTabs(); $('tabSearch').blur(); }
+});
 
 // 列に書ける言葉が決まっているものは、入力欄の候補にする（選んでも、自分で打っても、Excel から貼ってもよい）
 const UC_ACTOR_SHAPES = ['標準', '中抜き', 'シルエット', 'ビジネス', 'ビジネス中抜き'], UC_CASE_SHAPES = ['楕円', '四角', 'ビジネス'];   // 形の候補は、アクターの有無で切り替える
@@ -714,6 +775,7 @@ function selectKind(k) {
   kind = k;
   const d = KINDS[k];
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  if (activeGroup !== groupOf(k) && !$('tabSearch').value) showGroup(groupOf(k));
   $('kTitle').textContent = d.label; $('kHint').textContent = KIND_SUMMARY[k] || ''; $('kHint').hidden = !KIND_SUMMARY[k];
   setList($('kHintItems'), bulletize(d.hint || ''));
   const hl = $('kHintList'); hl.innerHTML = ''; $('kHintBox').hidden = !(d.hintList || d.hint);

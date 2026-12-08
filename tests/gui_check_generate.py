@@ -290,9 +290,8 @@ def drive():
         wait("document.getElementById('code').value.includes('showLegend: %s')" % ('true' if want else 'false'), 20); time.sleep(2.5)
         wait("document.querySelectorAll('#preview svg').length >= 1", 30)
         check("XY チャート: 凡例のチェック %s で、凡例が %s" % ('オン' if want else 'オフ', '出る' if want else '消える'), [state()['err'], legend_n() > 0], [False, want])
-    order = js("JSON.stringify([...document.querySelectorAll('#tabs .tab')].map(b => b.dataset.k))")
-    ks = json.loads(order)
-    check("メニュー: Mermaid 12 でだけ描ける図は、末尾に並ぶ", ks[-2:], ['usecase', 'agentflow'])
+    v12 = json.loads(js("JSON.stringify([...document.querySelectorAll('#tabs .tab.v12')].map(b => b.dataset.k).sort())"))
+    check("メニュー: Mermaid 12 でだけ描ける図は、グループの中で点線の枠になる", v12, ['agentflow', 'usecase'])
     tab('flowchart'); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
     check("流れ図: 形の列が、候補から選べる（全部の形が並ぶ）", js("(KINDS.flowchart.fixedChoices && KINDS.flowchart.fixedChoices[1] || []).length >= 19 && document.querySelectorAll('#grid td.choice').length > 0"), True)
     # 1 行目が 1 列だけの表（ツリーマップの最上位の行など）でも、表が壊れない（以前は、タブのない 1 行目で、カンマ区切りと誤読された）
@@ -304,7 +303,7 @@ def drive():
     check("要求図: 種類・リスク・検証方法・関係の列が、候補から選べる", js("JSON.stringify(KINDS.requirement.fixedChoices.map(c => c ? c.length : 0))"), '[0,7,0,3,4,0,7]')
     check("入力欄の概要: どの図にも、短い 1 行の概要がある", js("Object.keys(KINDS).filter(k => !KIND_SUMMARY[k] || KIND_SUMMARY[k].length > 45).length"), 0)
     hs = js("JSON.stringify([...document.querySelectorAll('#tabs .tab')].map(b => Math.round(b.getBoundingClientRect().height)))")
-    check("メニュー: どの項目も、文字の途中で折り返さない（高さがそろう）", len(set(json.loads(hs))), 1)
+    check("メニュー: どの項目も、文字の途中で折り返さない（高さがそろう）", len(set(h for h in json.loads(hs) if h > 0)), 1)
     tab('er'); wait("document.getElementById('code').value.indexOf('erDiagram') >= 0", 20)
     js("document.getElementById('sqlText').value = " + json.dumps("CREATE TABLE a (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL);" + chr(10) + "CREATE TABLE b (id INT PRIMARY KEY, a_id INT NOT NULL REFERENCES a(id));") + "; null")
     js("document.getElementById('btnSqlReplace').click(); null")
@@ -722,6 +721,26 @@ def drive():
     check("元に戻す: 戻せなくなるまで戻しても、エラーにならず、表は空か最初の状態になる", js("undoStacks[kind].undo.length"), 0)
     js("document.getElementById('btnSample').click(); null")
     time.sleep(0.5)
+
+    # 図の種類のタブ: 目的別のグループと、検索欄
+    vis = "[...document.querySelectorAll('#tabs .tab:not([hidden])')].map(b => b.dataset.k).join(',')"
+    check("タブ: 目的別の 6 グループに、32 種類すべてが並ぶ", [js("document.querySelectorAll('#tabs .grp').length"), js("document.querySelectorAll('#tabs .tab').length")], [6, 32])
+    tab('gantt')
+    check("タブ: 1 行目にカテゴリー（6 つ）、2 行目に選んだカテゴリーの図だけ（ガントなら「予定・時間」の 4 つ）",
+          [js("document.querySelectorAll('#cats .cat').length"), js("document.querySelector('#cats .cat.on').textContent"), js("document.querySelectorAll('#tabs .grp:not([hidden]) .tab').length")], [6, '予定・時間', 4])
+    js("document.querySelector('#cats .cat[data-g=\"システム設計\"]').click(); null")
+    check("タブ: カテゴリーを押すと、2 行目がそのカテゴリーの図に替わる", [js("document.querySelector('#cats .cat.on').textContent"), js("document.querySelectorAll('#tabs .grp:not([hidden]) .tab').length")], ['システム設計', 8])
+    js("var i = document.getElementById('tabSearch'); i.value = 'uml'; i.dispatchEvent(new Event('input')); null")
+    check("タブの検索: 別名（UML）でも探せて、該当のないグループは隠れる", [js(vis), js("document.querySelectorAll('#tabs .grp:not([hidden])').length")], ['sequence,class', 2])
+    js("var i = document.getElementById('tabSearch'); i.value = 'システム設計 c4'; i.dispatchEvent(new Event('input')); null")
+    check("タブの検索: 空白で区切ると、すべてを含むものだけ（グループ名でも絞れる）", js(vis), 'c4,c4dynamic,c4deploy')
+    js("var i = document.getElementById('tabSearch'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); null")
+    time.sleep(1)
+    check("タブの検索: Enter で、先頭の図を開き、検索欄は空に戻り、その図のカテゴリーが開く", [js("kind"), js("document.getElementById('tabSearch').value"), js("document.querySelector('#cats .cat.on').textContent")], ['c4', '', 'システム設計'])
+    js("var i = document.getElementById('tabSearch'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); null")
+    check("タブの検索: Esc で、絞り込みを解除する", [js("document.getElementById('tabSearch').value"), js("document.querySelectorAll('#tabs .tab:not([hidden])').length")], ['', 32])
+    check("タブの検索: 解除すると、選んでいるカテゴリーだけの表示に戻る", js("document.querySelectorAll('#tabs .grp:not([hidden])').length"), 1)
+    tab('gantt')
 
     # このアプリについて: ライセンス表示を読める
     js("document.getElementById('btnAbout').click(); document.getElementById('aThird').click(); null")
