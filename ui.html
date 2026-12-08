@@ -1781,7 +1781,7 @@ function cellFill() {
 }
 gridEl.addEventListener('focusin', e => { if (cellOf(e.target) && cellSel) setCellSel(null); });
 
-// 右クリック: 行番号 → 行のメニュー。選んだセルの範囲の中 → セルのメニュー（それ以外は、ふだんのメニュー）
+// 右クリック: 行番号 → 行のメニュー。セル → セルのメニュー（範囲の外なら、そのセル 1 つを選ぶ）
 gridEl.addEventListener('contextmenu', async e => {
   const th = e.target.closest && e.target.closest('th.rn.pick');
   if (th) {
@@ -1789,8 +1789,12 @@ gridEl.addEventListener('contextmenu', async e => {
     if (!cur || r < cur[0] || r > cur[1]) selectGridRows(r, r);
     openRowMenu(rowTable.grid, e.clientX, e.clientY); return;
   }
-  const cell = cellOf(e.target), q = cellRect();
-  if (cell && q && cell.r >= q.r0 && cell.r <= q.r1 && cell.c >= q.c0 && cell.c <= q.c1) {
+  const cell = cellOf(e.target);
+  if (cell) {
+    let q = cellRect();
+    if (!q || cell.r < q.r0 || cell.r > q.r1 || cell.c < q.c0 || cell.c > q.c1) {      // 範囲の外（または範囲なし）なら、そのセル 1 つを選んでから出す
+      setCellSel({ r0: cell.r, c0: cell.c, r1: cell.r, c1: cell.c }); enterRangeFocus(); q = cellRect();
+    }
     e.preventDefault();
     const n = (q.r1 - q.r0 + 1) * (q.c1 - q.c0 + 1), has = !!clipRows(await api.read_text());
     showCtxMenu(e.clientX, e.clientY, [

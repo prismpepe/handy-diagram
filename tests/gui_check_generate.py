@@ -712,6 +712,10 @@ def drive():
     js("document.querySelector('#grid input[data-r=\"1\"][data-c=\"0\"]').dispatchEvent(new KeyboardEvent('keydown', {key: 'z', ctrlKey: true, bubbles: true, cancelable: true})); null")
     time.sleep(0.6)
     check("元に戻す: セルの中で Ctrl+Z すると、打つ前の文字に戻る（そのセルの文字だけではなく、表ごと）", txt_rows(), base)
+    js("var c = document.querySelector('#grid input[data-r=\"1\"][data-c=\"1\"]'); c.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 200, clientY: 200})); null")
+    wait("!document.getElementById('ctxMenu').hidden", 10)
+    check("表のセル: 1 つのセルを右クリックしても、メニューが出る（そのセルを選ぶ）", [js("document.querySelector('#ctxMenu .head').textContent"), js("[...document.querySelectorAll('#ctxMenu .it')].map(d => d.firstChild.textContent).join('|')")], ['1 セルを選択中', '1 セルを選択中|コピー|切り取り|貼り付け|内容を消す|上のセルと同じにする|元に戻す|やり直す'])
+    js("document.getElementById('ctxMenu').hidden = true; null")
     js("document.getElementById('gridwrap').focus(); null")
     for _ in range(js("undoStacks[kind].undo.length") + 2):
         key('z', ctrl=True)
