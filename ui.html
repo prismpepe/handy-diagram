@@ -22,7 +22,6 @@ button:disabled { opacity: .5; cursor: default; }
 select, input[type=text], input[type=number], textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
 #toolbar { display: flex; align-items: flex-end; gap: 0 6px; padding: 10px 12px 8px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
 #toolbar .tab { border-radius: 16px; padding: 3px 10px; background: transparent; white-space: nowrap; }
-#toolbar .tab.v12 { border-style: dashed; }
 #cats { display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 3px; }
 #cats .cat { border: 1px solid var(--border); border-bottom: none; border-top: 3px solid transparent; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--border) 40%, var(--panel)); padding: 4px 16px 5px; font-weight: 600; color: var(--muted); position: relative; margin-bottom: -1px; }
 #cats .cat:hover { color: var(--fg); background: var(--panel); }
@@ -641,7 +640,7 @@ function makeTab(k, group, fav) {
   const b = document.createElement('button');
   b.className = 'tab'; b.textContent = KINDS[k].label + (KINDS[k].needs12 ? '（12）' : ''); b.dataset.k = k;
   b.dataset.find = [KINDS[k].label, k, group, KIND_ALIASES[k] || ''].join(' ').toLowerCase();
-  if (KINDS[k].needs12) { b.title = 'Mermaid 12 で描く図です'; b.classList.add('v12'); }       // Mermaid 12 でだけ描ける図は、点線の枠で区別する
+  if (KINDS[k].needs12) { b.title = 'Mermaid 12 で描く図です'; b.classList.add('v12'); }       // Mermaid 12 でだけ描ける図は、ボタンの「（12）」で区別する（枠線は変えない）
   b.onclick = () => { if (!fav) showGroup(groupOf(k)); selectKind(k); };
   b.addEventListener('contextmenu', e => { e.preventDefault(); openTabMenu(k, e.clientX, e.clientY, fav); });
   if (fav) {                          // よく使うの中は、ドラッグで並べ替える

@@ -291,7 +291,8 @@ def drive():
         wait("document.querySelectorAll('#preview svg').length >= 1", 30)
         check("XY チャート: 凡例のチェック %s で、凡例が %s" % ('オン' if want else 'オフ', '出る' if want else '消える'), [state()['err'], legend_n() > 0], [False, want])
     v12 = json.loads(js("JSON.stringify([...document.querySelectorAll('#tabs .tab.v12')].map(b => b.dataset.k).sort())"))
-    check("メニュー: Mermaid 12 でだけ描ける図は、グループの中で点線の枠になる", v12, ['agentflow', 'usecase'])
+    check("メニュー: Mermaid 12 でだけ描ける図は、「（12）」の印が付き、枠線は変わらない", v12, ['agentflow', 'usecase'])
+    check("メニュー: （12）の図の枠線も、ほかの図と同じ実線", js("getComputedStyle(document.querySelector('#tabs .tab.v12')).borderTopStyle"), 'solid')
     tab('flowchart'); wait("document.querySelectorAll('#preview svg').length >= 1", 30)
     check("流れ図: 形の列が、候補から選べる（全部の形が並ぶ）", js("(KINDS.flowchart.fixedChoices && KINDS.flowchart.fixedChoices[1] || []).length >= 19 && document.querySelectorAll('#grid td.choice').length > 0"), True)
     # 1 行目が 1 列だけの表（ツリーマップの最上位の行など）でも、表が壊れない（以前は、タブのない 1 行目で、カンマ区切りと誤読された）
