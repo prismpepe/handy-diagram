@@ -101,6 +101,19 @@ table.grid tr.sel td, table.grid tr.sel th.rn, table.grid th.sel, table.grid td.
 #gridwrap.short { height: 200px; }
 #gridwrap { height: 260px; min-height: 100px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
 table.grid { border-collapse: collapse; width: 100%; table-layout: auto; }
+#ctxMenu { position: fixed; z-index: 60; min-width: 190px; background: var(--bg, #fff); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.25); padding: 4px 0; font-size: 13px; }
+#ctxMenu .it { display: flex; justify-content: space-between; gap: 18px; padding: 4px 14px; cursor: pointer; white-space: nowrap; }
+#ctxMenu .it:hover { background: var(--accent); color: var(--accent-fg); }
+#ctxMenu .it.off { color: var(--muted); cursor: default; }
+#ctxMenu .it.off:hover { background: transparent; color: var(--muted); }
+#ctxMenu .it.head { font-size: 12px; }
+#ctxMenu .key { color: var(--muted); }
+#ctxMenu .it:hover .key { color: inherit; }
+#ctxMenu .sep { height: 1px; margin: 3px 0; background: var(--border); }
+table.grid td.rsel { background: rgba(139, 92, 246, .28); box-shadow: inset 0 0 0 1px rgba(139, 92, 246, .6); }
+#grid.ranging input.gc { user-select: none; caret-color: transparent; cursor: default; }
+table.grid th.rn { user-select: none; }
+#gridwrap:focus { outline: none; }
 #gcPop { position: fixed; z-index: 50; background: var(--bg, #fff); color: var(--fg); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.2); padding: 2px 0; font-size: 12px; line-height: 1.3; max-height: 70vh; overflow: auto; }
 #gcPop div { padding: 1px 10px; cursor: pointer; white-space: nowrap; }
 #gcPop div:hover { background: var(--accent); color: var(--accent-fg); }
@@ -155,7 +168,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
         <div class="gridbar"><button id="layoutInsRow" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="layoutDelRow" title="いま選んでいるセルの行を消します">行を削除</button><button id="layoutInsCol" title="いま選んでいるセルの列の左に、空の列を入れます">列を挿入</button><button id="layoutDelCol" title="いま選んでいるセルの列を消します">列を削除</button><button id="layoutClear" title="いま表示している配置のセルを、すべて空にします">配置を空にする</button><button id="layoutCopy" title="いま表示している配置を、Excel などに貼り付けられる形でコピーします">配置をコピー</button></div>
         <div class="lhead"><b>② 内容</b><span class="hint" style="margin:0">ブロックごとの形・色・つなぎ先</span></div>
       </div>
-      <div id="gridwrap"><div id="grid"></div></div>
+      <div id="gridwrap" tabindex="-1"><div id="grid"></div></div>
       <div class="gridbar"><button id="gridInsert" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="gridDelete" title="いま選んでいるセルの行を消します">行を削除</button><button id="gridClear">表を空にする</button><button id="gridCopy" title="表の中身を、Excel などに貼り付けられる形でコピーします">表をコピー（Excel 用）</button><button id="gridCopyHead" title="列の役割の名前（見出し）を 1 行目につけて、コピーします" hidden>見出し付きでコピー</button></div>
       <details id="colNote" hidden><summary>各列の説明</summary><ul id="colNoteBody"></ul></details>
       <textarea id="txt" spellcheck="false" hidden></textarea>
@@ -735,11 +748,11 @@ function selectKind(k) {
 const selState = {};
 function saveSel() {
   const cols = {}; document.querySelectorAll('#cols select').forEach(s => { cols[s.dataset.role] = s.value; });
-  selState[kind] = { gridRowMark, gridFocus: Object.assign({}, gridFocus), layoutFocus: Object.assign({}, layoutFocus), layoutMark, layoutKey, hdr: $('hasHeader').checked, touched: headerTouched, cols };
+  selState[kind] = { gridRowMark, gridRowTo, gridFocus: Object.assign({}, gridFocus), layoutFocus: Object.assign({}, layoutFocus), layoutMark, layoutKey, hdr: $('hasHeader').checked, touched: headerTouched, cols };
 }
 function restoreSel(k) {
   const s = selState[k];
-  gridRowMark = s ? s.gridRowMark : null; gridFocus = s ? Object.assign({}, s.gridFocus) : { r: 0, c: 0 };
+  gridRowMark = s ? s.gridRowMark : null; gridRowTo = s ? s.gridRowTo : null; cellSel = null; gridFocus = s ? Object.assign({}, s.gridFocus) : { r: 0, c: 0 };
   layoutFocus = s ? Object.assign({}, s.layoutFocus) : { r: 0, c: 0 }; layoutMark = s ? s.layoutMark : null; layoutKey = s ? s.layoutKey : '';
   if (!pendingCols && s && Object.keys(s.cols).length) pendingCols = s.cols;
 }
@@ -1097,6 +1110,7 @@ $('btnPick').onclick = async () => { const p = await api.pick_folder(); if (p) {
 // こうしておくと、コードの他の所（サンプル・図ごとの記憶・試験）は、今までどおり #txt を読み書きするだけでよい
 const txtEl = $('txt');
 const valDesc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+let gridRowTo = null, rowDragFrom = null, cellSel = null, cellDrag = null;     // 行の範囲選択の終わり・ドラッグの始まり、セルの範囲選択（下の「行の操作」の節）
 let grid = [], gridFocus = { r: 0, c: 0 }, gridRowMark = null;     // gridRowMark: 行番号を押して選んだ行（セルを選ぶと外れる）
 let layouts = { '': [] }, layoutKey = '';       // 配置の表（'' がいちばん外側、ほかはグループの名前）と、いま表示している配置
 const MIN_COLS = 4, SPARE_ROWS = 3, MIN_ROWS = 8;
@@ -1205,7 +1219,7 @@ function renderGrid() {
   const body = t.createTBody();
   for (let r = 0; r < rows; r++) {
     const tr = body.insertRow(); tr.dataset.r = r;
-    const rn = document.createElement('th'); rn.className = 'rn pick'; rn.textContent = r + 1; rn.title = '行を選びます（選択リストの候補を出さずに、行の挿入・削除ができます）'; tr.appendChild(rn);
+    const rn = document.createElement('th'); rn.className = 'rn pick'; rn.textContent = r + 1; rn.title = '行を選びます（Shift を押しながら、またはドラッグで、複数行。右クリックで、コピー・切り取り・貼り付け・行の挿入・削除）'; tr.appendChild(rn);
     for (let c = 0; c < cols; c++) {
       const td = tr.insertCell(), inp = document.createElement('input');
       inp.className = 'gc'; inp.spellcheck = false; inp.dataset.r = r; inp.dataset.c = c;
@@ -1216,7 +1230,7 @@ function renderGrid() {
   }
   host.innerHTML = ''; host.appendChild(t);
   applyHeaderClass(); updateGridHeads();
-  if (gridRowMark !== null) { const tr = host.querySelector('tbody tr[data-r="' + gridRowMark + '"]'); if (tr) tr.classList.add('sel'); }
+  paintRowMark(); paintCellSel();
 }
 function applyHeaderClass() {
   const t = document.querySelector('#grid table'); if (!t || !t.tBodies[0]) return;
@@ -1270,11 +1284,12 @@ function focusCaret(r, c) {
   if (el) { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); }
 }
 gridEl.addEventListener('focusin', e => { const el = e.target; if (el.classList.contains('gc')) { gridFocus = { r: Number(el.dataset.r), c: Number(el.dataset.c) }; clearGridMark(); showChoices(el); } });
-function clearGridMark() { gridRowMark = null; gridEl.querySelectorAll('tr.sel').forEach(t => t.classList.remove('sel')); }
+function clearGridMark() { gridRowMark = null; gridRowTo = null; gridEl.querySelectorAll('tr.sel').forEach(t => t.classList.remove('sel')); }
 // 行番号を押すと、その行を選ぶ。入力欄を選ぶと、選択リストの候補が出て下のボタンを隠すので、候補を出さずに行を選べるようにする
 gridEl.addEventListener('click', e => {
   const th = e.target.closest && e.target.closest('th.rn.pick'); if (!th) return;
-  const r = Number(th.parentElement.dataset.r); clearGridMark(); gridRowMark = r; gridFocus = { r, c: gridFocus.c }; th.parentElement.classList.add('sel'); hideChoices();
+  const r = Number(th.parentElement.dataset.r);
+  if (e.shiftKey && gridRowMark !== null) selectGridRows(gridRowMark, r); else selectGridRows(r, r);          // Shift を押しながらで、範囲
 });
 // 候補の一覧。入力欄の下に、全部の候補を詰めて出す（ブラウザー標準の候補は、選ぶと他が消え、空にもできず、行間も広い）
 const pop = document.createElement('div'); pop.id = 'gcPop'; pop.hidden = true; document.body.appendChild(pop);
@@ -1454,14 +1469,253 @@ $('layoutInsCol').onclick = layoutEdit((rows, f) => { rows.forEach(r => { if (f.
 $('layoutDelCol').onclick = layoutEdit((rows, f) => { rows.forEach(r => { if (f.c < r.length) r.splice(f.c, 1); }); });
 $('layoutCopy').onclick = async () => { const t = rowsToText(layouts[layoutKey] || []); status(t && (await api.copy_text(t)) ? '配置の表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '配置の表が空です'), 4000); };
 $('layoutClear').onclick = () => { layouts[layoutKey] = []; renderLayout(); syncGrid(); focusLayout(0, 0); };
-$('gridInsert').onclick = () => { grid.splice(gridFocus.r, 0, []); renderGrid(); syncGrid(); if (gridRowMark === null) { focusCell(gridFocus.r, gridFocus.c); hideChoices(); } };
-$('gridDelete').onclick = () => { if (gridFocus.r < grid.length) grid.splice(gridFocus.r, 1); renderGrid(); syncGrid(); if (gridRowMark === null) { focusCell(gridFocus.r, gridFocus.c); hideChoices(); } };
+$('gridInsert').onclick = () => { if (gridRowMark !== null) { rowInsert(rowTable.grid); return; } grid.splice(gridFocus.r, 0, []); renderGrid(); syncGrid(); if (gridRowMark === null) { focusCell(gridFocus.r, gridFocus.c); hideChoices(); } };
+$('gridDelete').onclick = () => { if (gridRowMark !== null) { rowDelete(rowTable.grid); return; } if (gridFocus.r < grid.length) grid.splice(gridFocus.r, 1); renderGrid(); syncGrid(); if (gridRowMark === null) { focusCell(gridFocus.r, gridFocus.c); hideChoices(); } };
 $('gridCopy').onclick = async () => { const t = gridToText(); status(t && (await api.copy_text(t)) ? '表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000); };
 $('gridCopyHead').onclick = async () => {
   const t = gridToText(), h = KINDS[kind].fixedHeads || [];
   status(t && (await api.copy_text(h.join('\t') + '\n' + t)) ? '見出し付きで表をコピーしました（1 行目が列の役割の名前です。貼り戻すときは「1 行目は見出し」を入れてください）' : (t ? 'コピーできませんでした' : '表が空です'), 6000);
 };
 $('gridClear').onclick = () => { grid = []; renderGrid(); syncGrid(); focusCell(0, 0); };
+
+// ---- 行の操作（行番号の右クリックメニュー）と、セルの範囲選択
+// 行番号を押すと行を選び（Shift を押しながら、またはドラッグで、複数行）、右クリックで、コピー・切り取り・貼り付け・挿入して貼り付け・行の挿入・行の削除ができる。
+// セルは、ドラッグ（または Shift+クリック）で範囲を選ぶと、Ctrl+C・X・V と、Delete が使える。1 つのセルの中の文字の編集は、今までどおり
+const ctxMenu = document.createElement('div'); ctxMenu.id = 'ctxMenu'; ctxMenu.hidden = true; document.body.appendChild(ctxMenu);
+function hideCtxMenu() { ctxMenu.hidden = true; }
+function showCtxMenu(x, y, items) {
+  ctxMenu.innerHTML = '';
+  for (const it of items) {
+    if (it === '-') { const s = document.createElement('div'); s.className = 'sep'; ctxMenu.appendChild(s); continue; }
+    const d = document.createElement('div'); d.className = 'it' + (it.off ? ' off' : '') + (it.head ? ' head' : '');
+    const l = document.createElement('span'); l.textContent = it.label; d.appendChild(l);
+    if (it.key) { const k = document.createElement('span'); k.className = 'key'; k.textContent = it.key; d.appendChild(k); }
+    if (!it.off) d.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); hideCtxMenu(); it.run(); });
+    ctxMenu.appendChild(d);
+  }
+  ctxMenu.hidden = false;
+  ctxMenu.style.left = Math.max(0, Math.min(x, window.innerWidth - ctxMenu.offsetWidth - 4)) + 'px';
+  ctxMenu.style.top = Math.max(0, Math.min(y, window.innerHeight - ctxMenu.offsetHeight - 4)) + 'px';
+}
+document.addEventListener('mousedown', e => { if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) hideCtxMenu(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
+window.addEventListener('blur', hideCtxMenu);
+document.addEventListener('scroll', hideCtxMenu, true);
+
+// クリップボードの文字を、行（セルの配列）にする。Excel・CSV・Markdown の表・1 列の一覧のほか、1 つの文字も 1 つのセルとして読む
+function clipRows(raw) {
+  const t = String(raw || '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  if (!t) return null;
+  return parseClip(raw) || [[t]];
+}
+const cellText = v => String(v || '').replace(/[\t\r\n]+/g, ' ');
+function rowsClipText(rows, a, b) {
+  const out = [];
+  for (let i = a; i <= b; i++) { const cells = (rows[i] || []).map(cellText); while (cells.length && !cells[cells.length - 1]) cells.pop(); out.push(cells.join('\t')); }
+  return out.join('\n');
+}
+
+// 行の操作は、入力の表（grid）と配置の表（layout）で共通。違うところは、ここで吸収する
+const rowTable = {
+  grid: {
+    rows: () => grid,
+    range: rowRange,
+    select: (a, b) => selectGridRows(a, b),
+    changed: () => { renderGrid(); syncGrid(); },
+  },
+  layout: {
+    rows: () => (layouts[layoutKey] = layouts[layoutKey] || []),
+    range: () => layoutMark === 'row' ? [layoutFocus.r, layoutFocus.r] : null,       // 配置の表は、1 行ずつ
+    select: a => { layoutFocus.r = a; layoutMark = 'row'; },
+    changed: pasted => { if (pasted) addLayoutNames(pasted); renderLayout(); renderGrid(); syncGrid(); },
+  },
+};
+async function rowCopy(t, cut) {
+  const [a, b] = t.range(), text = rowsClipText(t.rows(), a, b);
+  if (!text.replace(/\n/g, '')) { status('選んだ行は空です', 3000); return; }
+  if (!(await api.copy_text(text))) { status('コピーできませんでした', 4000); return; }
+  const n = b - a + 1;
+  if (cut) { t.rows().splice(a, n); t.select(a, a); t.changed(); }
+  status((cut ? '切り取りました: ' : 'コピーしました: ') + n + ' 行（Excel などにも貼り付けられます）', 4000);
+}
+async function rowPaste(t, insert) {
+  const [a] = t.range(), rows = clipRows(await api.read_text());
+  if (!rows) { status('貼り付けるものが、クリップボードにありません', 4000); return; }
+  const cur = t.rows(), norm = rows.map(r => r.map(v => String(v)));
+  if (insert) { while (cur.length < a) cur.push([]); cur.splice(a, 0, ...norm); }
+  else { while (cur.length < a + norm.length) cur.push([]); norm.forEach((r, i) => { cur[a + i] = r.slice(); }); }
+  t.select(a, a + norm.length - 1);
+  t.changed(norm);
+  status((insert ? '挿入して貼り付けました: ' : '貼り付けました: ') + norm.length + ' 行', 4000);
+}
+function rowInsert(t) {
+  const [a, b] = t.range(), cur = t.rows(), n = b - a + 1;
+  while (cur.length < a) cur.push([]);
+  cur.splice(a, 0, ...Array.from({ length: n }, () => []));
+  t.select(a, b); t.changed();
+}
+function rowDelete(t) {
+  const [a, b] = t.range(), cur = t.rows();
+  if (a < cur.length) cur.splice(a, b - a + 1);
+  t.select(a, a); t.changed();
+}
+async function openRowMenu(t, x, y) {
+  const [a, b] = t.range(), n = b - a + 1, has = !!clipRows(await api.read_text());
+  showCtxMenu(x, y, [
+    { label: n + ' 行を選択中', off: true, head: true }, '-',
+    { label: 'コピー', run: () => rowCopy(t, false) },
+    { label: '切り取り', run: () => rowCopy(t, true) },
+    { label: '貼り付け（上書き）', off: !has, run: () => rowPaste(t, false) },
+    { label: '挿入して貼り付け', off: !has, run: () => rowPaste(t, true) }, '-',
+    { label: '行を挿入', run: () => rowInsert(t) },
+    { label: '行を削除', run: () => rowDelete(t) },
+  ]);
+}
+function addLayoutNames(rows) {            // 配置の表へ貼った名前を、内容の表に無ければ足す
+  const seen = new Set(grid.map(r => (r[0] || '').trim()));
+  rows.forEach(row => row.forEach(v => { v = (v || '').trim(); if (v && !seen.has(v)) { seen.add(v); grid.push([v]); } }));
+}
+
+// 入力の表: 行の選択（Shift・ドラッグで複数行）と、右クリックメニュー
+// gridRowTo: 選んだ行の範囲の終わり（gridRowMark が始まり。1 行だけなら null）
+function rowRange() {
+  if (gridRowMark === null) return null;
+  const b = gridRowTo === null ? gridRowMark : gridRowTo;
+  return [Math.min(gridRowMark, b), Math.max(gridRowMark, b)];
+}
+function paintRowMark() {
+  $('grid').querySelectorAll('tr.sel').forEach(t => t.classList.remove('sel'));
+  const rg = rowRange(); if (!rg) return;
+  for (let r = rg[0]; r <= rg[1]; r++) { const tr = $('grid').querySelector('tbody tr[data-r="' + r + '"]'); if (tr) tr.classList.add('sel'); }
+}
+function selectGridRows(a, b) {
+  setCellSel(null); gridRowMark = a; gridRowTo = b === a ? null : b; gridFocus = { r: a, c: gridFocus.c }; paintRowMark(); hideChoices();
+}
+gridEl.addEventListener('mousedown', e => {
+  const th = e.target.closest && e.target.closest('th.rn.pick');
+  if (th && e.button === 0) rowDragFrom = Number(th.parentElement.dataset.r);
+});
+gridEl.addEventListener('mouseover', e => {
+  const th = e.target.closest && e.target.closest('th.rn.pick');
+  if (!th || rowDragFrom === null || !(e.buttons & 1)) return;
+  const r = Number(th.parentElement.dataset.r);
+  if (r !== rowDragFrom || gridRowTo !== null) selectGridRows(rowDragFrom, r);
+});
+document.addEventListener('mouseup', () => { rowDragFrom = null; });
+
+// 入力の表: セルの範囲選択
+// cellSel: {r0, c0, r1, c1}（r0・c0 が始まりのセル）
+const gridWrap = $('gridwrap');
+function cellRect() {
+  if (!cellSel) return null;
+  return { r0: Math.min(cellSel.r0, cellSel.r1), r1: Math.max(cellSel.r0, cellSel.r1), c0: Math.min(cellSel.c0, cellSel.c1), c1: Math.max(cellSel.c0, cellSel.c1) };
+}
+function paintCellSel() {
+  $('grid').querySelectorAll('td.rsel').forEach(td => td.classList.remove('rsel'));
+  $('grid').classList.toggle('ranging', !!cellSel);
+  const q = cellRect(); if (!q) return;
+  for (let r = q.r0; r <= q.r1; r++) for (let c = q.c0; c <= q.c1; c++) { const el = $('grid').querySelector('input[data-r="' + r + '"][data-c="' + c + '"]'); if (el) el.parentElement.classList.add('rsel'); }
+}
+function setCellSel(s) {
+  cellSel = s;
+  if (s) { gridRowMark = null; gridRowTo = null; paintRowMark(); }
+  paintCellSel();
+}
+function cellOf(el) { return el && el.classList && el.classList.contains('gc') && el.closest('#grid') ? { r: Number(el.dataset.r), c: Number(el.dataset.c) } : null; }
+gridEl.addEventListener('mousedown', e => {
+  const cell = cellOf(e.target); if (!cell || e.button !== 0) return;
+  if (e.shiftKey && (gridFocus.r !== cell.r || gridFocus.c !== cell.c)) {         // Shift+クリック: いまのセルから、クリックしたセルまで
+    e.preventDefault(); hideChoices();
+    setCellSel({ r0: cellSel ? cellSel.r0 : gridFocus.r, c0: cellSel ? cellSel.c0 : gridFocus.c, r1: cell.r, c1: cell.c });
+    enterRangeFocus();
+    return;
+  }
+  if (cellSel && !(e.button === 2)) setCellSel(null);
+  cellDrag = cell;
+});
+document.addEventListener('mousemove', e => {
+  if (!cellDrag || !(e.buttons & 1)) return;
+  const cell = cellOf(document.elementFromPoint(e.clientX, e.clientY)); if (!cell) return;
+  if (!cellSel && cell.r === cellDrag.r && cell.c === cellDrag.c) return;          // 同じセルの中なら、文字の選択（今までどおり）
+  setCellSel({ r0: cellDrag.r, c0: cellDrag.c, r1: cell.r, c1: cell.c });
+  enterRangeFocus();
+});
+document.addEventListener('mouseup', () => { cellDrag = null; });
+function enterRangeFocus() {          // 範囲を選んだら、セルの文字の選択をやめ、キー操作（Ctrl+C など）を表で受ける
+  hideChoices();
+  const sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges();
+  if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('gc')) document.activeElement.blur();
+  gridWrap.focus({ preventScroll: true });
+}
+function cellRectText() {
+  const q = cellRect(), out = [];
+  for (let r = q.r0; r <= q.r1; r++) { const row = []; for (let c = q.c0; c <= q.c1; c++) row.push(cellText((grid[r] || [])[c])); out.push(row.join('\t')); }
+  return out.join('\n');
+}
+function cellClear() {
+  const q = cellRect();
+  for (let r = q.r0; r <= q.r1; r++) for (let c = q.c0; c <= q.c1; c++) if (grid[r] && grid[r][c] !== undefined) grid[r][c] = '';
+  renderGrid(); syncGrid(); gridWrap.focus({ preventScroll: true });
+}
+async function cellCopy(cut) {
+  const q = cellRect(), n = (q.r1 - q.r0 + 1) * (q.c1 - q.c0 + 1);
+  if (!(await api.copy_text(cellRectText()))) { status('コピーできませんでした', 4000); return; }
+  if (cut) cellClear();
+  status((cut ? '切り取りました: ' : 'コピーしました: ') + n + ' セル（Excel などにも貼り付けられます）', 4000);
+}
+async function cellPaste() {
+  const q = cellRect(), rows = clipRows(await api.read_text());
+  if (!rows) { status('貼り付けるものが、クリップボードにありません', 4000); return; }
+  const one = rows.length === 1 && rows[0].length === 1;
+  if (one && (q.r1 > q.r0 || q.c1 > q.c0)) {                                    // 1 つのセルの内容は、選んだ範囲すべてへ
+    for (let r = q.r0; r <= q.r1; r++) for (let c = q.c0; c <= q.c1; c++) { ensureGrid(r, c); grid[r][c] = String(rows[0][0]); }
+  } else {
+    rows.forEach((row, i) => row.forEach((v, j) => { ensureGrid(q.r0 + i, q.c0 + j); grid[q.r0 + i][q.c0 + j] = String(v); }));
+    cellSel = { r0: q.r0, c0: q.c0, r1: q.r0 + rows.length - 1, c1: q.c0 + Math.max(...rows.map(r => r.length)) - 1 };
+  }
+  renderGrid(); syncGrid(); paintCellSel(); gridWrap.focus({ preventScroll: true });
+  status('貼り付けました', 3000);
+}
+gridWrap.addEventListener('keydown', e => {
+  if (!cellSel || e.target !== gridWrap || e.isComposing) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 'c') { e.preventDefault(); cellCopy(false); }
+  else if (mod && k === 'x') { e.preventDefault(); cellCopy(true); }
+  else if (mod && k === 'v') { e.preventDefault(); cellPaste(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); cellClear(); }
+  else if (e.key === 'Escape' || e.key === 'Enter' || e.key.startsWith('Arrow')) {         // 範囲をやめて、始めのセルへ戻る
+    e.preventDefault(); const c = cellSel; setCellSel(null); focusCell(c.r0, c.c0);
+  }
+});
+gridEl.addEventListener('focusin', e => { if (cellOf(e.target) && cellSel) setCellSel(null); });
+
+// 右クリック: 行番号 → 行のメニュー。選んだセルの範囲の中 → セルのメニュー（それ以外は、ふだんのメニュー）
+gridEl.addEventListener('contextmenu', async e => {
+  const th = e.target.closest && e.target.closest('th.rn.pick');
+  if (th) {
+    e.preventDefault(); const r = Number(th.parentElement.dataset.r), cur = rowRange();
+    if (!cur || r < cur[0] || r > cur[1]) selectGridRows(r, r);
+    openRowMenu(rowTable.grid, e.clientX, e.clientY); return;
+  }
+  const cell = cellOf(e.target), q = cellRect();
+  if (cell && q && cell.r >= q.r0 && cell.r <= q.r1 && cell.c >= q.c0 && cell.c <= q.c1) {
+    e.preventDefault();
+    const n = (q.r1 - q.r0 + 1) * (q.c1 - q.c0 + 1), has = !!clipRows(await api.read_text());
+    showCtxMenu(e.clientX, e.clientY, [
+      { label: n + ' セルを選択中', off: true, head: true }, '-',
+      { label: 'コピー', key: 'Ctrl+C', run: () => cellCopy(false) },
+      { label: '切り取り', key: 'Ctrl+X', run: () => cellCopy(true) },
+      { label: '貼り付け', key: 'Ctrl+V', off: !has, run: cellPaste },
+      { label: '内容を消す', key: 'Delete', run: cellClear },
+    ]);
+  }
+});
+// 配置の表: 行番号の右クリック（1 行ずつ）
+layoutEl.addEventListener('contextmenu', e => {
+  const th = e.target.closest && e.target.closest('th.rn.pick'); if (!th) return;
+  e.preventDefault(); layoutFocus.r = Number(th.dataset.r); layoutMark = 'row'; hideChoices(); applyLayoutMark();
+  openRowMenu(rowTable.layout, e.clientX, e.clientY);
+});
 
 // ---- 入力欄とチャートの境界をドラッグして、幅を変える
 (function () {

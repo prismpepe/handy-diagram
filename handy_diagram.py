@@ -285,6 +285,13 @@ class Api:
         except Exception:
             return False
 
+    def read_text(self):
+        """クリップボードの文字（表への貼り付け用）。無ければ空。"""
+        try:
+            return clipboard.get_text() or ""
+        except Exception:
+            return ""
+
     def save_text(self, kind, name, text):
         """名前を付けて保存。kind は mmd・md・svg。戻り値は、保存したパス（取り消しなら空）。"""
         if kind not in ("mmd", "md", "svg", "json"):

@@ -587,6 +587,87 @@ def drive():
     check("テーマ: 自動に戻すと、コードから theme が消える", [js("document.getElementById('code').value.includes('theme:')")], [False])
     check("テーマ: 自動に戻すと、書き出しはデフォルト", [js("themeName(true)"), js("document.getElementById('preview').style.background")], ['default', ''])
 
+    # 表の編集: 行の選択（Shift）・右クリックメニュー（コピー・切り取り・貼り付け・挿入して貼り付け）、セルの範囲選択（Ctrl+C・Delete）
+    tab('sankey')
+    NL, TB = 'String.fromCharCode(10)', 'String.fromCharCode(9)'
+    js("document.getElementById('btnSample').click(); null")
+    time.sleep(1)
+    js("document.getElementById('txt').value = ['A','B','1'].join(%s) + %s + ['C','D','2'].join(%s) + %s + ['E','F','3'].join(%s) + %s + ['G','H','4'].join(%s); null" % (TB, NL, TB, NL, TB, NL, TB))
+    time.sleep(0.5)
+
+    def row_th(r):
+        return "document.querySelector('#grid tbody tr[data-r=\"%d\"] th.rn')" % r
+
+    def ctx_on_row(r):
+        js("var th = %s; th.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 200, clientY: 200})); null" % row_th(r))
+        wait("!document.getElementById('ctxMenu').hidden", 10)
+
+    def menu_click(label):
+        js("[...document.querySelectorAll('#ctxMenu .it')].find(d => d.textContent.indexOf(%r) === 0).dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true})); null" % label)
+        time.sleep(0.8)
+
+    def clip():
+        js("window.__clip = null; api.read_text().then(v => { window.__clip = v; }); null")
+        wait("window.__clip !== null", 10)
+        return js("window.__clip")
+
+    js("%s.click(); %s.dispatchEvent(new MouseEvent('click', {bubbles: true, shiftKey: true})); null" % (row_th(1), row_th(2)))
+    check("表の行: Shift を押しながら行番号を押すと、複数行を選ぶ", [js("JSON.stringify(rowRange())"), js("document.querySelectorAll('#grid tr.sel').length")], ['[1,2]', 2])
+    ctx_on_row(1)
+    check("表の行: 右クリックで、メニューが出る（選択中の行数・コピー・切り取り・貼り付け・挿入して貼り付け・行の挿入・行の削除）",
+          [js("document.querySelector('#ctxMenu .head').textContent"), js("[...document.querySelectorAll('#ctxMenu .it')].map(d => d.firstChild.textContent).join('|')")],
+          ['2 行を選択中', '2 行を選択中|コピー|切り取り|貼り付け（上書き）|挿入して貼り付け|行を挿入|行を削除'])
+    menu_click('コピー')
+    nl, tb = chr(10), chr(9)
+    check("表の行: コピーすると、選んだ行がクリップボードに入る（タブ区切り）", clip(), 'C' + tb + 'D' + tb + '2' + nl + 'E' + tb + 'F' + tb + '3')
+    check("表の行: メニューを選ぶと、メニューは閉じる", js("document.getElementById('ctxMenu').hidden"), True)
+    js("%s.click(); null" % row_th(0))
+    ctx_on_row(0)
+    menu_click('切り取り')
+    check("表の行: 切り取ると、その行が消えて、クリップボードに入る", [js("document.getElementById('txt').value.split(%s)[0]" % NL), clip()], ['C' + tb + 'D' + tb + '2', 'A' + tb + 'B' + tb + '1'])
+    js("%s.click(); null" % row_th(1))
+    ctx_on_row(1)
+    menu_click('挿入して貼り付け')
+    check("表の行: 挿入して貼り付けると、行が増える（選んだ行の上へ）", [js("document.getElementById('txt').value.split(%s).length" % NL), js("document.getElementById('txt').value.split(%s)[1]" % NL)], [4, 'A' + tb + 'B' + tb + '1'])
+    js("%s.click(); null" % row_th(0))
+    ctx_on_row(0)
+    menu_click('貼り付け（上書き）')
+    check("表の行: 貼り付け（上書き）は、選んだ行を置き換える", [js("document.getElementById('txt').value.split(%s).length" % NL), js("document.getElementById('txt').value.split(%s)[0]" % NL)], [4, 'A' + tb + 'B' + tb + '1'])
+    js("%s.click(); null" % row_th(0))
+    ctx_on_row(0)
+    menu_click('行を削除')
+    check("表の行: 行を削除すると、1 行減る", js("document.getElementById('txt').value.split(%s).length" % NL), 3)
+    js("%s.click(); %s.dispatchEvent(new MouseEvent('click', {bubbles: true, shiftKey: true})); null" % (row_th(0), row_th(1)))
+    ctx_on_row(0)
+    menu_click('行を挿入')
+    check("表の行: 2 行を選んで行を挿入すると、2 行足される", js("document.getElementById('txt').value.split(%s).length" % NL), 5)
+    js("document.getElementById('txt').value = ['A','B','1'].join(%s) + %s + ['C','D','2'].join(%s) + %s + ['E','F','3'].join(%s); null" % (TB, NL, TB, NL, TB))
+    time.sleep(0.5)
+
+    # セルの範囲選択: ドラッグで選び、Ctrl+C でコピー、Delete で消す
+    js("var a = document.querySelector('#grid input[data-r=\"0\"][data-c=\"0\"]'); a.scrollIntoView({block: 'center'}); null")
+    time.sleep(0.3)
+    js("""var a = document.querySelector('#grid input[data-r="0"][data-c="0"]'), b = document.querySelector('#grid input[data-r="1"][data-c="1"]');
+      var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      a.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: ra.left + 5, clientY: ra.top + 5}));
+      document.dispatchEvent(new MouseEvent('mousemove', {bubbles: true, buttons: 1, clientX: rb.left + 5, clientY: rb.top + 5}));
+      document.dispatchEvent(new MouseEvent('mouseup', {bubbles: true})); null""")
+    check("表のセル: ドラッグで、範囲（2×2）を選べる", [js("JSON.stringify(cellRect())"), js("document.querySelectorAll('#grid td.rsel').length")], ['{"r0":0,"r1":1,"c0":0,"c1":1}', 4])
+    check("表のセル: 範囲を選ぶと、選択リストの候補は出ない", js("document.getElementById('gcPop').hidden"), True)
+    js("document.getElementById('gridwrap').dispatchEvent(new KeyboardEvent('keydown', {key: 'c', ctrlKey: true, bubbles: true, cancelable: true})); null")
+    time.sleep(0.8)
+    check("表のセル: Ctrl+C で、範囲がクリップボードに入る", clip(), 'A' + tb + 'B' + nl + 'C' + tb + 'D')
+    js("document.getElementById('gridwrap').dispatchEvent(new KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); null")
+    time.sleep(0.5)
+    check("表のセル: Delete で、範囲の中身が消える", js("document.getElementById('txt').value"), tb + tb + '1' + nl + tb + tb + '2' + nl + 'E' + tb + 'F' + tb + '3')
+    js("document.getElementById('gridwrap').dispatchEvent(new KeyboardEvent('keydown', {key: 'v', ctrlKey: true, bubbles: true, cancelable: true})); null")
+    time.sleep(1)
+    check("表のセル: Ctrl+V で、コピーしておいた 2×2 が、範囲の左上へ貼られる", js("document.getElementById('txt').value.split(String.fromCharCode(10)).slice(0, 2).join('/')"), 'A' + tb + 'B' + tb + '1/C' + tb + 'D' + tb + '2')
+    js("var c = document.querySelector('#grid input[data-r=\"2\"][data-c=\"0\"]'); c.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true, button: 0, buttons: 1})); c.focus(); null")
+    check("表のセル: セルを押すと、範囲の選択は外れる", js("document.querySelectorAll('#grid td.rsel').length"), 0)
+    js("document.getElementById('btnSample').click(); null")
+    time.sleep(0.5)
+
     # このアプリについて: ライセンス表示を読める
     js("document.getElementById('btnAbout').click(); document.getElementById('aThird').click(); null")
     wait("document.getElementById('aNotices').textContent.length > 1000", 20)
