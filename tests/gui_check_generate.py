@@ -749,7 +749,10 @@ def drive():
     # よく使う（最後のタブ）
     tab('er'); time.sleep(1)
     js("document.querySelector('#cats .cat[data-g=\"★ よく使う\"]').click(); null")
-    check("よく使う: 未登録でクリックしても、表示中の図は変わらず、案内が出る", [js("document.querySelector('#cats .cat.on').textContent"), js("kind"), js("document.querySelector('#tabs .favg .favnote') !== null")], ['★ よく使う', 'er', True])
+    check("よく使う: 未登録でクリックすると、図は出さず案内だけが出る（☆ は押せない）", [js("document.querySelector('#cats .cat.on').textContent"), js("!document.getElementById('favEmpty').hidden"), js("document.getElementById('btnFav').disabled")], ['★ よく使う', True, True])
+    js("document.querySelector('#cats .cat[data-g=\"構造・階層\"]').click(); null"); time.sleep(0.5)
+    check("よく使う: 他のカテゴリーへ移ると、案内が消えて図が出る（☆ も押せる）", [js("document.getElementById('favEmpty').hidden"), js("document.getElementById('btnFav').disabled")], [True, False])
+    tab('er'); time.sleep(1)
     check("よく使う: カテゴリーの並びの最後にある", js("[...document.querySelectorAll('#cats .cat')].pop().textContent"), '★ よく使う')
     def fav_menu(k, label):
         js("document.querySelector('#tabs .grp:not(.favg) .tab[data-k=\"%s\"]').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 80})); null" % k)

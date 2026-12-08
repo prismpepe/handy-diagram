@@ -1,0 +1,109 @@
+
+[notice] A new release of pip available: 22.2.1 -> 26.3
+[notice] To update, run: F:\@develop_by_AI\Claude\HandyDiagram\.venv\Scripts\python.exe -m pip install --upgrade pip
+103 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.10
+103 INFO: Python: 3.10.6
+112 INFO: Platform: Windows-10-10.0.26300-SP0
+112 INFO: Python environment: F:\@develop_by_AI\Claude\HandyDiagram\.venv
+113 INFO: wrote F:\@develop_by_AI\Claude\HandyDiagram\HandyDiagram.spec
+320 INFO: Module search paths (PYTHONPATH):
+['F:\\@develop_by_AI\\Claude\\HandyDiagram',
+ 'C:\\Python\\Python310\\python310.zip',
+ 'C:\\Python\\Python310\\DLLs',
+ 'C:\\Python\\Python310\\lib',
+ 'C:\\Python\\Python310',
+ 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv',
+ 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages',
+ 'F:\\@develop_by_AI\\Claude\\HandyDiagram',
+ 'F:\\@develop_by_AI\\Claude\\HandyCore']
+556 INFO: Appending 'datas' from .spec
+557 INFO: checking Analysis
+564 INFO: Building because F:\@develop_by_AI\Claude\HandyDiagram\ui.html changed
+564 INFO: Looking for Python shared library...
+564 INFO: Using Python shared library: C:\Python\Python310\python310.dll
+564 INFO: Running Analysis Analysis-00.toc
+564 INFO: Target bytecode optimization level: 0
+564 INFO: Initializing module dependency graph...
+565 INFO: Initializing module graph hook caches...
+576 INFO: Analyzing modules for base_library.zip ...
+1018 INFO: Processing standard module hook 'hook-heapq.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+1056 INFO: Processing standard module hook 'hook-encodings.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+1568 INFO: Processing standard module hook 'hook-math.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+1647 INFO: Processing standard module hook 'hook-pickle.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+2146 INFO: Caching module dependency graph...
+2166 INFO: Analyzing F:\@develop_by_AI\Claude\HandyDiagram\handy_diagram.py
+2181 INFO: Processing standard module hook 'hook-_ctypes.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+2204 INFO: Processing standard module hook 'hook-platform.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+2231 INFO: Processing standard module hook 'hook-webbrowser.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+2315 INFO: Processing standard module hook 'hook-webview.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\webview\\__pyinstaller'
+2559 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+2587 INFO: Processing standard module hook 'hook-xml.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+2796 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+2798 INFO: SetuptoolsInfo: initializing cached setuptools info...
+3276 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+3328 INFO: Processing standard module hook 'hook-clr.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\pythonnet\\_pyinstaller'
+3363 INFO: Processing standard module hook 'hook-clr_loader.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+3402 INFO: Processing standard module hook 'hook-pycparser.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+3455 INFO: Processing standard module hook 'hook-setuptools.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+3466 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+3467 INFO: Processing pre-find-module-path hook 'hook-distutils.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+3851 INFO: Processing standard module hook 'hook-distutils.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+3872 INFO: Processing standard module hook 'hook-distutils.util.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+3886 INFO: Processing standard module hook 'hook-sysconfig.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+3895 INFO: Processing standard module hook 'hook-_osx_support.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+3965 INFO: Processing standard module hook 'hook-pkg_resources.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+4666 INFO: Processing pre-safe-import-module hook 'hook-importlib_metadata.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+4705 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+5189 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+5217 INFO: Analyzing hidden import 'handy_core.autolink'
+5308 INFO: Analyzing hidden import 'handy_core.cjk_emphasis'
+5309 INFO: Analyzing hidden import 'handy_core.deck'
+5318 INFO: Analyzing hidden import 'handy_core.filedrop'
+5319 INFO: Analyzing hidden import 'handy_core.foldersearch'
+5320 INFO: Analyzing hidden import 'handy_core.highlight'
+5335 INFO: Processing standard module hook 'hook-pygments.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+6147 INFO: Analyzing hidden import 'handy_core.mathtex'
+6153 INFO: Analyzing hidden import 'handy_core.nodialog'
+6153 INFO: Analyzing hidden import 'handy_core.printing'
+6156 INFO: Analyzing hidden import 'handy_core.sanitize'
+6167 INFO: Analyzing hidden import 'handy_core.shellreg'
+6169 INFO: Processing module hooks (post-graph stage)...
+6169 WARNING: Hidden import "pycparser.lextab" not found!
+6169 WARNING: Hidden import "pycparser.yacctab" not found!
+6176 INFO: Processing pre-safe-import-module hook 'hook-win32com.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\_pyinstaller_hooks_contrib\\pre_safe_import_module'
+7326 INFO: Processing standard module hook 'hook-setuptools._vendor.importlib_metadata.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+7372 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+7556 INFO: Processing standard module hook 'hook-difflib.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks'
+7806 INFO: Performing binary vs. data reclassification (124 entries)
+7847 INFO: Looking for ctypes DLLs
+7865 INFO: Analyzing run-time hooks ...
+7868 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+7869 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+7870 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+7871 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+7871 INFO: Including run-time hook 'pyi_rth_pkgres.py' from 'F:\\@develop_by_AI\\Claude\\HandyDiagram\\.venv\\lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+7880 INFO: Creating base_library.zip...
+7890 INFO: Looking for dynamic libraries
+8363 INFO: Extra DLL search directories (AddDllDirectory): []
+8363 INFO: Extra DLL search directories (PATH): []
+8718 INFO: Warnings written to F:\@develop_by_AI\Claude\HandyDiagram\build\HandyDiagram\warn-HandyDiagram.txt
+8770 INFO: Graph cross-reference written to F:\@develop_by_AI\Claude\HandyDiagram\build\HandyDiagram\xref-HandyDiagram.html
+8790 INFO: checking PYZ
+8825 INFO: checking PKG
+8826 INFO: Building because toc changed
+8827 INFO: Building PKG (CArchive) HandyDiagram.pkg
+10292 INFO: Building PKG (CArchive) HandyDiagram.pkg completed successfully.
+10295 INFO: Bootloader F:\@develop_by_AI\Claude\HandyDiagram\.venv\lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+10296 INFO: checking EXE
+10298 INFO: Building because toc changed
+10298 INFO: Building EXE from EXE-00.toc
+10300 INFO: Copying bootloader EXE to F:\@develop_by_AI\Claude\HandyDiagram\dist\HandyDiagram.exe
+10538 INFO: Copying icon to EXE
+10781 INFO: Copying 0 resources to EXE
+10781 INFO: Embedding manifest in EXE
+11041 INFO: Appending PKG archive to EXE
+11048 INFO: Fixing EXE headers
+14685 INFO: Building EXE from EXE-00.toc completed successfully.
+14688 INFO: Build complete! The results are available in: F:\@develop_by_AI\Claude\HandyDiagram\dist
+
+dist\HandyDiagram.exe

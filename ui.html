@@ -39,7 +39,10 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #tabSearch { width: 130px; padding: 3px 10px; border-radius: 16px; margin: 0 0 4px 10px; align-self: center; }
 #toolbar .tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 #toolbar .grow { flex: 1; }
-#main { flex: 1; min-height: 0; display: flex; }
+#main { flex: 1; min-height: 0; display: flex; position: relative; }
+#favEmpty { position: absolute; inset: 0; z-index: 5; background: var(--bg); display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted); line-height: 1.9; padding: 24px; }
+#favEmpty[hidden] { display: none; }
+#favEmpty b { color: var(--fg, inherit); font-size: 15px; }
 #left { flex: none; width: 400px; min-width: 280px; border-right: 1px solid var(--border); padding: 12px 14px; overflow: auto; }
 #splitter { flex: none; width: 7px; margin: 0 -3px; cursor: col-resize; position: relative; z-index: 5; touch-action: none; }
 #splitter::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: var(--border); }
@@ -168,6 +171,7 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
   <span id="tabs"></span>
 </div>
 <div id="main">
+  <div id="favEmpty" hidden><div><b>「★ よく使う」には、まだ何も登録されていません</b><br>他のカテゴリーで図を開き、右上の ☆ を押すか、図のボタンを右クリックして<br>「★ よく使うに入れる」を選ぶと、ここから開けるようになります（12 個まで）。</div></div>
   <section id="left">
     <div class="inhead"><h2 id="kTitle"></h2><span class="grow"></span><button id="btnSaveInput" title="いまの入力（表・オプションなど）を、ファイル（JSON）に保存します">入力を保存</button><button id="btnLoadInput" title="保存した入力のファイルを読み込みます（図の種類も、ファイルのとおりに切り替わります）">入力を読み込む</button></div>
     <p class="hint" id="kHint"></p>
@@ -670,7 +674,7 @@ function buildTabs() {
   fc.onclick = () => {
     $('tabSearch').value = ''; showGroup(FAV);
     const k = favs.includes(lastInGroup[FAV]) ? lastInGroup[FAV] : favs[0];
-    if (k) selectKind(k);                                     // 空のときは、いま表示している図のまま
+    if (k) selectKind(k);                                     // 空のときは、図を出さず、案内だけを出す
   };
   $('cats').appendChild(fc);
   const fg = document.createElement('span'); fg.className = 'grp favg'; fg.dataset.g = FAV; $('tabs').appendChild(fg);
@@ -681,7 +685,7 @@ function renderFavs() {
   const fg = document.querySelector('#tabs .favg'); if (!fg) return;
   fg.innerHTML = '';
   favs.forEach(k => fg.appendChild(makeTab(k, FAV, true)));
-  if (!favs.length) { const n = document.createElement('span'); n.className = 'favnote'; n.textContent = 'ここには、よく使う図が並びます。図のボタンを右クリックして「★ よく使うに入れる」を選ぶか、右上の ☆ を押してください（12 個まで）。'; fg.appendChild(n); }
+  if (!favs.length) { const n = document.createElement('span'); n.className = 'favnote'; n.textContent = '（まだ登録がありません）'; fg.appendChild(n); }
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
   updateFavBtn();
 }
@@ -705,11 +709,12 @@ function openTabMenu(k, x, y, inFav) {
 function updateFavBtn() {
   const b = $('btnFav'); if (!b) return;
   const on = favs.includes(kind); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on);
+  const none = activeGroup === FAV && !favs.length; b.disabled = none; $('favEmpty').hidden = !none;      // 未登録で ★ を開いたときは、図を何も出さない
   b.title = on ? '「よく使う」から外します' : '「よく使う」に入れます（12 個まで。図のボタンを右クリックしても入れられます）';
 }
 // 1 行目のカテゴリーを選ぶと、2 行目に、そのカテゴリーの図だけを出す（検索中は、全カテゴリーから探した結果を出す）
 function showGroup(name) {
-  activeGroup = name;
+  activeGroup = name; updateFavBtn();
   $('cats').querySelectorAll('.cat').forEach(c => c.classList.toggle('on', c.dataset.g === name));
   if (tabsReady) { try { api.set_prefs({ favOn: name === FAV }); } catch (e) { } }       // 起動中の組み立てでは、前回の記憶を上書きしない
   filterTabs();
