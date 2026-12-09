@@ -183,9 +183,9 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
         <div class="gridbar"><button id="layoutInsRow" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="layoutDelRow" title="いま選んでいるセルの行を消します">行を削除</button><button id="layoutInsCol" title="いま選んでいるセルの列の左に、空の列を入れます">列を挿入</button><button id="layoutDelCol" title="いま選んでいるセルの列を消します">列を削除</button><button id="layoutClear" title="いま表示している配置のセルを、すべて空にします">配置を空にする</button><button id="layoutCopy" title="いま表示している配置を、Excel などに貼り付けられる形でコピーします">配置をコピー</button></div>
         <div class="lhead"><b>② 内容</b><span class="hint" style="margin:0">ブロックごとの形・色・つなぎ先</span></div>
       </div>
-      <div class="gridbar" id="gridImport"><button id="btnSampleTbl" title="この図のサンプルを、表に入れます">サンプルを入れる</button><button id="gridClear" title="表の中身を、すべて消します">表を空にする</button></div>
+      <div class="gridbar" id="gridImport"><button id="btnSampleTbl" title="この図のサンプルを、表に入れます">サンプルを入れる</button><button id="gridClear" title="表の中身を、すべて消します">表を空にする</button><button id="gridCopy" title="表の中身を、Excel などに貼り付けられる形でコピーします（列が決まっている表は、列の名前を 1 行目につけます）">表をコピーする</button></div>
       <div id="gridwrap" tabindex="-1"><div id="grid"></div></div>
-      <div class="gridbar"><button id="gridInsert" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="gridDelete" title="いま選んでいるセルの行を消します">行を削除</button><button id="gridCopy" title="表の中身を、Excel などに貼り付けられる形でコピーします">表をコピー（Excel 用）</button><button id="gridCopyHead" title="列の役割の名前（見出し）を 1 行目につけて、コピーします" hidden>見出し付きでコピー</button></div>
+      <div class="gridbar"><button id="gridInsert" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button><button id="gridDelete" title="いま選んでいるセルの行を消します">行を削除</button></div>
       <details id="colNote" hidden><summary>各列の説明</summary><ul id="colNoteBody"></ul></details>
       <textarea id="txt" spellcheck="false" hidden></textarea>
       <label class="row"><input type="checkbox" id="hasHeader"> 1 行目は見出し</label>
@@ -891,7 +891,6 @@ function saveText() {
 
 // ---- 表: 列の選び
 async function refreshTable() {
-  updateGridCopyHead();
   const text = $('txt').value;
   const seq = ++genSeq;
   const a = await api.analyze(kind, text);
@@ -953,7 +952,6 @@ function updateOptionState() {
   $('rTerm').style.display = kind === 'flowchart' ? '' : 'none';
   $('shapeHelp').style.display = kind === 'flowchart' ? '' : 'none';
   $('sqlBox').style.display = kind === 'er' ? '' : 'none';
-  updateGridCopyHead();
   $('gstyle').classList.toggle('on', kind === 'gantt');
   $('pstyle').classList.toggle('on', kind === 'pie');
   const unitUsed = !!$('pUnit').value.trim();
@@ -1614,12 +1612,9 @@ $('layoutCopy').onclick = async () => { const t = rowsToText(layouts[layoutKey] 
 $('layoutClear').onclick = () => { layouts[layoutKey] = []; renderLayout(); syncGrid(); focusLayout(0, 0); };
 $('gridInsert').onclick = () => { if (gridRowMark !== null) { rowInsert(rowTable.grid); return; } grid.splice(gridFocus.r, 0, []); renderGrid(); syncGrid(); if (gridRowMark === null) { focusCell(gridFocus.r, gridFocus.c); hideChoices(); } };
 $('gridDelete').onclick = () => { if (gridRowMark !== null) { rowDelete(rowTable.grid); return; } if (gridFocus.r < grid.length) grid.splice(gridFocus.r, 1); renderGrid(); syncGrid(); if (gridRowMark === null) { focusCell(gridFocus.r, gridFocus.c); hideChoices(); } };
-$('gridCopy').onclick = async () => { const t = gridToText(); status(t && (await api.copy_text(t)) ? '表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000); };
-// 「見出し付きでコピー」: 列が決まっている表で、列の名前（役割の名前）を 1 行目につけてコピーする。「1 行目は見出し」の設定とは関係ない（それはデータの 1 行）
-function updateGridCopyHead() { const d = KINDS[kind]; $('gridCopyHead').hidden = !(d && d.table && d.fixedHeads && !d.sampleHeader && !d.layout); }
-$('gridCopyHead').onclick = async () => {
-  const t = gridToText(), h = KINDS[kind].fixedHeads || [];
-  status(t && (await api.copy_text(h.join('\t') + '\n' + t)) ? '見出し付きで表をコピーしました（1 行目が列の役割の名前です。貼り戻すときは「1 行目は見出し」を入れてください）' : (t ? 'コピーできませんでした' : '表が空です'), 6000);
+$('gridCopy').onclick = async () => {       // 列が決まっている表は、列の名前（役割の名前）を 1 行目につけて、全行をコピーする（「1 行目は見出し」の行も、データとしてそのまま入る）
+  const d = KINDS[kind], body = gridToText(), t = body && d.fixedHeads && !d.sampleHeader && !d.layout ? d.fixedHeads.join('\t') + '\n' + body : body;
+  status(t && (await api.copy_text(t)) ? '表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000);
 };
 $('gridClear').onclick = () => { grid = []; renderGrid(); syncGrid(); focusCell(0, 0); };
 

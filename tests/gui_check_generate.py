@@ -64,11 +64,13 @@ def drive():
     check("ガント: 4 つのタスクが、図に出る（セクションと日付の読み取りも）", ['要件定義' in js("document.getElementById('preview').textContent"), st['warns']], [True, []])
     check("ガント: サンプルに見出し行が無い（1 行目から、データ）", [js("document.getElementById('hasHeader').checked"), js("document.getElementById('txt').value.split(String.fromCharCode(10))[0].split(String.fromCharCode(9))[0]")], [False, '要件定義'])
     check("ガント: 列の選択リストは無く、列の並び（見出しの行に役割の名前）で読む", [js("document.querySelectorAll('#cols select').length"), js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 5).map(t => t.textContent).join('|')")], [0, 'タスク|開始日|終了日・期間|セクション|状態'])
-    check("表の上に取り込み系（サンプル・表を空にする）、下に編集系（行・コピー）のボタンが並ぶ", js("(() => { const w = document.getElementById('gridwrap'), up = document.getElementById('gridImport'), dn = document.getElementById('gridInsert').parentElement; const ids = e => [...e.querySelectorAll('button')].map(b => b.id).join(','); return [up.compareDocumentPosition(w) & 4 ? 'above' : 'x', w.compareDocumentPosition(dn) & 4 ? 'below' : 'x', ids(up), document.getElementById('btnSample').style.display].join('|'); })()"), 'above|below|btnSampleTbl,gridClear|none')
-    check("ガント: 「見出し付きでコピー」が出る", js("document.getElementById('gridCopyHead').hidden"), False)
-    js("var h = document.getElementById('hasHeader'); h.checked = true; h.dispatchEvent(new Event('change')); null"); time.sleep(.5)
-    check("ガント: 「1 行目は見出し」にしても、出たまま（設定とは関係ない）", js("document.getElementById('gridCopyHead').hidden"), False)
-    js("var h = document.getElementById('hasHeader'); h.checked = false; h.dispatchEvent(new Event('change')); null"); time.sleep(.5)
+    check("表の上に取り込み系（サンプル・表を空にする）、下に編集系（行・コピー）のボタンが並ぶ", js("(() => { const w = document.getElementById('gridwrap'), up = document.getElementById('gridImport'), dn = document.getElementById('gridInsert').parentElement; const ids = e => [...e.querySelectorAll('button')].map(b => b.id).join(','); return [up.compareDocumentPosition(w) & 4 ? 'above' : 'x', w.compareDocumentPosition(dn) & 4 ? 'below' : 'x', ids(up), document.getElementById('btnSample').style.display].join('|'); })()"), 'above|below|btnSampleTbl,gridClear,gridCopy|none')
+    check("「見出し付きでコピー」のボタンは無い", js("document.getElementById('gridCopyHead') === null"), True)
+    js("window.__c = null; window.__orig = window.pywebview.api.copy_text; window.pywebview.api.copy_text = async t => { window.__c = t; return true; }; document.getElementById('gridCopy').click(); null"); time.sleep(.6)
+    js("window.pywebview.api.copy_text = window.__orig; null")
+    check("ガント: 表のコピーは、列の名前が 1 行目で、2 行目からデータ", js("(() => { const l = window.__c.split(String.fromCharCode(10)); return [l[0], l[1].split(String.fromCharCode(9))[0]].join('/'); })()"), 'タスク'+chr(9)+'開始日'+chr(9)+'終了日・期間'+chr(9)+'セクション'+chr(9)+'状態/要件定義')
+    check("ガント: 列の選択リストは無く、列の並び（見出しの行に役割の名前）で読む", [js("document.querySelectorAll('#cols select').length"), js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 5).map(t => t.textContent).join('|')")], [0, 'タスク|開始日|終了日・期間|セクション|状態'])
+    check("表の上に取り込み系（サンプル・表を空にする）、下に編集系（行・コピー）のボタンが並ぶ", js("(() => { const w = document.getElementById('gridwrap'), up = document.getElementById('gridImport'), dn = document.getElementById('gridInsert').parentElement; const ids = e => [...e.querySelectorAll('button')].map(b => b.id).join(','); return [up.compareDocumentPosition(w) & 4 ? 'above' : 'x', w.compareDocumentPosition(dn) & 4 ? 'below' : 'x', ids(up), document.getElementById('btnSample').style.display].join('|'); })()"), 'above|below|btnSampleTbl,gridClear,gridCopy|none')
 
 
     for k, head in (('pie', 'pie'), ('flowchart', 'flowchart'), ('timeline', 'timeline'), ('outline', 'treeView-beta')):
