@@ -7,3 +7,5 @@ __pycache__/
 build.log
 run.log
 pid.txt
+_build.log
+_gui.log

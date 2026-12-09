@@ -17,7 +17,7 @@ import generators2 as G2
 import winplace
 
 APP_NAME = "Handy Diagram"
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 APP_TITLE = "%s v%s" % (APP_NAME, APP_VERSION)
 APP_DIR = "HandyDiagram"
 REPO_URL = "https://github.com/prismpepe/handy-diagram"
