@@ -1615,8 +1615,8 @@ $('layoutClear').onclick = () => { layouts[layoutKey] = []; renderLayout(); sync
 $('gridInsert').onclick = () => { if (gridRowMark !== null) { rowInsert(rowTable.grid); return; } grid.splice(gridFocus.r, 0, []); renderGrid(); syncGrid(); if (gridRowMark === null) { focusCell(gridFocus.r, gridFocus.c); hideChoices(); } };
 $('gridDelete').onclick = () => { if (gridRowMark !== null) { rowDelete(rowTable.grid); return; } if (gridFocus.r < grid.length) grid.splice(gridFocus.r, 1); renderGrid(); syncGrid(); if (gridRowMark === null) { focusCell(gridFocus.r, gridFocus.c); hideChoices(); } };
 $('gridCopy').onclick = async () => { const t = gridToText(); status(t && (await api.copy_text(t)) ? '表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000); };
-// 「見出し付きでコピー」: 列が決まっている表で、1 行目を見出しにしていないときだけ出す（見出しにしているなら、コピーに見出しが入っている）
-function updateGridCopyHead() { const d = KINDS[kind]; $('gridCopyHead').hidden = !(d && d.table && d.fixedHeads && !d.sampleHeader && !d.layout && !$('hasHeader').checked); }
+// 「見出し付きでコピー」: 列が決まっている表で、列の名前（役割の名前）を 1 行目につけてコピーする。「1 行目は見出し」の設定とは関係ない（それはデータの 1 行）
+function updateGridCopyHead() { const d = KINDS[kind]; $('gridCopyHead').hidden = !(d && d.table && d.fixedHeads && !d.sampleHeader && !d.layout); }
 $('gridCopyHead').onclick = async () => {
   const t = gridToText(), h = KINDS[kind].fixedHeads || [];
   status(t && (await api.copy_text(h.join('\t') + '\n' + t)) ? '見出し付きで表をコピーしました（1 行目が列の役割の名前です。貼り戻すときは「1 行目は見出し」を入れてください）' : (t ? 'コピーできませんでした' : '表が空です'), 6000);
@@ -1994,7 +1994,7 @@ $('preview').addEventListener('click', e => {
 // ---- 入力の変化
 const onText = debounce(() => { headerTouched = false; refreshTable(); }, 300);
 $('txt').addEventListener('input', onText);
-$('hasHeader').addEventListener('change', () => { applyHeaderClass(); updateGridCopyHead(); headerTouched = true; buildCols(analysis || { columns: {} }); });
+$('hasHeader').addEventListener('change', () => { applyHeaderClass(); headerTouched = true; buildCols(analysis || { columns: {} }); });
 $('txtOutline').addEventListener('input', debounce(regenerate, 300));
 $('shape').addEventListener('input', updateOptionState);
 $('pUnit').addEventListener('input', updateOptionState);
