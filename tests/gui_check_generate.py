@@ -344,7 +344,7 @@ def drive():
     time.sleep(0.3)
     check("ダブルクリックで、元の幅（400px）に戻る", js("Math.round(document.getElementById('left').getBoundingClientRect().width)"), 400)
     tab('pie'); time.sleep(1)
-    check("グリッド: 円グラフは、見出しの行に、列の役割（項目名・数値）が出る", js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 2).map(t => t.textContent).join('|')"), '項目名|数値')
+    check("グリッド: 円グラフは、見出しの行に、列の役割（項目・値）が出る", js("[...document.querySelectorAll('#grid thead th[data-c]')].slice(0, 2).map(t => t.textContent).join('|')"), '項目|値')
 
     tab('gantt')
     bad = 'タスク\t開始\t終了\nOK\t2026-12-01\t3d\n日付なし\tあした\t3d\n'
@@ -795,6 +795,11 @@ def drive():
     js("document.getElementById('aClose').click(); null")
     check("About: 閉じると、注記も隠れる", [js("document.getElementById('aveil').hidden"), js("document.getElementById('aNotices').hidden")], [True, True])
 
+    # 表のコピーは、どの図でも、表の上に出ている列の名前を 1 行目につける（XY チャートは、系列の列が「系列 1」…）
+    tab('xychart'); time.sleep(1)
+    js("window.__c = null; window.__orig = window.pywebview.api.copy_text; window.pywebview.api.copy_text = async t => { window.__c = t; return true; }; document.getElementById('gridCopy').click(); null"); time.sleep(.6)
+    js("window.pywebview.api.copy_text = window.__orig; null")
+    check("XY チャート: 表のコピーも、列の名前（… 1 列目／系列 1／…）が 1 行目", js("window.__c.split(String.fromCharCode(10))[0].split(String.fromCharCode(9)).slice(1, 3).join('/')"), '系列 1/系列 2')
     print("RESULT", sum(results), "/", len(results), flush=True)
     os._exit(0 if all(results) else 1)
 
