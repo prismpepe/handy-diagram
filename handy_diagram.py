@@ -8,6 +8,7 @@ Mermaid は、画面が描くときに初めて読み込む。共通部品は ha
 """
 import os
 import sys
+import threading
 
 from handy_core import clipboard, dialogs, runtime
 
@@ -210,6 +211,9 @@ def _generate(kind, text, opts):
         return {"code": "", "warnings": [], "error": "図を作れませんでした: %s" % e}
 
 
+_PREFS_LOCK = threading.Lock()
+
+
 class Api:
     def __init__(self):
         self._window = None
@@ -240,11 +244,12 @@ class Api:
 
     def set_prefs(self, prefs):
         if isinstance(prefs, dict):
-            data = settings.load()
-            merged = dict(data.get("prefs", {}))                      # 送られた項目だけ上書きし、ほかの設定は残す
-            merged.update({k: v for k, v in prefs.items() if isinstance(k, str) and isinstance(v, (str, int, bool))})
-            data["prefs"] = merged
-            settings.save(data)
+            with _PREFS_LOCK:                                         # 画面から続けて呼ばれても、片方の保存が消えないように（読んで・書き換えて・書く間を、1 つずつにする）
+                data = settings.load()
+                merged = dict(data.get("prefs", {}))                  # 送られた項目だけ上書きし、ほかの設定は残す
+                merged.update({k: v for k, v in prefs.items() if isinstance(k, str) and isinstance(v, (str, int, bool))})
+                data["prefs"] = merged
+                settings.save(data)
         return True
 
     # ---- 表の読み取り・図のコード

@@ -73,3 +73,23 @@ def test_表題は階層とマインドマップの最上位になる():
     mm = app.generate("mindmap", "会社\n  営業", {"title": "組織図"})["code"]
     assert 'root(("組織図"))' in mm and '"会社"' in mm
     assert 'root(("会社"))' in app.generate("mindmap", "会社\n  営業", {"title": ""})["code"]
+
+
+def test_設定の保存は同時に呼んでも両方残る(monkeypatch):
+    """画面から set_prefs が続けて呼ばれても、片方の保存が消えない（読んで・書き換えて・書く間を、1 つずつにする）"""
+    import threading
+    import time
+    store = {}
+    monkeypatch.setattr(app.settings, "load", lambda: dict(store))
+
+    def save(d):
+        time.sleep(0.001)
+        store.clear()
+        store.update(d)
+    monkeypatch.setattr(app.settings, "save", save)
+    api = app.Api()
+    ts = [threading.Thread(target=api.set_prefs, args=({"k%d" % i: i},)) for i in range(20)]
+    [x.start() for x in ts]
+    [x.join() for x in ts]
+    assert sorted(store["prefs"]) == sorted("k%d" % i for i in range(20))
+
