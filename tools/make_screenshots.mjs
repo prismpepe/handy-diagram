@@ -94,6 +94,11 @@ try {
     console.log('空にする:', JSON.stringify(await pickItem('（空にする）')), '表示:', await ev(`!document.getElementById('gcPop').hidden`));
     throw 0;
   }
+  if (process.argv[2] === 'gallery') {      // README の一覧表用: 図の種類ごとの画面写真（カンマ区切りで種類を指定。省略すると全種類）
+    const all = await ev(`JSON.stringify(Object.keys(KINDS))`);
+    for (const k of (process.argv[3] ? process.argv[3].split(',') : JSON.parse(all))) { await pick(k); await shot(k); }
+    throw 0;
+  }
   if (process.argv[2] === 'more') {      // 説明書・README に載せる、ほかの図の写真と、新しい操作の写真
     for (const k of ['usecase', 'agentflow', 'gitgraph', 'wardley', 'cynefin', 'block', 'c4', 'c4dynamic', 'c4deploy', 'journey', 'treemap', 'packet', 'sankey']) { await pick(k); await shot(k); }
     // 図の選び方: カテゴリーのタブと、その下の図のボタン

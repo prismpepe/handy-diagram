@@ -18,14 +18,60 @@ Python と pywebview で作り、描画は Microsoft Edge の WebView2 と、同
 - 生成した**コードは、その場で直せます**（左の入力を変えると、作り直されます）
 - 保存: Mermaid のコード（`.mmd`）・Markdown（`.md`）・SVG・PNG（1〜4 倍・白背景）。コードのコピーも
 
-| | |
-| --- | --- |
-| ![ER 図と SQL の取り込み](docs/images/HandyDiagram-er-sql.png) | ![XY チャート](docs/images/HandyDiagram-xychart.png) |
-| ![流れ図](docs/images/HandyDiagram-flowchart.png) | ![レーダー](docs/images/HandyDiagram-radar.png) |
-| ![ユースケース図](docs/images/HandyDiagram-usecase.png) | ![エージェントフロー](docs/images/HandyDiagram-agentflow.png) |
-| ![Git グラフ](docs/images/HandyDiagram-gitgraph.png) | ![ウォードリーマップ](docs/images/HandyDiagram-wardley.png) |
-| ![Cynefin フレームワーク](docs/images/HandyDiagram-cynefin.png) | ![ブロック図](docs/images/HandyDiagram-block.png) |
-| ![C4 配置図](docs/images/HandyDiagram-c4deploy.png) | ![サンキー図](docs/images/HandyDiagram-sankey.png) |
+## ギャラリー
+
+画像をクリックすると大きく見られます。図の種類は、目的別のタブの順に並べています。
+
+<table>
+<tr>
+<td align="center"><a href="docs/images/HandyDiagram-flowchart.png"><img src="docs/images/HandyDiagram-flowchart.png" width="230" alt="流れ図"></a><br>流れ図</td>
+<td align="center"><a href="docs/images/HandyDiagram-sequence.png"><img src="docs/images/HandyDiagram-sequence.png" width="230" alt="シーケンス図"></a><br>シーケンス図</td>
+<td align="center"><a href="docs/images/HandyDiagram-state.png"><img src="docs/images/HandyDiagram-state.png" width="230" alt="状態遷移図"></a><br>状態遷移図</td>
+<td align="center"><a href="docs/images/HandyDiagram-journey.png"><img src="docs/images/HandyDiagram-journey.png" width="230" alt="ユーザージャーニー"></a><br>ユーザージャーニー</td>
+</tr>
+<tr>
+<td align="center"><a href="docs/images/HandyDiagram-agentflow.png"><img src="docs/images/HandyDiagram-agentflow.png" width="230" alt="エージェントフロー"></a><br>エージェントフロー</td>
+<td align="center"><a href="docs/images/HandyDiagram-gantt.png"><img src="docs/images/HandyDiagram-gantt.png" width="230" alt="ガントチャート"></a><br>ガントチャート</td>
+<td align="center"><a href="docs/images/HandyDiagram-timeline.png"><img src="docs/images/HandyDiagram-timeline.png" width="230" alt="タイムライン"></a><br>タイムライン</td>
+<td align="center"><a href="docs/images/HandyDiagram-gitgraph.png"><img src="docs/images/HandyDiagram-gitgraph.png" width="230" alt="Git グラフ"></a><br>Git グラフ</td>
+</tr>
+<tr>
+<td align="center"><a href="docs/images/HandyDiagram-kanban.png"><img src="docs/images/HandyDiagram-kanban.png" width="230" alt="かんばん"></a><br>かんばん</td>
+<td align="center"><a href="docs/images/HandyDiagram-sankey.png"><img src="docs/images/HandyDiagram-sankey.png" width="230" alt="サンキー図"></a><br>サンキー図</td>
+<td align="center"><a href="docs/images/HandyDiagram-outline.png"><img src="docs/images/HandyDiagram-outline.png" width="230" alt="階層"></a><br>階層</td>
+<td align="center"><a href="docs/images/HandyDiagram-folder.png"><img src="docs/images/HandyDiagram-folder.png" width="230" alt="フォルダー構成"></a><br>フォルダー構成</td>
+</tr>
+<tr>
+<td align="center"><a href="docs/images/HandyDiagram-mindmap.png"><img src="docs/images/HandyDiagram-mindmap.png" width="230" alt="マインドマップ"></a><br>マインドマップ</td>
+<td align="center"><a href="docs/images/HandyDiagram-treemap.png"><img src="docs/images/HandyDiagram-treemap.png" width="230" alt="ツリーマップ"></a><br>ツリーマップ</td>
+<td align="center"><a href="docs/images/HandyDiagram-ishikawa.png"><img src="docs/images/HandyDiagram-ishikawa.png" width="230" alt="石川図"></a><br>石川図</td>
+<td align="center"><a href="docs/images/HandyDiagram-block.png"><img src="docs/images/HandyDiagram-block.png" width="230" alt="ブロック図"></a><br>ブロック図</td>
+</tr>
+<tr>
+<td align="center"><a href="docs/images/HandyDiagram-class.png"><img src="docs/images/HandyDiagram-class.png" width="230" alt="クラス図"></a><br>クラス図</td>
+<td align="center"><a href="docs/images/HandyDiagram-usecase.png"><img src="docs/images/HandyDiagram-usecase.png" width="230" alt="ユースケース図"></a><br>ユースケース図</td>
+<td align="center"><a href="docs/images/HandyDiagram-er.png"><img src="docs/images/HandyDiagram-er.png" width="230" alt="ER 図"></a><br>ER 図</td>
+<td align="center"><a href="docs/images/HandyDiagram-c4.png"><img src="docs/images/HandyDiagram-c4.png" width="230" alt="C4 図"></a><br>C4 図</td>
+</tr>
+<tr>
+<td align="center"><a href="docs/images/HandyDiagram-c4dynamic.png"><img src="docs/images/HandyDiagram-c4dynamic.png" width="230" alt="C4 動的図"></a><br>C4 動的図</td>
+<td align="center"><a href="docs/images/HandyDiagram-c4deploy.png"><img src="docs/images/HandyDiagram-c4deploy.png" width="230" alt="C4 配置図"></a><br>C4 配置図</td>
+<td align="center"><a href="docs/images/HandyDiagram-architecture.png"><img src="docs/images/HandyDiagram-architecture.png" width="230" alt="アーキテクチャ図"></a><br>アーキテクチャ図</td>
+<td align="center"><a href="docs/images/HandyDiagram-packet.png"><img src="docs/images/HandyDiagram-packet.png" width="230" alt="パケット図"></a><br>パケット図</td>
+</tr>
+<tr>
+<td align="center"><a href="docs/images/HandyDiagram-requirement.png"><img src="docs/images/HandyDiagram-requirement.png" width="230" alt="要求図"></a><br>要求図</td>
+<td align="center"><a href="docs/images/HandyDiagram-pie.png"><img src="docs/images/HandyDiagram-pie.png" width="230" alt="円グラフ"></a><br>円グラフ</td>
+<td align="center"><a href="docs/images/HandyDiagram-xychart.png"><img src="docs/images/HandyDiagram-xychart.png" width="230" alt="XY チャート"></a><br>XY チャート</td>
+<td align="center"><a href="docs/images/HandyDiagram-radar.png"><img src="docs/images/HandyDiagram-radar.png" width="230" alt="レーダー"></a><br>レーダー</td>
+</tr>
+<tr>
+<td align="center"><a href="docs/images/HandyDiagram-quadrant.png"><img src="docs/images/HandyDiagram-quadrant.png" width="230" alt="象限図"></a><br>象限図</td>
+<td align="center"><a href="docs/images/HandyDiagram-venn.png"><img src="docs/images/HandyDiagram-venn.png" width="230" alt="ベン図"></a><br>ベン図</td>
+<td align="center"><a href="docs/images/HandyDiagram-wardley.png"><img src="docs/images/HandyDiagram-wardley.png" width="230" alt="ウォードリーマップ"></a><br>ウォードリーマップ</td>
+<td align="center"><a href="docs/images/HandyDiagram-cynefin.png"><img src="docs/images/HandyDiagram-cynefin.png" width="230" alt="Cynefin"></a><br>Cynefin</td>
+</tr>
+</table>
 
 ## 使う
 
