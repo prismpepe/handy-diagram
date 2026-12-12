@@ -756,7 +756,7 @@ def drive():
     check("タブの検索: 解除すると、選んでいるカテゴリーだけの表示に戻る", js("document.querySelectorAll('#tabs .grp:not([hidden])').length"), 1)
     # よく使う（最後のタブ）
     tab('er'); time.sleep(1)
-    js("document.querySelector('#cats .cat[data-g=\"★ よく使う\"]').click(); null")
+    js("document.querySelector('#cats .cat[data-g=\"★ よく使う\"]').click(); null"); time.sleep(0.8)
     check("よく使う: 未登録でクリックすると、図は出さず案内だけが出る（☆ は押せない）", [js("document.querySelector('#cats .cat.on').textContent"), js("!document.getElementById('favEmpty').hidden"), js("document.getElementById('btnFav').disabled")], ['★ よく使う', True, True])
     js("document.querySelector('#cats .cat[data-g=\"構造・アイデア\"]').click(); null"); time.sleep(0.5)
     check("よく使う: 他のカテゴリーへ移ると、案内が消えて図が出る（☆ も押せる）", [js("document.getElementById('favEmpty').hidden"), js("document.getElementById('btnFav').disabled")], [True, False])
@@ -769,30 +769,30 @@ def drive():
     for k in ('gantt', 'er', 'sankey'):
         fav_menu(k, '★ よく使うに入れる')
     check("よく使う: 図のボタンを右クリックして入れられる（入れた順に並ぶ）", js("favs.join(',')"), 'gantt,er,sankey')
-    js("document.getElementById('btnFav').click(); null")
+    js("document.getElementById('btnFav').click(); null"); time.sleep(0.8)
     check("よく使う: 右上の ☆ で、いま表示している図を外せる", [js("favs.join(',')"), js("document.getElementById('btnFav').textContent")], ['gantt,sankey', '☆'])
-    js("document.querySelector('#cats .cat[data-g=\"★ よく使う\"]').click(); null")
+    js("document.querySelector('#cats .cat[data-g=\"★ よく使う\"]').click(); null"); time.sleep(0.8)
     time.sleep(1)
     check("よく使う: タブを選ぶと、登録した図だけが並び、先頭の図が開く", [js("[...document.querySelectorAll('#tabs .favg .tab')].map(b => b.dataset.k).join(',')"), js("kind")], ['gantt,sankey', 'gantt'])
-    js("document.querySelector('#tabs .favg .tab[data-k=\"gantt\"]').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 80})); null")
+    js("document.querySelector('#tabs .favg .tab[data-k=\"gantt\"]').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 80})); null"); time.sleep(0.8)
     wait("!document.getElementById('ctxMenu').hidden", 10)
     menu_click('右へ移動')
     check("よく使う: 右へ移動で、並びを入れ替えられる", js("favs.join(',')"), 'sankey,gantt')
-    js("moveFavTo('gantt', 'sankey'); null")
+    js("moveFavTo('gantt', 'sankey'); null"); time.sleep(1.5)
     check("よく使う: ドラッグ（入れ替え）で、並びを変えられる", js("favs.join(',')"), 'gantt,sankey')
-    js("for (const k of ['pie', 'timeline', 'kanban', 'state', 'journey', 'class', 'xychart', 'radar', 'venn', 'mindmap']) toggleFav(k); toggleFav('treemap'); null")
+    js("for (const k of ['pie', 'timeline', 'kanban', 'state', 'journey', 'class', 'xychart', 'radar', 'venn', 'mindmap']) toggleFav(k); toggleFav('treemap'); null"); time.sleep(3)
     check("よく使う: 12 個までで、それ以上は入らない", [js("favs.length"), js("favs.includes('treemap')")], [12, False])
-    js("favs.slice().forEach(k => toggleFav(k)); null")
+    js("favs.slice().forEach(k => toggleFav(k)); null"); time.sleep(1.5)
     check("よく使う: すべて外すと、空に戻る", [js("favs.length"), js("document.querySelector('#tabs .favg .favnote') !== null")], [0, True])
     tab('gantt')
 
     tab('gantt')
 
     # このアプリについて: ライセンス表示を読める
-    js("document.getElementById('btnAbout').click(); document.getElementById('aThird').click(); null")
+    js("document.getElementById('btnAbout').click(); document.getElementById('aThird').click(); null"); time.sleep(0.8)
     wait("document.getElementById('aNotices').textContent.length > 1000", 20)
     check("About: 第三者ライブラリのライセンスが読める", [js("document.getElementById('aveil').hidden"), js("document.getElementById('aNotices').hidden"), 'Mermaid' in js("document.getElementById('aNotices').textContent")], [False, False, True])
-    js("document.getElementById('aClose').click(); null")
+    js("document.getElementById('aClose').click(); null"); time.sleep(0.8)
     check("About: 閉じると、注記も隠れる", [js("document.getElementById('aveil').hidden"), js("document.getElementById('aNotices').hidden")], [True, True])
 
     # 表のコピーは、どの図でも、表の上に出ている列の名前を 1 行目につける（XY チャートは、系列の列が「系列 1」…）
