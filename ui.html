@@ -256,10 +256,10 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
     <div class="codebar">
       <label class="mmver" title="図を描く Mermaid の版。自動は、11 で描き、11 が知らない図（ユースケース図など）だけ 12 で描きます"><select id="mmVer"><option value="auto">Mermaid: 自動</option><option value="11">Mermaid 11</option><option value="12">Mermaid 12</option></select></label><label class="mmver" title="図の配色。自動は、OS の設定に合わせます（書き出す SVG・PNG は、デフォルトです）。デフォルト以外を選ぶと、コードの先頭にも書きます（貼り付け先でも同じ配色になります）。すべての図に効きます"><select id="mmTheme"><option value="auto">テーマ: 自動</option><option value="default">デフォルト</option><option value="dark">ダーク</option><option value="forest">フォレスト</option><option value="neutral">ニュートラル</option><option value="base">ベース</option></select></label><small id="mmUsed" title="コード欄でコードを修正できます。ただし、入力データを変更すると、修正は上書きされます。"></small>
       <span class="grow"></span>
-      <button id="btnCopy">コードをコピー</button>
       <button id="btnCopyMd">Markdown 用にコピー</button>
-      <button id="btnSaveMmd">.mmd 保存</button>
       <button id="btnSaveMd">.md 保存</button>
+      <button id="btnCopy">コードをコピー</button>
+      <button id="btnSaveMmd">.mmd 保存</button>
       <button id="btnSaveSvg">SVG 保存</button>
       <button id="btnSavePng" title="白い背景の PNG 画像で保存します">PNG 保存</button><label for="pngScale" class="k" style="margin-left:6px">PNG の倍率</label><select id="pngScale" title="PNG 保存の大きさ（表示サイズの何倍の画素数で保存するか）"><option value="2">2 倍</option><option value="1">等倍</option><option value="3">3 倍</option><option value="4">4 倍</option></select>
     </div>
