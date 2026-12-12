@@ -278,7 +278,9 @@ tr.hd input.gc { font-weight: 700; background: var(--panel); }
       <dt>図の描画</dt><dd>Mermaid 11 / 12（MIT License）</dd>
     </dl>
     <p class="hint">この実行ファイルに含まれるライブラリのライセンス表示は、下の「第三者ライブラリのライセンス」で読めます。</p>
-    <div class="btns"><button id="aThird">第三者ライブラリのライセンス</button><button id="aClose" class="primary">閉じる</button></div>
+    <label style="display:flex;align-items:center;gap:6px;margin-top:10px"><input type="checkbox" id="aLog"><span>動作の記録（ログ）を残す</span></label>
+    <p class="hint" style="margin:0 0 4px">起動・終了・エラーだけを記録します（表や図の中身は書きません）。動作が不安定なときの手がかりになります。</p>
+    <div class="btns"><button id="aLogOpen" title="ログのファイルがあるフォルダーを開きます">ログの場所を開く</button><button id="aThird">第三者ライブラリのライセンス</button><button id="aClose" class="primary">閉じる</button></div>
     <pre id="aNotices" hidden></pre>
   </div>
 </div>
@@ -2019,7 +2021,9 @@ for (const id of ['title', 'dir', 'shape', 'depth', 'dirsOnly', 'icons', 'decide
 $('code').addEventListener('input', debounce(renderCode, 300));
 
 // ---- このアプリについて
-function openAbout() { $('aveil').hidden = false; $('aClose').focus(); }
+function openAbout() { $('aveil').hidden = false; $('aClose').focus(); api.log_info().then(r => { $('aLog').checked = r.on; }).catch(() => { }); }
+$('aLog').onchange = () => { api.set_prefs({ log: $('aLog').checked }); status($('aLog').checked ? '動作の記録（ログ）を残します' : '動作の記録（ログ）を止めます'); };
+$('aLogOpen').onclick = async () => { if (!(await api.open_log_folder())) status('ログのフォルダーがまだありません（何も記録されていません）'); };
 function showNotices(on) {                              // ライセンス表示を開くと、ボタンは「戻る」になる（同じ名前のままでは、閉じるボタンと分からない）
   $('aNotices').hidden = !on;
   $('aThird').textContent = on ? '← 戻る（ライセンス表示を閉じる）' : '第三者ライブラリのライセンス';
@@ -2088,7 +2092,14 @@ async function boot() {
   selectKind(k0);
   tabsReady = true;
 }
-window.addEventListener('pywebviewready', () => { api = window.pywebview.api; boot(); });
+const T0 = performance.now(), logQueue = [];
+function logMsg(m) {         // 本体に渡す（本体の準備前なら、ためておく）。ログが止まっていれば、本体が捨てる
+  const a = window.pywebview && window.pywebview.api; const t = '+' + Math.round(performance.now() - T0) + 'ms ' + m;
+  if (a && typeof a.log === 'function') { while (logQueue.length) a.log(logQueue.shift()); a.log(t); } else logQueue.push(t);
+}
+window.addEventListener('error', e => logMsg('エラー: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'));
+window.addEventListener('unhandledrejection', e => logMsg('未処理の失敗: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+window.addEventListener('pywebviewready', async () => { api = window.pywebview.api; logMsg('起動の処理を始めます'); await boot(); logMsg('起動が完了しました'); });
 </script>
 </body>
 </html>
