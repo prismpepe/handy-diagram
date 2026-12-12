@@ -754,6 +754,11 @@ def drive():
     js("var i = document.getElementById('tabSearch'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); null")
     check("タブの検索: Esc で、絞り込みを解除する", [js("document.getElementById('tabSearch').value"), js("document.querySelectorAll('#tabs .tab:not([hidden])').length")], ['', 32])
     check("タブの検索: 解除すると、選んでいるカテゴリーだけの表示に戻る", js("document.querySelectorAll('#tabs .grp:not([hidden])').length"), 1)
+    # 保存バーが縮まない（狭い窓でも、ボタンが切れず、重ならない）
+    for (ww, hh) in ((900, 600), (1280, 820)):
+        w.resize(ww, hh); time.sleep(1.2)
+        r = js("(() => { const b = document.querySelector('.codebar'), c = document.getElementById('code'), br = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); return [b.scrollHeight <= b.clientHeight + 1, br.bottom <= cr.top + 1, cr.bottom <= document.getElementById('right').getBoundingClientRect().bottom + 1]; })()")
+        check("保存バー（%dx%d）: ボタンが切れず、コード欄と重ならず、枠からはみ出さない" % (ww, hh), r, [True, True, True])
     # よく使う（最後のタブ）
     tab('er'); time.sleep(1)
     js("document.querySelector('#cats .cat[data-g=\"★ よく使う\"]').click(); null"); time.sleep(0.8)
